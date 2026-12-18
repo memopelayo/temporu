@@ -7,3 +7,5 @@ Disallow: /demo-salon/
 Disallow: /demo-unas/
 Disallow: /reservar.html
 Disallow: /cita.html
+
+Sitemap: https://temporu.com/sitemap.xml

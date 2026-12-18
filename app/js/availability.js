@@ -73,10 +73,8 @@ export function freeSlots(state, staffId, dateISO, durationMin, ignoreId, now) {
   for (let t = sched.openMin; t + durationMin <= sched.closeMin; t += 15) {
     const start = hhmm(t);
     const end = addMinutes(start, durationMin);
-    if (isPastSlot(dateISO, start, now)) {
-      out.push({ start, end, free: false, past: true, staffId: null });
-      continue;
-    }
+    // Una hora que ya pasó no se ofrece. La reserva y el reagendado no la muestran.
+    if (isPastSlot(dateISO, start, now)) continue;
     const who = people.find((p) => staffFree(state, p.id, dateISO, start, durationMin, ignoreId));
     out.push({ start, end, free: !!who, past: false, staffId: who ? who.id : null });
   }

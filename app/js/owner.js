@@ -10,7 +10,7 @@ import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml } from './brand.js';
 import { ic } from './icons.js';
 import { msgConfirm, msgDue, msgReminder, waHref } from './messages.js';
-import { getPlan, isReadOnly, planNameHtml } from './plans.js';
+import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js';
 import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
 import { clientBookUrl, clientCitaUrl, ownerAltaUrl } from './paths.js';
 import { loadExample, wipeOperations } from './seed.js';
@@ -552,7 +552,7 @@ function screenAjustes() {
     + '</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">' + esc(bookUrl()) + '</div>'
     + '<button type="button" class="btn outline sm" data-copy="' + esc(bookUrl()) + '">' + ic('link', 16) + 'Copiar</button></div>'
-    + '<div class="hcard"><div class="hh">Plan ' + planNameHtml(plan) + '</div><p class="sub" style="margin-top:0">' + esc(plan.summary) + ' Precio por definir. Lo cambia quien te instaló la agenda.</p>' + pro + '</div>'
+    + '<div class="hcard"><div class="hh">Plan ' + planNameHtml(plan) + '</div><p class="sub" style="margin-top:0">' + esc(plan.summary) + ' ' + esc(planPriceLine(plan)) + '. Lo cambia quien te instaló la agenda.</p>' + pro + '</div>'
     + '<div class="form" id="settings-form"><div class="f"><label for="set-name">Nombre</label><div class="inp"><input id="set-name" value="' + esc(b.name) + '"' + (ro() ? ' disabled' : '') + '></div></div>'
     + '<div class="f"><label for="set-wa"><i>WhatsApp</i> del negocio</label><div class="inp"><span class="pre">+52</span><input id="set-wa" inputmode="numeric" value="' + esc(b.whatsapp || '') + '"' + (ro() ? ' disabled' : '') + '></div></div>'
     + '<div class="f"><label for="set-slug">Liga corta</label><div class="inp"><input id="set-slug" value="' + esc(b.slug) + '"' + (ro() ? ' disabled' : '') + '></div></div>'
