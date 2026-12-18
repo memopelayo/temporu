@@ -3,6 +3,7 @@
  * La llave es la anon (pública). La reserva del cliente entra por RPC.
  * El navegador no carga este cliente si la configuración está vacía.
  */
+import { ownerAltaUrl } from '../paths.js';
 import { makeCode } from '../util.js';
 import {
   appointmentToRow, authErrorMessage, blockToRow, businessPatch, classifyKey, clientToRow,
@@ -303,7 +304,9 @@ export function createSupabaseAdapter(config) {
 
 function agendaUrl() {
   if (typeof location === 'undefined') return undefined;
-  return location.origin + ownerIndexPath(location.pathname);
+  const path = ownerIndexPath(location.pathname);
+  if (path === '/alta/') return ownerAltaUrl();
+  return location.origin + path;
 }
 
 function parseLogo(dataUrl) {

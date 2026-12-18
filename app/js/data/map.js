@@ -35,12 +35,12 @@ export function classifyKey(key) {
 }
 
 /** Liga de regreso al confirmar el correo, según la página donde se creó la cuenta.
- *  /app-citas/admin/ vuelve a /app-citas/index.html.
- *  /alta/ (temporu.com) vuelve a /app/index.html. */
+ *  /alta/ vuelve a /alta/, para seguir creando el negocio con la misma cuenta.
+ *  /app/ vuelve a /app/index.html. Una carpeta /admin/ vuelve al index de su padre. */
 export function ownerIndexPath(pathname) {
   let path = String(pathname || '/');
   const alta = path.match(/^(.*)\/alta(?:\/(?:index\.html)?)?$/);
-  if (alta) return (alta[1] || '') + '/app/index.html';
+  if (alta) return (alta[1] || '') + '/alta/';
   path = path.replace(/\/admin\/(?:index\.html)?$/, '/');
   if (!path.endsWith('/')) path = path.replace(/[^/]*$/, '');
   if (!path.endsWith('/')) path += '/';
