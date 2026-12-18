@@ -82,6 +82,20 @@ function renderServices() {
     + '<button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
 }
 
+function hoursHtml(slots, dateISO, gap) {
+  const closed = daySchedule(state.business, dateISO).closed;
+  const buttons = slots.map((s) => {
+    const on = s.free && book.start === s.start;
+    return '<button type="button" class="slot' + (on ? ' on' : '') + '" data-slot="' + s.start + '" data-testid="slot" data-start="' + s.start + '" data-end="' + s.end + '"'
+      + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>';
+  }).join('');
+  const anyFree = slots.some((s) => s.free);
+  const empty = closed ? 'Este día está cerrado.' : 'Ya no hay horarios libres. Prueba otro día o con alguien más.';
+  const style = gap ? ' style="margin-top:12px"' : '';
+  return (buttons ? '<div class="slots"' + style + '>' + buttons + '</div>' : '')
+    + (anyFree ? '' : '<div class="empty" data-testid="no-slots">' + empty + '</div>');
+}
+
 function renderHorario() {
   const dur = durationFor(state, book.serviceId, 45);
   const people = activeStaff(state);
@@ -100,20 +114,13 @@ function renderHorario() {
       + '<span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + ds.slice(8) + '</span></button>';
   }).join('');
   const slots = freeSlots(state, book.staffId, book.date, dur, null);
-  const slotBtns = slots.map((s) => {
-    const on = s.free && book.start === s.start;
-    return '<button type="button" class="slot' + (on ? ' on' : '') + '" data-slot="' + s.start + '" data-testid="slot" data-start="' + s.start + '" data-end="' + s.end + '"'
-      + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>';
-  }).join('');
-  const closed = daySchedule(state.business, book.date).closed;
-  const empty = closed ? 'Este día está cerrado.' : 'Ya no hay horarios libres. Prueba otro día o con alguien más.';
   const ok = book.start && slots.some((s) => s.free && s.start === book.start);
   return head(2) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 2 de 3</div>'
     + '<h1 class="h1" style="margin-top:8px">' + esc(v().whoQuestion) + '</h1>'
     + (showStaff ? '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="staffs">' + staffBtns + '</div>' : '')
     + '<div class="sec"><h3>Día</h3></div><div class="days">' + dayBtns + '</div>'
     + '<div class="sec"><h3>Hora</h3><span class="m2">' + esc(svcName(book.serviceId)) + ' · ' + durTxt(dur) + '</span></div>'
-    + (slots.length ? '<div class="slots">' + slotBtns + '</div>' : '<div class="empty">' + empty + '</div>')
+    + hoursHtml(slots, book.date)
     + '</div></div>'
     + '<div class="actionbar"><div class="sum"><span>' + (ok ? cap(longDate(book.date)) + ' · ' + t12(book.start) : 'Elige una hora libre') + '</span><b>' + money((state.services.find((x) => x.id === book.serviceId) || {}).price || 0) + '</b></div>'
     + '<button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1"' + (ok ? '' : ' disabled') + '>Continuar ' + ic('arrow-right', 18) + '</button></div>';
@@ -292,10 +299,9 @@ function renderChange() {
   for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
   const dayBtns = days.map((ds) => '<button type="button" class="day' + (book.date === ds ? ' on' : '') + '" data-date="' + ds + '" data-testid="pick-date"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + ds.slice(8) + '</span></button>').join('');
   const slots = freeSlots(state, appt.staffId, book.date, dur, appt.id);
-  const slotBtns = slots.map((s) => '<button type="button" class="slot' + (book.start === s.start && s.free ? ' on' : '') + '" data-slot="' + s.start + '" data-testid="slot" data-start="' + s.start + '" data-end="' + s.end + '"' + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>').join('');
   const end = book.start ? addMinutes(book.start, dur) : '';
   return '<div class="sec"><h3>Nuevo horario</h3></div><div class="days">' + dayBtns + '</div>'
-    + '<div class="slots" style="margin-top:12px">' + slotBtns + '</div>'
+    + hoursHtml(slots, book.date, true)
     + '<div class="endline" data-testid="appt-end" data-end="' + esc(end) + '" data-duration="' + dur + '">'
     + (end ? 'Termina a las <b>' + t12(end) + '</b>. Se calcula con los ' + dur + ' min del servicio.' : 'Elige la nueva hora.')
     + '</div>'
