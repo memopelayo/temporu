@@ -157,7 +157,8 @@ export function createSupabaseAdapter(config) {
 
   async function bookPublic(input) {
     const client = await ensure();
-    const { data, error } = await client.rpc('public_book', {
+    const email = cleanBookingEmail(input && input.email);
+    const args = {
       p_slug: input.slug,
       p_service_id: input.serviceId,
       p_staff_id: input.staffId || 'any',
@@ -165,10 +166,38 @@ export function createSupabaseAdapter(config) {
       p_start: input.start,
       p_name: input.name,
       p_whatsapp: input.whatsapp,
+    };
+    // Sin correo no se manda p_email: la función que ya está en línea no lo conoce.
+    if (!email) {
+      const { data, error } = await client.rpc('public_book', args);
+      if (error) throw fail(error);
+      if (!data) throw new Error('No se pudo apartar ese horario.');
+      return data;
+    }
+    const first = await client.rpc('public_book', Object.assign({ p_email: email }, args));
+    if (!first.error) {
+      if (!first.data) throw new Error('No se pudo apartar ese horario.');
+      return first.data;
+    }
+    // La migración del correo todavía no está en la base. La cita se aparta igual.
+    const raw = [first.error.message, first.error.details, first.error.hint, first.error.code].join(' ');
+    if (!/could not find the function|schema cache|PGRST202/i.test(raw)) throw fail(first.error);
+    const again = await client.rpc('public_book', args);
+    if (again.error) throw fail(again.error);
+    if (!again.data) throw new Error('No se pudo apartar ese horario.');
+    again.data.emailDropped = true;
+    return again.data;
+  }
+
+  async function sendCitaConfirmacion(code) {
+    const client = await ensure();
+    const { data, error } = await client.functions.invoke('cita-confirmacion', {
+      body: { code: String(code || '').trim().toUpperCase() },
     });
-    if (error) throw fail(error);
-    if (!data) throw new Error('No se pudo apartar ese horario.');
-    return data;
+    const parsed = await readFunction(data, error);
+    if (error && functionMissing(error, parsed)) return { sent: false, reason: 'not_configured' };
+    if (error || !parsed) return { sent: false, reason: 'not_configured' };
+    return { sent: !!parsed.sent, reason: parsed.reason || '' };
   }
 
   async function reschedulePublic(input) {
@@ -363,10 +392,15 @@ export function createSupabaseAdapter(config) {
     findByCode: findPublic,
     findPublic,
     bookPublic,
+    sendCitaConfirmacion,
     reschedulePublic,
     cancelPublic,
     slugTaken,
   };
+}
+
+function cleanBookingEmail(value) {
+  return String(value || '').trim().toLowerCase();
 }
 
 function functionMissing(error, parsed) {

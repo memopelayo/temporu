@@ -211,6 +211,7 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
 
 .form { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
 .f label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.f label .opt { font-weight: 500; color: var(--muted); }
 .inp {
   min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #fff;
   display: flex; align-items: center; gap: 10px; padding: 0 14px;
@@ -219,6 +220,10 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
 .inp input, .inp textarea, .inp select {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
   font-size: 16px; color: var(--ink); width: 100%;
+}
+#c-email::placeholder {
+  color: var(--muted2);
+  opacity: 1;
 }
 .inp textarea { padding: 12px 0; min-height: 84px; resize: vertical; }
 .inp select { height: 50px; -webkit-appearance: none; appearance: none; }
