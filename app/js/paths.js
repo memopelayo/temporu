@@ -17,3 +17,7 @@ export function ownerAgendaUrl(slug) {
   const q = slug ? ('?n=' + encodeURIComponent(slug)) : '';
   return PUBLIC_ORIGIN + '/app/' + q;
 }
+
+export function ownerAltaUrl() {
+  return PUBLIC_ORIGIN + '/alta/';
+}
