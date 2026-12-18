@@ -1,13 +1,13 @@
 /**
  * Adaptador de Supabase.
  * La llave es la anon (pública). La reserva del cliente entra por RPC.
- * El navegador no carga este cliente si la configuración está vacía.
+ * El alta del cliente y el correo de resumen pasan por funciones: la llave
+ * service_role no entra al navegador. La contraseña no se guarda aquí.
  */
-import { ownerAltaUrl } from '../paths.js';
 import { makeCode } from '../util.js';
 import {
   appointmentToRow, authErrorMessage, blockToRow, businessPatch, classifyKey, clientToRow,
-  createPayload, isUuid, logoUrl, ownerIndexPath, publicErrorMessage, serviceToRow, staffToRow, stateFromRows,
+  createPayload, isUuid, logoUrl, publicErrorMessage, serviceToRow, staffToRow, stateFromRows,
   supabaseUrlOk, withLogo,
 } from './map.js';
 
@@ -36,7 +36,8 @@ export function createSupabaseAdapter(config) {
         auth: {
           persistSession: true,
           autoRefreshToken: true,
-          detectSessionInUrl: true,
+          // Un enlace de confirmación no debe cambiar la sesión master.
+          detectSessionInUrl: false,
         },
       })).catch(() => {
         clientPromise = null;
@@ -69,16 +70,11 @@ export function createSupabaseAdapter(config) {
     return { user: userOf(data.session), message: '' };
   }
 
-  async function signUp(email, password) {
-    const client = await ensure();
-    const { data, error } = await client.auth.signUp({
-      email: String(email || '').trim(),
-      password: String(password || ''),
-      options: { emailRedirectTo: agendaUrl() },
-    });
-    if (error) return { user: null, message: authErrorMessage(error) };
-    if (!data.session) return { user: null, pendingConfirmation: true };
-    return { user: userOf(data.session), message: '' };
+  async function signUp() {
+    return {
+      user: null,
+      message: 'La cuenta se crea en el alta, con la cuenta master. Aquí solo se entra.',
+    };
   }
 
   async function signOut() {
@@ -95,9 +91,7 @@ export function createSupabaseAdapter(config) {
 
   async function list() {
     const client = await ensure();
-    const { data, error } = await client.from('businesses')
-      .select('id, slug, name, giro_id, plan, plan_status, updated_at')
-      .order('name');
+    const { data, error } = await client.rpc('installer_businesses');
     if (error) throw fail(error);
     return (data || []).map((row) => ({
       id: row.id,
@@ -230,16 +224,23 @@ export function createSupabaseAdapter(config) {
     await requireUser();
     const client = await ensure();
     if (!isUuid(state.business.id)) {
+      if (!isUuid(state.business.ownerId)) throw new Error('Falta la cuenta del cliente.');
       const { data: id, error } = await client.rpc('create_business', { p: createPayload(state) });
       if (error) throw fail(error);
       if (!isUuid(id)) throw new Error('No se pudo crear el negocio.');
+      state.business.id = id;
       if (state.business.logoDataUrl && String(state.business.logoDataUrl).startsWith('data:')) {
-        const path = await uploadLogo(client, id, state.business.logoDataUrl);
-        const { error: logoError } = await client.from('businesses').update({ logo_path: path }).eq('id', id);
-        if (logoError) throw fail(logoError);
+        try {
+          const path = await uploadLogo(client, id, state.business.logoDataUrl);
+          const { error: logoError } = await client.rpc('set_business_logo', { p_id: id, p_path: path });
+          if (logoError) throw logoError;
+        } catch (err) {
+          state.logoWarning = (err && err.message) || 'El logo no se guardó.';
+        }
       }
+      state.business.logoDataUrl = null;
       await setActive(id);
-      return load(id);
+      return state;
     }
 
     const businessId = state.business.id;
@@ -269,7 +270,7 @@ export function createSupabaseAdapter(config) {
   async function remove(id) {
     await requireUser();
     const client = await ensure();
-    const { error } = await client.from('businesses').delete().eq('id', id);
+    const { error } = await client.rpc('installer_remove_business', { p_id: id });
     if (error) throw fail(error);
     if (isUuid(id)) {
       await client.storage.from('logos').remove([id + '/logo.jpg', id + '/logo.png', id + '/logo.webp']);
@@ -279,6 +280,67 @@ export function createSupabaseAdapter(config) {
     } catch (e) { /* sigue */ }
   }
 
+  async function isMaster() {
+    const client = await ensure();
+    const { data, error } = await client.rpc('is_platform_master');
+    if (error) {
+      if (/could not find the function|schema cache|PGRST202/i.test(error.message || '')) {
+        return { ok: false, pending: true };
+      }
+      throw fail(error);
+    }
+    return { ok: !!data, pending: false };
+  }
+
+  async function provisionClient(action, payload) {
+    const client = await ensure();
+    const body = { action: action };
+    if (payload && payload.email) body.email = String(payload.email).trim().toLowerCase();
+    if (payload && typeof payload.password === 'string') body.password = payload.password;
+    if (payload && payload.code) body.code = String(payload.code);
+    const { data, error } = await client.functions.invoke('alta-cliente', { body });
+    const parsed = await readFunction(data, error);
+    if (error && functionMissing(error, parsed)) {
+      return {
+        ok: false,
+        unavailable: true,
+        message: 'El alta del cliente todavía no está activada en el servidor. No se creó la cuenta y no se mandó correo.',
+      };
+    }
+    if (error || !parsed || parsed.ok === false) {
+      return { ok: false, message: publicErrorMessage({ message: parsed && parsed.message }) };
+    }
+    return {
+      ok: true,
+      userId: parsed.userId || '',
+      email: parsed.email || body.email || '',
+      pending: !!parsed.pending,
+      confirmed: !!parsed.confirmed,
+      passwordChanged: parsed.passwordChanged,
+    };
+  }
+
+  async function sendResumen(businessId) {
+    const client = await ensure();
+    const { data, error } = await client.functions.invoke('alta-resumen', { body: { businessId } });
+    const parsed = await readFunction(data, error);
+    if (error && functionMissing(error, parsed)) return { sent: false, reason: 'unavailable' };
+    if (error || !parsed) return { sent: false, reason: 'error' };
+    if (parsed.sent) return { sent: true };
+    return { sent: false, reason: parsed.reason || 'not_configured' };
+  }
+
+  async function setBusinessPlan(id, plan, status) {
+    await requireUser();
+    const client = await ensure();
+    const { error } = await client.rpc('installer_set_plan', {
+      p_id: id,
+      p_plan: plan,
+      p_status: status === 'consulta' ? 'consulta' : 'activo',
+    });
+    if (error) throw fail(error);
+  }
+
   return {
     kind: 'supabase',
     connected: true,
@@ -286,6 +348,10 @@ export function createSupabaseAdapter(config) {
     signIn,
     signUp,
     signOut,
+    isMaster,
+    provisionClient,
+    sendResumen,
+    setBusinessPlan,
     list,
     load,
     loadActive,
@@ -302,11 +368,20 @@ export function createSupabaseAdapter(config) {
   };
 }
 
-function agendaUrl() {
-  if (typeof location === 'undefined') return undefined;
-  const path = ownerIndexPath(location.pathname);
-  if (path === '/alta/') return ownerAltaUrl();
-  return location.origin + path;
+function functionMissing(error, parsed) {
+  if (parsed && (parsed.message || parsed.ok === false || parsed.reason)) return false;
+  const raw = String((error && error.message) || '');
+  const status = error && error.context && error.context.status;
+  return status === 404 || /Failed to send a request to the Edge Function|FunctionsFetchError|FunctionsRelayError/i.test(raw);
+}
+
+async function readFunction(data, error) {
+  if (data && typeof data === 'object') return data;
+  const context = error && error.context;
+  if (context && typeof context.json === 'function') {
+    try { return await context.json(); } catch (e) { return null; }
+  }
+  return null;
 }
 
 function parseLogo(dataUrl) {

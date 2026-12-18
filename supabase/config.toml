@@ -1,0 +1,16 @@
+# Preparado en el repo. No se ha publicado ni se ha cambiado el proyecto alojado.
+# La plantilla de confirmación sustituye el enlace por el código {{ .Token }}.
+# Hay que pegarla en Authentication → Emails → Confirm signup, o correr
+# supabase config push cuando se decida activarlo. Este archivo solo no lo activa.
+
+project_id = "temporu"
+
+[auth.email.template.confirmation]
+subject = "Tu código de Temporu"
+content_path = "./supabase/templates/confirmacion.html"
+
+[functions.alta-cliente]
+verify_jwt = true
+
+[functions.alta-resumen]
+verify_jwt = true
