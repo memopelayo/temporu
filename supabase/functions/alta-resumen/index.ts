@@ -1,7 +1,19 @@
 /**
- * Arma el resumen del negocio y lo manda solo si el envío está activado.
- * Apagado por defecto: no llama a ningún proveedor y no incluye la contraseña.
- * No desplegar y no poner RESUMEN_EMAIL_ENABLED=true hasta tener un remitente.
+ * Arma el resumen del negocio. El envío está apagado.
+ * No llama a Brevo ni a Resend salvo que RESUMEN_EMAIL_ENABLED sea exactamente "true"
+ * y existan las llaves de un remitente ya verificado. No incluye la contraseña.
+ * No desplegar y no crear la cuenta de Brevo desde aquí.
+ *
+ * Para Brevo, cuando exista una cuenta y un remitente verificado:
+ *   RESUMEN_EMAIL_ENABLED=true
+ *   BREVO_API_KEY           llave de la API (SMTP y API, plan free)
+ *   BREVO_SENDER_EMAIL      correo verificado en Brevo, o de un dominio verificado
+ *   BREVO_SENDER_NAME       opcional, si no está se usa Temporu
+ * Brevo rechaza el envío si el remitente o el dominio no están verificados.
+ *
+ * Resend queda como camino de respaldo, también apagado:
+ *   RESEND_API_KEY y RESUMEN_EMAIL_FROM
+ * Si Brevo está completo, se usa Brevo y no Resend.
  */
 import { renderResumenEmail } from '../_shared/resumen-correo.mjs';
 import { corsOk, json } from '../_shared/http.js';
@@ -40,13 +52,47 @@ Deno.serve(async (req) => {
     return json({ ok: false, sent: false, message: 'No se pudo armar el correo.' }, 500);
   }
 
-  const enabled = Deno.env.get('RESUMEN_EMAIL_ENABLED') === 'true';
-  const apiKey = Deno.env.get('RESEND_API_KEY') || '';
-  const from = Deno.env.get('RESUMEN_EMAIL_FROM') || '';
-  if (!enabled || !apiKey || !from) {
-    return json({ ok: true, sent: false, reason: 'not_configured' });
-  }
+  const delivery = await deliverResumen(mail, loaded.payload.email);
+  return json({ ok: true, sent: delivery.sent, reason: delivery.reason || '' });
+});
 
+async function deliverResumen(mail, to) {
+  if (Deno.env.get('RESUMEN_EMAIL_ENABLED') !== 'true') {
+    return { sent: false, reason: 'not_configured' };
+  }
+  const brevoKey = Deno.env.get('BREVO_API_KEY') || '';
+  const brevoFrom = Deno.env.get('BREVO_SENDER_EMAIL') || '';
+  if (brevoKey && brevoFrom) return sendBrevo(mail, to, brevoKey, brevoFrom);
+  const resendKey = Deno.env.get('RESEND_API_KEY') || '';
+  const resendFrom = Deno.env.get('RESUMEN_EMAIL_FROM') || '';
+  if (resendKey && resendFrom) return sendResend(mail, to, resendKey, resendFrom);
+  return { sent: false, reason: 'not_configured' };
+}
+
+async function sendBrevo(mail, to, apiKey, senderEmail) {
+  const sent = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': apiKey,
+      accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender: {
+        email: senderEmail,
+        name: Deno.env.get('BREVO_SENDER_NAME') || 'Temporu',
+      },
+      to: [{ email: to }],
+      subject: mail.subject,
+      htmlContent: mail.html,
+      textContent: mail.text,
+    }),
+  });
+  if (!sent.ok) return { sent: false, reason: 'provider_error' };
+  return { sent: true };
+}
+
+async function sendResend(mail, to, apiKey, from) {
   const sent = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -55,15 +101,15 @@ Deno.serve(async (req) => {
     },
     body: JSON.stringify({
       from,
-      to: [loaded.payload.email],
+      to: [to],
       subject: mail.subject,
       html: mail.html,
       text: mail.text,
     }),
   });
-  if (!sent.ok) return json({ ok: true, sent: false, reason: 'provider_error' });
-  return json({ ok: true, sent: true });
-});
+  if (!sent.ok) return { sent: false, reason: 'provider_error' };
+  return { sent: true };
+}
 
 async function loadBusiness(admin, businessId, masterId) {
   const businessRes = await admin

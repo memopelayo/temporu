@@ -21,7 +21,8 @@ export function renderNoMaster(email, pending) {
 }
 
 export function renderCuenta(phase, email) {
-  if (phase === 'codigo') return renderCodigo(email);
+  if (phase === 'espera') return renderEspera(email, false);
+  if (phase === 'espera-tiempo') return renderEspera(email, true);
   return renderDatos(email);
 }
 
@@ -30,7 +31,7 @@ function renderDatos(email) {
     + '<div class="hello">' + mascotHtml(52, 'mascot-cliente', 'poses/general-maletin.webp')
     + '<div class="copy"><div class="eyebrow">Cuenta del cliente</div>'
     + '<h1 class="h1" style="margin-top:8px">Su correo y su contraseña</h1></div></div>'
-    + '<p class="sub">La elige el cliente, aquí mismo. Mostrar u ocultar es para que decida si la ves. Después le llega un código numérico a su correo: te lo dicta y se escribe en esta pantalla.</p>'
+    + '<p class="sub">La elige el cliente, aquí mismo. Mostrar u ocultar es para que decida si la ves. Después le llega el correo de Temporu con un enlace. Lo abre en su teléfono y esta pantalla sigue sola.</p>'
     + '<form class="form" id="cuenta-form">'
     + '<div class="f"><label for="client-email">Correo del cliente</label><div class="inp">'
     + '<input id="client-email" data-testid="client-email" type="email" autocomplete="off" inputmode="email" value="' + esc(email || '') + '"></div></div>'
@@ -41,29 +42,34 @@ function renderDatos(email) {
     + passRulesHtml()
     + '</div>'
     + '<p class="err" id="err" hidden></p>'
-    + '<button type="submit" class="btn primary" data-testid="send-code">Enviar código</button>'
+    + '<button type="submit" class="btn primary" data-testid="send-link">Enviar correo</button>'
     + '</form>'
     + '<button type="button" class="btn ghost" data-home>Volver</button>'
     + '</div></div>';
 }
 
-function renderCodigo(email) {
-  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))" data-testid="client-code">'
-    + '<div class="hello">' + mascotHtml(52, 'mascot-codigo', 'poses/general-avisos.webp')
+function renderEspera(email, timedOut) {
+  const title = timedOut ? 'Sigue sin confirmarse' : 'Estamos esperando la confirmación';
+  const body = timedOut
+    ? 'Pasó un rato y todavía no vemos que <strong>' + esc(email) + '</strong> haya abierto el enlace. Si ya lo abrió, reintenta. Si el correo no llegó, lo volvemos a mandar.'
+    : 'A <strong>' + esc(email) + '</strong> le llegó el correo de Temporu, el de siempre, con un enlace. Que lo abra en su teléfono. Esta pantalla se queda aquí y avanza sola cuando el correo quede confirmado. No tiene que entrar en este aparato.';
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))" data-testid="' + (timedOut ? 'wait-timeout' : 'wait-confirm') + '">'
+    + '<div class="hello">' + mascotHtml(52, 'mascot-espera', 'poses/general-avisos.webp')
     + '<div class="copy"><div class="eyebrow">Mismo lugar</div>'
-    + '<h1 class="h1" style="margin-top:8px">El código del correo</h1></div></div>'
-    + '<p class="sub">A <strong>' + esc(email) + '</strong> le llega un código de 6 números, no un enlace. Que te lo dicte y lo escribes aquí. No hay que salir de esta pantalla ni volver a entrar.</p>'
-    + '<form class="form" id="codigo-form">'
-    + '<div class="f"><label for="client-code">Código</label><div class="inp">'
-    + '<input id="client-code" class="otp" data-testid="client-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*"></div></div>'
+    + '<h1 class="h1" style="margin-top:8px">' + title + '</h1></div></div>'
+    + '<p class="sub">' + body + '</p>'
+    + (timedOut
+      ? ''
+      : '<p class="note" data-testid="wait-status">' + ic('info', 16) + '<span>Revisando cada pocos segundos. No hace falta recargar.</span></p>')
     + '<p class="err" id="err" hidden></p>'
-    + '<button type="submit" class="btn primary" data-testid="confirm-code">Confirmar correo</button>'
-    + '</form>'
     + '<div class="btn-row">'
-    + '<button type="button" class="btn outline" data-resend data-testid="resend-code">Pedir otro código</button>'
+    + (timedOut
+      ? '<button type="button" class="btn primary" data-retry data-testid="retry-wait">Reintentar</button>'
+        + '<button type="button" class="btn outline" data-resend data-testid="resend-link">Volver a mandar el correo</button>'
+      : '<button type="button" class="btn outline" data-resend data-testid="resend-link">Volver a mandar el correo</button>')
     + '<button type="button" class="btn ghost" data-fix-email data-testid="fix-email">Corregir correo o contraseña</button>'
     + '</div>'
-    + '<p class="note">' + ic('info', 16) + '<span>Si no llega, revisen spam. El código caduca pronto.</span></p>'
+    + (timedOut ? '' : '<p class="helper">Si no llega, revisen spam. El enlace es el del correo de Temporu.</p>')
     + '</div></div>';
 }
 

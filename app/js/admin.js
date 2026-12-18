@@ -24,10 +24,14 @@ let list = [];
 let mode = 'home';
 let alta = null;
 let accountEmail = '';
+const WAIT_MS = 3 * 60 * 1000;
+const POLL_MS = 4000;
 let cuentaPhase = 'datos';
 let cuentaEmail = '';
 let clientAccount = null;
 let cuentaBusy = false;
+let waitToken = 0;
+let waitTimer = null;
 
 function ownerUrl(slug) {
   return ownerAgendaUrl(slug);
@@ -500,8 +504,16 @@ document.getElementById('app').addEventListener('click', (e) => {
     if (label) label.textContent = show ? 'Ocultar' : 'Mostrar';
     return;
   }
-  if (t.hasAttribute('data-resend')) { resendCode(); return; }
+  if (t.hasAttribute('data-retry')) {
+    if (!localPreview()) beginWait();
+    return;
+  }
+  if (t.hasAttribute('data-resend')) {
+    if (!localPreview()) resendLink();
+    return;
+  }
   if (t.hasAttribute('data-fix-email')) {
+    stopWait();
     cuentaPhase = 'datos';
     clientAccount = null;
     render();
@@ -543,6 +555,7 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.hasAttribute('data-back')) { back(); return; }
   if (t.hasAttribute('data-new')) { startAlta(); return; }
   if (t.hasAttribute('data-home')) {
+    stopWait();
     mode = 'home';
     alta = null;
     clientAccount = null;
@@ -610,11 +623,7 @@ document.getElementById('app').addEventListener('input', (e) => {
 document.getElementById('app').addEventListener('submit', (e) => {
   if (e.target.id === 'cuenta-form') {
     e.preventDefault();
-    sendCode();
-  }
-  if (e.target.id === 'codigo-form') {
-    e.preventDefault();
-    confirmCode();
+    sendLink();
   }
 });
 
@@ -666,10 +675,10 @@ function showPreview(vista) {
     document.getElementById('app').innerHTML = renderNoMaster('master@ejemplo.com', vista === 'pendiente');
     return;
   }
-  if (vista === 'cuenta' || vista === 'codigo') {
+  if (vista === 'cuenta' || vista === 'espera' || vista === 'espera-tiempo') {
     mode = 'cliente';
-    cuentaPhase = vista === 'codigo' ? 'codigo' : 'datos';
-    cuentaEmail = vista === 'codigo' ? 'cliente@ejemplo.com' : '';
+    cuentaPhase = vista === 'cuenta' ? 'datos' : vista;
+    cuentaEmail = vista === 'cuenta' ? '' : 'cliente@ejemplo.com';
     render();
     return;
   }
@@ -694,7 +703,61 @@ function showPreview(vista) {
   }
 }
 
+function stopWait() {
+  waitToken += 1;
+  if (waitTimer) {
+    clearTimeout(waitTimer);
+    waitTimer = null;
+  }
+}
+
+function advanceConfirmed(res, message) {
+  stopWait();
+  clientAccount = { email: (res && res.email) || cuentaEmail, userId: res.userId };
+  mode = 'wizard';
+  alta = blank();
+  render();
+  if (message) toast(message);
+}
+
+function beginWait() {
+  stopWait();
+  const token = waitToken;
+  cuentaPhase = 'espera';
+  const deadline = Date.now() + WAIT_MS;
+  render();
+  const tick = async () => {
+    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+    if (Date.now() >= deadline) {
+      cuentaPhase = 'espera-tiempo';
+      render();
+      return;
+    }
+    try {
+      const res = await data.provisionClient('status', { email: cuentaEmail });
+      if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+      if (res && res.unavailable) {
+        cuentaPhase = 'espera-tiempo';
+        render();
+        showErr(res.message || 'La revisión todavía no está activada en el servidor.');
+        return;
+      }
+      if (res && res.confirmed && res.userId) {
+        advanceConfirmed(res, 'Correo confirmado. Seguimos con el negocio.');
+        return;
+      }
+      if (res && res.ok === false && res.message) showErr(res.message);
+    } catch (err) {
+      if (token !== waitToken) return;
+    }
+    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+    waitTimer = setTimeout(tick, POLL_MS);
+  };
+  waitTimer = setTimeout(tick, 1000);
+}
+
 function startAlta() {
+  stopWait();
   if (data.kind === 'supabase') {
     mode = 'cliente';
     cuentaPhase = 'datos';
@@ -713,7 +776,7 @@ function emailOk(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-async function sendCode() {
+async function sendLink() {
   if (cuentaBusy) return;
   const emailInput = document.getElementById('client-email');
   const passInput = document.getElementById('client-pass');
@@ -723,32 +786,27 @@ async function sendCode() {
   const rules = passwordRules(password);
   if (!rules.length || !rules.upper) { showErr(passwordRuleMessage(rules)); return; }
   cuentaBusy = true;
-  const button = document.querySelector('[data-testid="send-code"]');
+  const button = document.querySelector('[data-testid="send-link"]');
   if (button) button.setAttribute('disabled', 'disabled');
   try {
     const res = await data.provisionClient('start', { email, password });
     if (passInput) passInput.value = '';
     if (!res || !res.ok) {
-      showErr((res && res.message) || 'No se pudo enviar el código.');
+      showErr((res && res.message) || 'No se pudo mandar el correo.');
       return;
     }
     cuentaEmail = res.email || email;
+    clientAccount = null;
     if (res.confirmed && res.userId) {
-      clientAccount = { email: cuentaEmail, userId: res.userId };
-      mode = 'wizard';
-      alta = blank();
-      render();
-      if (res.passwordChanged === false) {
-        toast('Esa cuenta ya estaba confirmada. No cambié la contraseña. Seguimos con el negocio.');
-      }
+      advanceConfirmed(res, res.passwordChanged === false
+        ? 'Esa cuenta ya estaba confirmada. No cambié la contraseña. Seguimos con el negocio.'
+        : 'Correo confirmado. Seguimos con el negocio.');
       return;
     }
-    clientAccount = null;
-    cuentaPhase = 'codigo';
-    render();
-    toast('Listo el código. Que te lo dicte.');
+    beginWait();
+    toast('Listo el correo. Que abra el enlace.');
   } catch (err) {
-    showErr(err.message || 'No se pudo enviar el código.');
+    showErr(err.message || 'No se pudo mandar el correo.');
   } finally {
     cuentaBusy = false;
     if (passInput && document.body.contains(passInput)) passInput.value = '';
@@ -756,55 +814,30 @@ async function sendCode() {
   }
 }
 
-async function resendCode() {
+async function resendLink() {
   if (cuentaBusy || !cuentaEmail) return;
   cuentaBusy = true;
+  stopWait();
   try {
     const res = await data.provisionClient('resend', { email: cuentaEmail });
     if (!res || !res.ok) {
-      showErr((res && res.message) || 'No se pudo pedir otro código.');
+      cuentaPhase = 'espera-tiempo';
+      render();
+      showErr((res && res.message) || 'No se pudo volver a mandar el correo.');
       return;
     }
     if (res.confirmed && res.userId) {
-      clientAccount = { email: cuentaEmail, userId: res.userId };
-      mode = 'wizard';
-      alta = blank();
-      render();
-      toast('Esa cuenta ya estaba confirmada. Seguimos con el negocio.');
+      advanceConfirmed(res, 'Esa cuenta ya estaba confirmada. Seguimos con el negocio.');
       return;
     }
-    toast('Va otro código al correo.');
+    toast('Volvimos a mandar el correo.');
+    beginWait();
   } catch (err) {
-    showErr(err.message || 'No se pudo pedir otro código.');
-  } finally {
-    cuentaBusy = false;
-  }
-}
-
-async function confirmCode() {
-  if (cuentaBusy) return;
-  const input = document.getElementById('client-code');
-  const code = (input && input.value || '').replace(/\D/g, '');
-  if (!/^[0-9]{6}$/.test(code)) { showErr('Escribe el código de 6 números.'); return; }
-  cuentaBusy = true;
-  const button = document.querySelector('[data-testid="confirm-code"]');
-  if (button) button.setAttribute('disabled', 'disabled');
-  try {
-    const res = await data.provisionClient('confirm', { email: cuentaEmail, code });
-    if (!res || !res.ok || !res.userId) {
-      showErr((res && res.message) || 'Ese código no coincide.');
-      return;
-    }
-    clientAccount = { email: res.email || cuentaEmail, userId: res.userId };
-    mode = 'wizard';
-    alta = blank();
+    cuentaPhase = 'espera-tiempo';
     render();
-    toast('Correo confirmado. Seguimos con el negocio.');
-  } catch (err) {
-    showErr(err.message || 'No se pudo confirmar el correo.');
+    showErr(err.message || 'No se pudo volver a mandar el correo.');
   } finally {
     cuentaBusy = false;
-    if (button && document.body.contains(button)) button.removeAttribute('disabled');
   }
 }
 

@@ -296,15 +296,16 @@ export function createSupabaseAdapter(config) {
     const client = await ensure();
     const body = { action: action };
     if (payload && payload.email) body.email = String(payload.email).trim().toLowerCase();
-    if (payload && typeof payload.password === 'string') body.password = payload.password;
-    if (payload && payload.code) body.code = String(payload.code);
+    if (action === 'start' && payload && typeof payload.password === 'string') body.password = payload.password;
     const { data, error } = await client.functions.invoke('alta-cliente', { body });
     const parsed = await readFunction(data, error);
     if (error && functionMissing(error, parsed)) {
       return {
         ok: false,
         unavailable: true,
-        message: 'El alta del cliente todavía no está activada en el servidor. No se creó la cuenta y no se mandó correo.',
+        message: action === 'status'
+          ? 'La revisión todavía no está activada en el servidor.'
+          : 'El alta del cliente todavía no está activada en el servidor. No se creó la cuenta y no se mandó correo.',
       };
     }
     if (error || !parsed || parsed.ok === false) {
