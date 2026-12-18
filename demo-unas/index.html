@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FBFAFD">
+<meta name="description" content="Demo del sistema de citas en línea de Estudio Lila. Datos de ejemplo.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Estudio Lila">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Estudio Lila · Demo</title>
+<link rel="stylesheet" href="../demo-barberia/styles.css">
+</head>
+<body>
+<div class="desk-note" aria-hidden="true">
+  <div class="dn-k">Demo interactivo</div>
+  <div class="dn-t">Estudio <i>Lila</i></div>
+  <div class="dn-s">Ábrelo en tu celular para usarlo con el dedo.</div>
+</div>
+<div class="device">
+  <div class="app" id="app">
+    <div class="demobar" id="demobar">
+      <div class="seg" role="tablist" aria-label="Cambiar vista">
+        <button class="seg-b on" data-mode="cliente" role="tab">Vista de la clienta</button>
+        <button class="seg-b" data-mode="dueno" role="tab">Vista de la dueña<span class="badge" id="badge" hidden>1</span></button>
+      </div>
+      <button class="reset" id="reset" aria-label="Reiniciar demo" title="Reiniciar demo"><span class="ic" id="reset-ic" style="width:19px;height:19px"></span></button>
+    </div>
+    <main class="screens" id="screens"></main>
+    <nav class="ownernav" id="ownernav" hidden></nav>
+    <div class="toast" id="toast" hidden></div>
+    <div class="sheet-bg" id="sheetbg" hidden></div>
+  </div>
+</div>
+<div class="demo-tag" id="demotag">Demo · datos de ejemplo</div>
+<script>window.DEMO_BRAND = 'lila'; window.DEMO_BASE = '../demo-barberia/'; window.DEMO_URL = 'temporu.com/demo-unas/';</script>
+<script src="../demo-barberia/icons.js"></script>
+<script src="../demo-barberia/app.js"></script>
+</body>
+</html>

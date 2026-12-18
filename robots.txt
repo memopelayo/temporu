@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /alta/
+Disallow: /demo-barberia/
+Disallow: /demo-salon/
+Disallow: /demo-unas/
+Disallow: /reservar.html
+Disallow: /cita.html

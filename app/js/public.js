@@ -1,0 +1,462 @@
+/** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
+import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js';
+import { showBlocked } from './auth.js';
+import { createData } from './data/index.js';
+import { applyTheme, bindSheet, closeSheet, openSheet, toast } from './dom.js';
+import { getGiro, hasModule } from './giros/index.js';
+import { mascotHtml, sealHtml } from './brand.js';
+import { ic } from './icons.js';
+import { isReadOnly } from './plans.js';
+import { clientCitaUrl } from './paths.js';
+import { destroyMap, mountPlaceView, placeViewHtml } from './place.js';
+import {
+  addDays, addMinutes, cap, digits, DOW_S, dow, durTxt, esc, longDate, money, phoneOk, qs, t12, todayISO, uid, uniqueCode,
+} from './util.js';
+
+const data = createData();
+const page = document.body.dataset.page;
+let state = null;
+let giro = null;
+let book = null;
+let found = null;
+let changing = false;
+
+function ro() { return isReadOnly(state.business, todayISO()); }
+function v() { return giro.vocab; }
+
+function citaUrl(code) {
+  return clientCitaUrl(code);
+}
+
+function render(html) {
+  destroyMap();
+  document.getElementById('app').innerHTML = html;
+  const scroll = document.querySelector('#app .scroll');
+  if (scroll) scroll.insertAdjacentHTML('beforeend', sealHtml());
+  mountPlaceView();
+}
+
+function missing(msg) {
+  applyTheme(getGiro('barberia'), null);
+  render('<div class="scroll"><div class="pad" style="padding-top:calc(48px + var(--sat))"><div class="eyebrow">Agenda</div>'
+    + '<h1 class="h1" style="margin-top:8px">No encontramos esa página</h1><p class="sub">' + msg + '</p></div></div>');
+}
+
+function head(step) {
+  const dots = [1, 2, 3].map((n) => '<i class="' + (n <= step ? 'on' : '') + '"></i>').join('');
+  const back = step > 1 ? '<button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button>' : '<span style="width:42px"></span>';
+  return '<div class="flow-top">' + back + '<div class="brand">' + esc(state.business.name) + '</div><div class="steps">' + (step ? dots : '') + '</div></div>';
+}
+
+function mark() {
+  const b = state.business;
+  if (b.logoDataUrl) return '<div class="mark" style="width:52px;height:52px"><img alt="" src="' + b.logoDataUrl + '"></div>';
+  return '<div class="mark" style="width:52px;height:52px;font-size:18px">' + esc(b.name.slice(0, 1).toUpperCase()) + '</div>';
+}
+
+function showErr(msg) {
+  const el = document.getElementById('err');
+  if (el) { el.hidden = false; el.textContent = msg; }
+  else toast(esc(msg));
+}
+
+function svcName(id) {
+  const s = (state.services || []).find((x) => x.id === id);
+  return s ? s.name : '';
+}
+
+function renderServices() {
+  const rows = activeServices(state).map((s) => {
+    const on = book.serviceId === s.id;
+    return '<button type="button" class="row' + (on ? ' on' : '') + '" data-svc="' + s.id + '" data-testid="service" data-duration="' + s.durationMin + '" data-name="' + esc(s.name) + '">'
+      + '<span class="ibox">' + ic(s.icon || 'sparkle', 20) + '</span><span class="t"><span class="n">' + esc(s.name) + '</span>'
+      + '<span class="d">' + ic('clock', 13) + ' ' + durTxt(s.durationMin) + (s.note ? ' · ' + esc(s.note) : '') + '</span></span>'
+      + '<span class="p">' + money(s.price) + '</span></button>';
+  }).join('');
+  const s = (state.services || []).find((x) => x.id === book.serviceId) || activeServices(state)[0];
+  return head(1) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">' + esc(giro.kicker) + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">' + esc(v().serviceQuestion) + '</h1>'
+    + placeViewHtml(state.business)
+    + '<div class="list" style="margin-top:16px">' + rows + '</div></div></div>'
+    + '<div class="actionbar"><div class="sum"><span>' + esc(s ? s.name : '') + '</span><b>' + (s ? money(s.price) : '') + '</b></div>'
+    + '<button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
+}
+
+function renderHorario() {
+  const dur = durationFor(state, book.serviceId, 45);
+  const people = activeStaff(state);
+  const showStaff = hasModule(giro, 'equipo') && people.length > 1;
+  const staffBtns = [{ id: 'any', name: 'Sin preferencia', role: 'Quien esté libre' }].concat(people).map((p) => {
+    const on = book.staffId === p.id;
+    return '<button type="button" class="bb' + (on ? ' on' : '') + '" data-staff="' + p.id + '" data-testid="staff" data-staff-id="' + p.id + '">'
+      + '<div class="n">' + esc(p.name) + '</div><div class="r">' + esc(p.role || '') + '</div></button>';
+  }).join('');
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
+  const dayBtns = days.map((ds) => {
+    const closed = daySchedule(state.business, ds).closed;
+    const on = book.date === ds;
+    return '<button type="button" class="day' + (on ? ' on' : '') + (closed ? ' off' : '') + '" data-date="' + ds + '" data-testid="pick-date">'
+      + '<span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + ds.slice(8) + '</span></button>';
+  }).join('');
+  const slots = freeSlots(state, book.staffId, book.date, dur, null);
+  const slotBtns = slots.map((s) => {
+    const on = s.free && book.start === s.start;
+    return '<button type="button" class="slot' + (on ? ' on' : '') + '" data-slot="' + s.start + '" data-testid="slot" data-start="' + s.start + '" data-end="' + s.end + '"'
+      + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>';
+  }).join('');
+  const closed = daySchedule(state.business, book.date).closed;
+  const empty = closed ? 'Este día está cerrado.' : 'Ya no hay horarios libres. Prueba otro día o con alguien más.';
+  const ok = book.start && slots.some((s) => s.free && s.start === book.start);
+  return head(2) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 2 de 3</div>'
+    + '<h1 class="h1" style="margin-top:8px">' + esc(v().whoQuestion) + '</h1>'
+    + (showStaff ? '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="staffs">' + staffBtns + '</div>' : '')
+    + '<div class="sec"><h3>Día</h3></div><div class="days">' + dayBtns + '</div>'
+    + '<div class="sec"><h3>Hora</h3><span class="m2">' + esc(svcName(book.serviceId)) + ' · ' + durTxt(dur) + '</span></div>'
+    + (slots.length ? '<div class="slots">' + slotBtns + '</div>' : '<div class="empty">' + empty + '</div>')
+    + '</div></div>'
+    + '<div class="actionbar"><div class="sum"><span>' + (ok ? cap(longDate(book.date)) + ' · ' + t12(book.start) : 'Elige una hora libre') + '</span><b>' + money((state.services.find((x) => x.id === book.serviceId) || {}).price || 0) + '</b></div>'
+    + '<button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1"' + (ok ? '' : ' disabled') + '>Continuar ' + ic('arrow-right', 18) + '</button></div>';
+}
+
+function renderDatos() {
+  const dur = durationFor(state, book.serviceId, 45);
+  const end = addMinutes(book.start, dur);
+  const who = book.staffId === 'any' ? 'Quien esté libre' : ((staffById(state, book.staffId) || {}).name || '');
+  const s = state.services.find((x) => x.id === book.serviceId);
+  return head(3) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 3 de 3</div>'
+    + '<h1 class="h1" style="margin-top:8px">¿A nombre de quién?</h1>'
+    + '<p class="sub">Solo tu nombre y tu <i>WhatsApp</i>. No hay que crear cuenta ni bajar ninguna <i>app</i>.</p>'
+    + '<div class="ticket"><div class="hd"><b>' + esc(s ? s.name : '') + '</b><span class="price">' + money(s ? s.price : 0) + '</span></div>'
+    + '<div class="dl"><div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(book.date))) + '</span></div>'
+    + '<div class="r"><span class="k">Hora</span><span class="v">' + t12(book.start) + ' a ' + t12(end) + '</span></div>'
+    + '<div class="r"><span class="k">' + esc(v().staffOne) + '</span><span class="v">' + esc(who) + '</span></div></div></div>'
+    + '<div class="form"><div class="f"><label for="c-name">Tu nombre</label><div class="inp">' + ic('user', 18)
+    + '<input id="c-name" data-testid="client-name" autocomplete="name" placeholder="Nombre y apellido"></div></div>'
+    + '<div class="f"><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span>'
+    + '<input id="c-phone" data-testid="client-phone" inputmode="numeric" autocomplete="tel" placeholder="222 000 0000"></div></div></div>'
+    + '<p class="err" id="err" hidden></p>'
+    + '<p class="note">' + ic('lock-simple', 16) + '<span>Tu número se usa para confirmar la cita y para los recordatorios.</span></p>'
+    + '</div></div>'
+    + '<div class="actionbar"><button type="button" class="btn primary" data-confirm data-testid="confirm-booking" data-check-visible="1">' + ic('check', 18) + 'Confirmar cita</button></div>';
+}
+
+function renderDone(appt) {
+  const manage = citaUrl(appt.code);
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))">'
+    + '<div class="confirm-hero">' + mascotHtml(76, 'mascot-done', giro.mascotConfirmed) + '</div>'
+    + '<div style="display:flex;justify-content:center;margin-top:12px">' + mark() + '</div>'
+    + '<h1 class="h1" style="margin-top:16px;text-align:center">Cita confirmada</h1>'
+    + '<p class="sub" style="text-align:center">Quedó apartada, ' + esc(appt.clientName.split(' ')[0]) + '. Guarda tu código por si necesitas cambiarla.</p>'
+    + ticket(appt)
+    + placeViewHtml(state.business)
+    + '<div class="code" data-testid="booking-code">' + esc(appt.code) + '</div>'
+    + '<div class="linkbox"><div class="k">Tu liga personal</div><div class="u" data-testid="manage-link">' + esc(manage) + '</div>'
+    + '<a class="btn outline" href="' + esc(manage) + '">' + ic('pencil-simple', 18) + esc(v().changeAppointment) + ' o cancelar</a>'
+    + '<p class="helper">Puedes hacerlo hasta ' + state.business.cancelHours + ' horas antes.</p></div>'
+    + '</div></div>';
+}
+
+function ticket(appt) {
+  const who = appt.staffName || ((staffById(state, appt.staffId) || {}).name || '');
+  return '<div class="ticket"><div class="hd"><b>' + esc(appt.serviceName) + '</b><span class="price">' + money(appt.price) + '</span></div><div class="dl">'
+    + '<div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(appt.date))) + '</span></div>'
+    + '<div class="r"><span class="k">Hora</span><span class="v" data-testid="detail-end" data-start="' + esc(appt.start) + '" data-end="' + esc(appt.end) + '">' + t12(appt.start) + ' a ' + t12(appt.end) + '</span></div>'
+    + '<div class="r"><span class="k">' + esc(v().staffOne) + '</span><span class="v">' + esc(who) + '</span></div>'
+    + '<div class="r"><span class="k">Dónde</span><span class="v">' + esc(state.business.name) + (state.business.address ? ' · ' + esc(state.business.address) : '') + '</span></div>'
+    + '</div></div>';
+}
+
+function renderPaused() {
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(36px + var(--sat))">' + mark()
+    + '<h1 class="h1" style="margin-top:16px">' + esc(state.business.name) + '</h1>'
+    + '<p class="sub" data-testid="booking-paused">Por ahora no estamos tomando citas nuevas. Si ya tienes una, usa la liga que te mandamos para verla.</p>'
+    + placeViewHtml(state.business) + '</div></div>';
+}
+
+function paintBook() {
+  if (ro()) { render(renderPaused()); return; }
+  if (!activeServices(state).length || !activeStaff(state).length) {
+    render('<div class="scroll"><div class="pad" style="padding-top:40px"><p class="sub">Este negocio todavía no tiene servicios publicados.</p></div></div>');
+    return;
+  }
+  if (book.done) { render(renderDone(book.done)); return; }
+  if (book.step === 1) render(renderHorario());
+  else if (book.step === 2) render(renderDatos());
+  else render(renderServices());
+}
+
+async function confirmBooking() {
+  if (ro()) { toast('Este negocio está en modo consulta.'); return; }
+  const name = document.getElementById('c-name').value.trim();
+  const phone = document.getElementById('c-phone').value;
+  if (!name) { showErr('Escribe tu nombre para apartar la cita.'); return; }
+  if (!phoneOk(phone)) { showErr('Revisa tu WhatsApp: son 10 dígitos.'); return; }
+  if (data.kind === 'supabase') {
+    await confirmBookingRemote(name, phone);
+    return;
+  }
+  const dur = durationFor(state, book.serviceId, 45);
+  const staffId = assignStaff(state, book.staffId, book.date, book.start, dur, null);
+  if (!staffId) { toast('Ese horario acaba de ocuparse. Elige otro.'); book.step = 1; book.start = ''; paintBook(); return; }
+  const end = addMinutes(book.start, dur);
+  const svc = state.services.find((s) => s.id === book.serviceId);
+  const st = staffById(state, staffId);
+  let client = (state.clients || []).find((c) => digits(c.whatsapp) === digits(phone));
+  if (!client) {
+    client = { id: uid('cli'), name, whatsapp: digits(phone), notes: '', freqWeeks: giro.returnWeeks, createdAt: new Date().toISOString() };
+    state.clients.push(client);
+  } else client.name = name;
+  const code = uniqueCode((state.appointments || []).map((a) => a.code));
+  const appt = {
+    id: uid('cit'),
+    code,
+    clientId: client.id,
+    clientName: name,
+    whatsapp: digits(phone),
+    staffId,
+    staffName: st ? st.name : '',
+    serviceId: svc.id,
+    serviceName: svc.name,
+    date: book.date,
+    start: book.start,
+    end,
+    durationMin: dur,
+    price: svc.price,
+    status: 'confirmada',
+    source: 'linea',
+    notes: '',
+    createdAt: new Date().toISOString(),
+  };
+  state.appointments.push(appt);
+  state = await data.save(state);
+  book.done = appt;
+  paintBook();
+}
+
+async function confirmBookingRemote(name, phone) {
+  try {
+    const appt = await data.bookPublic({
+      slug: state.business.slug,
+      serviceId: book.serviceId,
+      staffId: book.staffId,
+      date: book.date,
+      start: book.start,
+      name,
+      whatsapp: digits(phone),
+    });
+    book.done = appt;
+    paintBook();
+  } catch (err) {
+    toast(esc(err.message || 'No se pudo apartar ese horario.'));
+    try {
+      const fresh = await data.loadPublic(state.business.slug);
+      if (fresh) state = fresh;
+    } catch (e) { /* se queda lo que ya teníamos */ }
+    book.step = 1;
+    book.start = '';
+    paintBook();
+  }
+}
+
+function renderCita() {
+  const appt = found.appt;
+  const alive = appt.status !== 'cancelada';
+  const allowed = canChange(appt, state.business.cancelHours);
+  let extra = '';
+  if (!alive) {
+    extra = '<div class="note">' + ic('info', 16) + '<span>Esta cita está cancelada y el horario quedó libre.</span></div>';
+  } else if (changing) {
+    extra = renderChange();
+  } else if (ro()) {
+    extra = '<div class="note" data-testid="readonly-banner">' + ic('info', 16) + '<span>Por ahora esta agenda está en modo consulta. Puedes ver tu cita, pero no cambiarla desde aquí.</span></div>';
+  } else if (allowed) {
+    extra = '<div class="note">' + ic('clock', 16) + '<span>Puedes cambiarla o cancelarla hasta <b>' + state.business.cancelHours + ' horas antes</b>.</span></div>'
+      + '<div class="btn-row"><button type="button" class="btn primary" data-change data-testid="manage-change" data-check-visible="1">' + ic('arrows-clockwise', 18) + esc(v().changeAppointment) + '</button>'
+      + '<button type="button" class="btn danger" data-ask-cancel data-testid="manage-cancel">' + ic('x-circle', 18) + esc(v().cancelAppointment) + '</button></div>';
+  } else {
+    extra = '<div class="note">' + ic('warning-circle', 16) + '<span>Ya falta poco para tu cita, así que no se puede mover en línea. Escríbele al negocio por <i>WhatsApp</i>.</span></div>';
+  }
+  const pose = changing
+    ? mascotHtml(64, 'mascot-cita', 'poses/general-avisos.webp')
+    : mascotHtml(76, 'mascot-cita', giro.mascotConfirmed);
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(24px + var(--sat))"><div class="cita-hero">' + pose + '</div><div class="eyebrow" style="margin-top:12px">' + esc(v().yourAppointment) + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">' + (alive ? 'Hola, ' + esc(appt.clientName.split(' ')[0]) : 'Cita cancelada') + '</h1>'
+    + ticket(appt) + placeViewHtml(state.business) + extra + '</div></div>';
+}
+
+function renderChange() {
+  const appt = found.appt;
+  const dur = appt.durationMin;
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
+  const dayBtns = days.map((ds) => '<button type="button" class="day' + (book.date === ds ? ' on' : '') + '" data-date="' + ds + '" data-testid="pick-date"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + ds.slice(8) + '</span></button>').join('');
+  const slots = freeSlots(state, appt.staffId, book.date, dur, appt.id);
+  const slotBtns = slots.map((s) => '<button type="button" class="slot' + (book.start === s.start && s.free ? ' on' : '') + '" data-slot="' + s.start + '" data-testid="slot" data-start="' + s.start + '" data-end="' + s.end + '"' + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>').join('');
+  const end = book.start ? addMinutes(book.start, dur) : '';
+  return '<div class="sec"><h3>Nuevo horario</h3></div><div class="days">' + dayBtns + '</div>'
+    + '<div class="slots" style="margin-top:12px">' + slotBtns + '</div>'
+    + '<div class="endline" data-testid="appt-end" data-end="' + esc(end) + '" data-duration="' + dur + '">'
+    + (end ? 'Termina a las <b>' + t12(end) + '</b>. Se calcula con los ' + dur + ' min del servicio.' : 'Elige la nueva hora.')
+    + '</div>'
+    + '<div class="btn-row"><button type="button" class="btn primary" data-save-change data-testid="save-change"' + (book.start ? '' : ' disabled') + '>Confirmar cambio</button></div>';
+}
+
+async function saveChange() {
+  if (ro()) return;
+  const appt = found.appt;
+  if (!canChange(appt, state.business.cancelHours)) { toast('Ya no se puede cambiar en línea.'); return; }
+  if (data.kind === 'supabase') {
+    try {
+      const next = await data.reschedulePublic({ code: appt.code, date: book.date, start: book.start });
+      found.appt = next;
+      const at = (state.appointments || []).findIndex((a) => a.id === next.id);
+      if (at >= 0) state.appointments[at] = Object.assign({}, state.appointments[at], next);
+      changing = false;
+      toast('Listo, cambiamos tu horario');
+      render(renderCita());
+    } catch (err) {
+      toast(esc(err.message || 'No se pudo cambiar el horario.'));
+    }
+    return;
+  }
+  const dur = appt.durationMin;
+  const staffId = assignStaff(state, appt.staffId, book.date, book.start, dur, appt.id);
+  if (!staffId) { toast('Ese horario ya no está libre.'); return; }
+  appt.date = book.date;
+  appt.start = book.start;
+  appt.end = addMinutes(book.start, dur);
+  appt.durationMin = dur;
+  appt.updatedAt = new Date().toISOString();
+  state = await data.save(state);
+  changing = false;
+  toast('Listo, cambiamos tu horario');
+  render(renderCita());
+}
+
+async function doCancel() {
+  closeSheet();
+  const appt = found.appt;
+  if (ro() || !canChange(appt, state.business.cancelHours)) return;
+  if (data.kind === 'supabase') {
+    try {
+      const next = await data.cancelPublic(appt.code);
+      found.appt = next;
+      const at = (state.appointments || []).findIndex((a) => a.id === next.id);
+      if (at >= 0) state.appointments[at] = Object.assign({}, state.appointments[at], next);
+      toast('Cancelamos tu cita. El horario quedó libre.');
+      render(renderCita());
+    } catch (err) {
+      toast(esc(err.message || 'No se pudo cancelar la cita.'));
+    }
+    return;
+  }
+  appt.status = 'cancelada';
+  appt.updatedAt = new Date().toISOString();
+  state = await data.save(state);
+  toast('Cancelamos tu cita. El horario quedó libre.');
+  render(renderCita());
+}
+
+function bootBook() {
+  const svc = activeServices(state)[0];
+  book = {
+    step: 0,
+    serviceId: svc ? svc.id : '',
+    staffId: 'any',
+    date: addDays(todayISO(), 1),
+    start: '',
+    done: null,
+  };
+  paintBook();
+}
+
+document.getElementById('app').addEventListener('click', (e) => {
+  const t = e.target.closest('button, a');
+  if (!t || !document.getElementById('app').contains(t)) return;
+  if (t.hasAttribute('data-back')) {
+    if (page === 'reservar' && book && book.step > 0 && !book.done) { book.step -= 1; paintBook(); }
+    else if (changing) { changing = false; render(renderCita()); }
+    return;
+  }
+  if (t.dataset.svc && book) {
+    book.serviceId = t.dataset.svc;
+    paintBook();
+    return;
+  }
+  if (t.hasAttribute('data-next') && book) {
+    if (book.step === 0 && !book.serviceId) return;
+    book.step += 1;
+    if (book.step === 1) book.start = '';
+    paintBook();
+    return;
+  }
+  if (t.dataset.staff && book) { book.staffId = t.dataset.staff; book.start = ''; paintBook(); return; }
+  if (t.dataset.date) {
+    book.date = t.dataset.date;
+    book.start = '';
+    if (page === 'cita') render(renderCita());
+    else paintBook();
+    return;
+  }
+  if (t.dataset.slot) {
+    book.start = t.dataset.slot;
+    if (page === 'cita') render(renderCita());
+    else paintBook();
+    return;
+  }
+  if (t.hasAttribute('data-confirm')) { confirmBooking(); return; }
+  if (t.hasAttribute('data-change')) {
+    changing = true;
+    book = { date: found.appt.date, start: '', staffId: found.appt.staffId };
+    render(renderCita());
+    return;
+  }
+  if (t.hasAttribute('data-ask-cancel')) {
+    openSheet('<h3>¿Cancelar tu cita?</h3><p>Se libera el horario para alguien más.</p><div class="btn-row">'
+      + '<button type="button" class="btn danger" data-cancel-yes data-testid="confirm-cancel">Sí, cancelar</button>'
+      + '<button type="button" class="btn outline" data-sheet-no>No, conservarla</button></div>');
+    return;
+  }
+  if (t.hasAttribute('data-save-change')) saveChange();
+});
+
+bindSheet((btn) => {
+  if (btn.hasAttribute('data-cancel-yes')) doCancel();
+});
+
+async function main() {
+  if (data.kind === 'blocked') { showBlocked(data.message); return; }
+  try {
+    await openPage();
+  } catch (err) {
+    missing(esc(err.message || 'No se pudo abrir la página.'));
+  }
+}
+
+async function openPage() {
+  if (page === 'cita') {
+    const code = (qs('codigo') || '').trim().toUpperCase();
+    if (!code) { missing('Falta el código de la cita.'); return; }
+    found = data.kind === 'supabase' ? await data.findPublic(code) : await data.findByCode(code);
+    if (!found) {
+      missing('No hay una cita con el código ' + esc(code) + (data.kind === 'supabase' ? '.' : ' en este aparato.'));
+      return;
+    }
+    state = found.state;
+    giro = getGiro(state.business.giroId);
+    applyTheme(giro, state.business.brandColor);
+    document.title = v().yourAppointment + ' · ' + state.business.name + ' · Temporu';
+    render(renderCita());
+    return;
+  }
+  const slug = qs('n');
+  state = slug ? await (data.kind === 'supabase' ? data.loadPublic(slug) : data.load(slug)) : null;
+  if (!state) { missing('Revisa la liga que te compartieron. Cada negocio tiene la suya.'); return; }
+  giro = getGiro(state.business.giroId);
+  applyTheme(giro, state.business.brandColor);
+  document.title = state.business.name + ' · Temporu';
+  bootBook();
+}
+
+main();

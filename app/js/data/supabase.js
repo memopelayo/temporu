@@ -1,0 +1,376 @@
+/**
+ * Adaptador de Supabase.
+ * La llave es la anon (pública). La reserva del cliente entra por RPC.
+ * El navegador no carga este cliente si la configuración está vacía.
+ */
+import { makeCode } from '../util.js';
+import {
+  appointmentToRow, authErrorMessage, blockToRow, businessPatch, classifyKey, clientToRow,
+  createPayload, isUuid, logoUrl, ownerIndexPath, publicErrorMessage, serviceToRow, staffToRow, stateFromRows,
+  supabaseUrlOk, withLogo,
+} from './map.js';
+
+const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
+const ACTIVE_KEY = 'agenda-citas-v1:supabase-active';
+
+function fail(error) {
+  return new Error(publicErrorMessage(error));
+}
+
+export function createSupabaseAdapter(config) {
+  const url = String((config && config.url) || '').trim();
+  const anonKey = String((config && config.anonKey) || '').trim();
+  if (classifyKey(anonKey) !== 'anon') {
+    throw new Error('La app solo acepta la llave anon.');
+  }
+  if (!supabaseUrlOk(url)) {
+    throw new Error('La URL de Supabase no es válida.');
+  }
+
+  let clientPromise = null;
+
+  function ensure() {
+    if (!clientPromise) {
+      clientPromise = import(CDN).then(({ createClient }) => createClient(url, anonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      })).catch(() => {
+        clientPromise = null;
+        throw new Error('No se pudo cargar la conexión. Revisa la red.');
+      });
+    }
+    return clientPromise;
+  }
+
+  function userOf(session) {
+    const user = session && session.user;
+    if (!user) return null;
+    return { id: user.id, email: user.email || '' };
+  }
+
+  async function session() {
+    const client = await ensure();
+    const { data, error } = await client.auth.getSession();
+    if (error) throw fail(error);
+    return { required: true, user: userOf(data.session) };
+  }
+
+  async function signIn(email, password) {
+    const client = await ensure();
+    const { data, error } = await client.auth.signInWithPassword({
+      email: String(email || '').trim(),
+      password: String(password || ''),
+    });
+    if (error) return { user: null, message: authErrorMessage(error) };
+    return { user: userOf(data.session), message: '' };
+  }
+
+  async function signUp(email, password) {
+    const client = await ensure();
+    const { data, error } = await client.auth.signUp({
+      email: String(email || '').trim(),
+      password: String(password || ''),
+      options: { emailRedirectTo: agendaUrl() },
+    });
+    if (error) return { user: null, message: authErrorMessage(error) };
+    if (!data.session) return { user: null, pendingConfirmation: true };
+    return { user: userOf(data.session), message: '' };
+  }
+
+  async function signOut() {
+    const client = await ensure();
+    const { error } = await client.auth.signOut();
+    if (error) throw fail(error);
+  }
+
+  async function requireUser() {
+    const current = await session();
+    if (!current.user) throw new Error('Entra con tu cuenta para guardar.');
+    return current.user;
+  }
+
+  async function list() {
+    const client = await ensure();
+    const { data, error } = await client.from('businesses')
+      .select('id, slug, name, giro_id, plan, plan_status, updated_at')
+      .order('name');
+    if (error) throw fail(error);
+    return (data || []).map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      giroId: row.giro_id,
+      plan: row.plan,
+      planStatus: row.plan_status || 'activo',
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  async function load(idOrSlug) {
+    if (!idOrSlug) return null;
+    const client = await ensure();
+    let query = client.from('businesses').select('*');
+    query = isUuid(idOrSlug) ? query.eq('id', idOrSlug) : query.eq('slug', idOrSlug);
+    const { data: business, error } = await query.maybeSingle();
+    if (error) throw fail(error);
+    if (!business) return null;
+    const [staff, services, clients, appointments, blocks] = await Promise.all([
+      client.from('staff').select('*').eq('business_id', business.id).order('created_at'),
+      client.from('services').select('*').eq('business_id', business.id).order('name'),
+      client.from('clients').select('*').eq('business_id', business.id).order('created_at'),
+      client.from('appointments').select('*').eq('business_id', business.id).order('date'),
+      client.from('blocks').select('*').eq('business_id', business.id),
+    ]);
+    for (const part of [staff, services, clients, appointments, blocks]) {
+      if (part.error) throw fail(part.error);
+    }
+    const logo = logoUrl(url, business.logo_path);
+    return stateFromRows(business, staff.data, services.data, clients.data, appointments.data, blocks.data, logo);
+  }
+
+  async function loadActive() {
+    let id = '';
+    try { id = localStorage.getItem(ACTIVE_KEY) || ''; } catch (e) { id = ''; }
+    if (!id) return null;
+    return load(id);
+  }
+
+  async function setActive(id) {
+    try { localStorage.setItem(ACTIVE_KEY, id || ''); } catch (e) { /* el aparato puede bloquear el almacén */ }
+  }
+
+  async function loadPublic(slug) {
+    const client = await ensure();
+    const { data, error } = await client.rpc('public_business', { p_slug: slug });
+    if (error) throw fail(error);
+    if (!data) return null;
+    return withLogo(data, url);
+  }
+
+  async function findPublic(code) {
+    const client = await ensure();
+    const { data, error } = await client.rpc('public_appointment', {
+      p_code: String(code || '').trim().toUpperCase(),
+    });
+    if (error) throw fail(error);
+    if (!data || !data.state || !data.appt) return null;
+    return { state: withLogo(data.state, url), appt: data.appt };
+  }
+
+  async function bookPublic(input) {
+    const client = await ensure();
+    const { data, error } = await client.rpc('public_book', {
+      p_slug: input.slug,
+      p_service_id: input.serviceId,
+      p_staff_id: input.staffId || 'any',
+      p_date: input.date,
+      p_start: input.start,
+      p_name: input.name,
+      p_whatsapp: input.whatsapp,
+    });
+    if (error) throw fail(error);
+    if (!data) throw new Error('No se pudo apartar ese horario.');
+    return data;
+  }
+
+  async function reschedulePublic(input) {
+    const client = await ensure();
+    const { data, error } = await client.rpc('public_reschedule', {
+      p_code: input.code,
+      p_date: input.date,
+      p_start: input.start,
+    });
+    if (error) throw fail(error);
+    if (!data) throw new Error('No se pudo cambiar el horario.');
+    return data;
+  }
+
+  async function cancelPublic(code) {
+    const client = await ensure();
+    const { data, error } = await client.rpc('public_cancel', { p_code: code });
+    if (error) throw fail(error);
+    if (!data) throw new Error('No se pudo cancelar la cita.');
+    return data;
+  }
+
+  async function slugTaken(slug, exceptId) {
+    const client = await ensure();
+    const { data, error } = await client.rpc('slug_taken', {
+      p_slug: slug,
+      p_except: isUuid(exceptId) ? exceptId : null,
+    });
+    if (error) throw fail(error);
+    return !!data;
+  }
+
+  async function uploadLogo(client, businessId, dataUrl) {
+    const parsed = parseLogo(dataUrl);
+    const path = businessId + '/logo.' + parsed.ext;
+    const { error } = await client.storage.from('logos').upload(path, parsed.bytes, {
+      upsert: true,
+      contentType: parsed.type,
+    });
+    if (error) throw fail(error);
+    return path;
+  }
+
+  async function resolveLogo(client, business) {
+    const current = business.logoDataUrl || '';
+    if (current.startsWith('data:')) return uploadLogo(client, business.id, current);
+    if (!current) return null;
+    return business.logoPath || null;
+  }
+
+  async function save(state) {
+    if (!state || !state.business) throw new Error('El negocio no tiene id');
+    await requireUser();
+    const client = await ensure();
+    if (!isUuid(state.business.id)) {
+      const { data: id, error } = await client.rpc('create_business', { p: createPayload(state) });
+      if (error) throw fail(error);
+      if (!isUuid(id)) throw new Error('No se pudo crear el negocio.');
+      if (state.business.logoDataUrl && String(state.business.logoDataUrl).startsWith('data:')) {
+        const path = await uploadLogo(client, id, state.business.logoDataUrl);
+        const { error: logoError } = await client.from('businesses').update({ logo_path: path }).eq('id', id);
+        if (logoError) throw fail(logoError);
+      }
+      await setActive(id);
+      return load(id);
+    }
+
+    const businessId = state.business.id;
+    const logoPath = await resolveLogo(client, state.business);
+    const { data: updated, error: updateError } = await client.from('businesses')
+      .update(businessPatch(state, logoPath))
+      .eq('id', businessId)
+      .select('id');
+    if (updateError) throw fail(updateError);
+    if (!updated || !updated.length) throw new Error('No se pudo guardar este negocio.');
+
+    const idMap = new Map();
+    const staffIds = await syncRows(client, 'staff', businessId, state.staff || [], (row) => staffToRow(row, businessId), idMap);
+    const serviceIds = await syncRows(client, 'services', businessId, state.services || [], (row) => serviceToRow(row, businessId), idMap);
+    const clientIds = await syncRows(client, 'clients', businessId, state.clients || [], (row) => clientToRow(row, businessId), idMap);
+    const apptIds = await syncAppointments(client, businessId, state.appointments || [], idMap);
+    const blockIds = await syncRows(client, 'blocks', businessId, state.blocks || [], (row) => blockToRow(row, businessId, idMap), idMap);
+    await removeMissing(client, 'appointments', businessId, apptIds);
+    await removeMissing(client, 'blocks', businessId, blockIds);
+    await removeMissing(client, 'clients', businessId, clientIds);
+    await removeMissing(client, 'staff', businessId, staffIds);
+    await removeMissing(client, 'services', businessId, serviceIds);
+    await setActive(businessId);
+    return load(businessId);
+  }
+
+  async function remove(id) {
+    await requireUser();
+    const client = await ensure();
+    const { error } = await client.from('businesses').delete().eq('id', id);
+    if (error) throw fail(error);
+    if (isUuid(id)) {
+      await client.storage.from('logos').remove([id + '/logo.jpg', id + '/logo.png', id + '/logo.webp']);
+    }
+    try {
+      if (localStorage.getItem(ACTIVE_KEY) === id) localStorage.removeItem(ACTIVE_KEY);
+    } catch (e) { /* sigue */ }
+  }
+
+  return {
+    kind: 'supabase',
+    connected: true,
+    session,
+    signIn,
+    signUp,
+    signOut,
+    list,
+    load,
+    loadActive,
+    loadPublic,
+    save,
+    setActive,
+    remove,
+    findByCode: findPublic,
+    findPublic,
+    bookPublic,
+    reschedulePublic,
+    cancelPublic,
+    slugTaken,
+  };
+}
+
+function agendaUrl() {
+  if (typeof location === 'undefined') return undefined;
+  return location.origin + ownerIndexPath(location.pathname);
+}
+
+function parseLogo(dataUrl) {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([a-z0-9+/=\s]+)$/i.exec(String(dataUrl || ''));
+  if (!match) throw new Error('El logo tiene que ser una imagen.');
+  if (dataUrl.length > 400000) throw new Error('El logo es demasiado grande.');
+  const bin = atob(match[2].replace(/\s/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const type = match[1].toLowerCase();
+  const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
+  return { bytes, type, ext };
+}
+
+async function syncRows(client, table, businessId, items, toRow, idMap) {
+  const kept = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const row = toRow(item);
+    const id = await writeRow(client, table, item.id, row, businessId);
+    if (item.id) idMap.set(item.id, id);
+    kept.push(id);
+  }
+  return kept;
+}
+
+async function syncAppointments(client, businessId, items, idMap) {
+  const kept = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const row = appointmentToRow(item, businessId, idMap);
+    let id = null;
+    let error = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const written = await writeRow(client, 'appointments', attempt === 0 ? item.id : null, row, businessId, true);
+      id = written.id;
+      error = written.error;
+      if (!error) break;
+      if (attempt === 0 && isUuid(item.id)) break;
+      if (!/appointments_code_key|duplicate key/i.test(String(error.message || '')) || !/code/i.test(String(error.message || ''))) break;
+      row.code = makeCode();
+    }
+    if (error) throw fail(error);
+    if (item.id) idMap.set(item.id, id);
+    kept.push(id);
+  }
+  return kept;
+}
+
+async function writeRow(client, table, itemId, row, businessId, soft) {
+  if (isUuid(itemId)) {
+    const { error } = await client.from(table).update(row).eq('id', itemId).eq('business_id', businessId);
+    if (soft) return { id: itemId, error };
+    if (error) throw fail(error);
+    return itemId;
+  }
+  const { data, error } = await client.from(table).insert(row).select('id').single();
+  if (soft) return { id: data ? data.id : null, error };
+  if (error) throw fail(error);
+  return data.id;
+}
+
+async function removeMissing(client, table, businessId, kept) {
+  const { data, error } = await client.from(table).select('id').eq('business_id', businessId);
+  if (error) throw fail(error);
+  const drop = (data || []).map((row) => row.id).filter((id) => kept.indexOf(id) < 0);
+  if (!drop.length) return;
+  const { error: delError } = await client.from(table).delete().in('id', drop).eq('business_id', businessId);
+  if (delError) throw fail(delError);
+}

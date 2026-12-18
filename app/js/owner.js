@@ -1,0 +1,1062 @@
+/** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
+import {
+  activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree,
+} from './availability.js';
+import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
+import { promptAuth, showBlocked } from './auth.js';
+import { createData } from './data/index.js';
+import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
+import { getGiro, hasModule } from './giros/index.js';
+import { mascotHtml } from './brand.js';
+import { ic } from './icons.js';
+import { msgConfirm, msgDue, msgReminder, waHref } from './messages.js';
+import { getPlan, isReadOnly, planNameHtml } from './plans.js';
+import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
+import { clientBookUrl, clientCitaUrl } from './paths.js';
+import { loadExample, wipeOperations } from './seed.js';
+import {
+  addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
+  initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart,
+} from './util.js';
+
+const data = createData();
+let state = null;
+let giro = null;
+let ui = null;
+let accountEmail = '';
+
+function v() { return giro.vocab; }
+function ro() { return isReadOnly(state.business, todayISO()); }
+function mod(key) { return hasModule(giro, key); }
+function writeOk() {
+  if (!ro()) return true;
+  toast('Estás en modo consulta. Puedes ver todo, pero no hacer cambios.');
+  return false;
+}
+
+async function persist() {
+  try {
+    state = await data.save(state);
+    return true;
+  } catch (err) {
+    toast(esc(err.message || 'No se pudo guardar.'));
+    return false;
+  }
+}
+
+function freshUi() {
+  return {
+    screen: 'agenda',
+    date: todayISO(),
+    mode: 'day',
+    staff: 'all',
+    query: '',
+    seg: 'manana',
+    clientId: null,
+    draft: null,
+    walk: null,
+    svc: null,
+    blk: null,
+    back: 'agenda',
+  };
+}
+
+function bookUrl() {
+  return clientBookUrl(state.business.slug);
+}
+function ownerUrl() {
+  return new URL('index.html?n=' + encodeURIComponent(state.business.slug), location.href).href;
+}
+function citaUrl(code) {
+  return clientCitaUrl(code);
+}
+
+function banner() {
+  if (!ro()) return '';
+  return '<div class="banner" data-testid="readonly-banner">' + ic('info', 18)
+    + '<div><strong>Modo consulta</strong>Puedes ver todo, pero el plan está en pausa y no se pueden hacer cambios. Tus datos siguen aquí. Cuando quieras seguir, escríbele a quien te instaló la agenda.</div></div>';
+}
+
+function logoMark(size) {
+  const b = state.business;
+  if (b.logoDataUrl) return '<div class="mark" style="width:' + size + 'px;height:' + size + 'px"><img alt="" src="' + b.logoDataUrl + '"></div>';
+  return '<div class="mark" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.38) + 'px">' + esc(initials(b.name)) + '</div>';
+}
+
+function topbar() {
+  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div></div>';
+}
+
+function nav(active) {
+  const items = [['agenda', 'calendar-dots', 'Agenda']];
+  if (mod('resumen')) items.push(['resumen', 'chart-bar', 'Semana']);
+  if (mod('recordatorios') || mod('yaTeToca')) items.push(['avisos', 'bell', 'Avisos']);
+  if (mod('clientes')) items.push(['clientes', 'users', v().clientMany]);
+  items.push(['ajustes', 'sliders-horizontal', 'Ajustes']);
+  return '<nav class="ownernav" style="grid-template-columns:repeat(' + items.length + ',1fr)" data-testid="owner-nav">'
+    + items.map((it) => '<button type="button" data-nav="' + it[0] + '" data-testid="nav-' + it[0] + '" class="' + (active === it[0] ? 'on' : '') + '">'
+      + ic(it[1], 22) + '<span>' + esc(it[2]) + '</span></button>').join('') + '</nav>';
+}
+
+function shell(inner, opts) {
+  opts = opts || {};
+  const pad = opts.action ? 'pad-action' : 'pad-nav';
+  const sub = opts.sub
+    ? '<div class="topbar"><button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button><div class="who"><b>' + esc(opts.sub) + '</b><small>' + esc(state.business.name) + '</small></div></div>'
+    : topbar();
+  return banner() + '<div class="scroll ' + pad + '" data-screen="' + esc(ui.screen) + '">' + sub + inner + '</div>'
+    + (opts.action || '') + (opts.action ? '' : nav(opts.tab || 'agenda'));
+}
+
+function showErr(msg) {
+  const el = document.getElementById('err');
+  if (el) { el.hidden = false; el.textContent = msg; }
+  else toast(esc(msg));
+}
+
+function go(screen, extra) {
+  if (extra) Object.assign(ui, extra);
+  ui.screen = screen;
+  render();
+}
+
+function staffColor(id) {
+  const s = staffById(state, id);
+  return s && s.color ? s.color : 'var(--ink)';
+}
+
+function apptCard(a) {
+  const cx = a.status === 'cancelada';
+  const pills = (a.source === 'sincita' ? '<span class="pill walk">Sin cita</span>' : '')
+    + (a.source === 'linea' ? '<span class="pill">En línea</span>' : '')
+    + (cx ? '<span class="pill bad">Cancelada</span>' : '')
+    + (a.example ? '<span class="pill">Ejemplo</span>' : '');
+  return '<button type="button" class="card' + (cx ? ' cancel' : '') + (a.source === 'sincita' ? ' walk' : '') + '" data-appt="' + a.id
+    + '" data-testid="appt" data-start="' + a.start + '" data-end="' + a.end + '" data-status="' + (a.status || 'confirmada')
+    + '" data-client="' + esc(a.clientName) + '" style="border-left-color:' + staffColor(a.staffId) + '"><div><div class="c">'
+    + esc(a.clientName) + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '')
+    + '<div class="s">' + esc(a.serviceName) + ' · ' + t12(a.start) + ' a ' + t12(a.end) + ' · ' + money(a.price) + '</div></div>'
+    + '<div class="who"><span class="av" style="width:26px;height:26px;font-size:10px;background:' + staffColor(a.staffId) + '">'
+    + esc(initials(a.staffName || '')) + '</span>' + esc(firstName(a.staffName || '')) + '</div></button>';
+}
+
+function screenAgenda() {
+  const date = ui.date;
+  const list = (state.appointments || []).filter((a) => ui.staff === 'all' || a.staffId === ui.staff);
+  const dayList = list.filter((a) => a.date === date).slice().sort((a, b) => minutes(a.start) - minutes(b.start));
+  const live = dayList.filter((a) => a.status !== 'cancelada');
+  const income = live.reduce((t, a) => t + Number(a.price || 0), 0);
+  const people = activeStaff(state);
+  const filters = '<div class="filters"><button type="button" data-filter="all" class="' + (ui.staff === 'all' ? 'on' : '') + '">Todos</button>'
+    + people.map((p) => '<button type="button" data-filter="' + p.id + '" class="' + (ui.staff === p.id ? 'on' : '') + '"><i class="dot" style="background:' + esc(p.color || 'var(--ink)') + '"></i>' + esc(firstName(p.name)) + '</button>').join('')
+    + '</div>';
+  const view = '<div class="segm"><button type="button" data-view="day" data-testid="view-day" class="' + (ui.mode === 'day' ? 'on' : '') + '">Día</button>'
+    + (mod('semana') ? '<button type="button" data-view="week" data-testid="view-week" class="' + (ui.mode === 'week' ? 'on' : '') + '">Semana</button>' : '')
+    + '</div>';
+  let body = '';
+  if (ui.mode === 'week' && mod('semana')) {
+    const start = weekStart(date);
+    const cols = [];
+    for (let i = 0; i < 7; i++) {
+      const ds = addDays(start, i);
+      const items = list.filter((a) => a.date === ds && a.status !== 'cancelada').sort((a, b) => minutes(a.start) - minutes(b.start));
+      cols.push('<div class="wcol' + (ds === todayISO() ? ' today' : '') + '"><header><b>' + DOW_S[dow(ds)] + ' ' + ds.slice(8) + '</b><span>' + items.length + '</span></header>'
+        + (items.map((a) => '<button type="button" class="witem" data-appt="' + a.id + '" data-testid="appt" data-start="' + a.start + '" data-end="' + a.end + '" data-status="' + a.status + '" data-client="' + esc(a.clientName) + '"><b>' + esc(a.clientName) + '</b><span>' + t12(a.start) + ' · ' + esc(a.serviceName) + '</span></button>').join('')
+          || '<div class="s" style="color:var(--muted);font-size:12px">Sin citas</div>')
+        + '</div>');
+    }
+    const end = addDays(start, 6);
+    const monthLabel = start.slice(5, 7) === end.slice(5, 7)
+      ? Number(start.slice(8)) + ' al ' + Number(end.slice(8)) + ' de ' + MON[Number(end.slice(5, 7)) - 1]
+      : Number(start.slice(8)) + ' de ' + MON[Number(start.slice(5, 7)) - 1] + ' al ' + Number(end.slice(8)) + ' de ' + MON[Number(end.slice(5, 7)) - 1];
+    body = '<div class="hd-row"><div><div class="eyebrow">Semana</div><h1 class="h1" style="font-size:26px">' + monthLabel + '</h1></div>'
+      + '<div class="datenav"><button type="button" data-shift="-7" aria-label="Semana anterior">' + ic('caret-left', 16) + '</button>'
+      + '<button type="button" data-shift="7" aria-label="Semana siguiente">' + ic('caret-right', 16) + '</button></div></div>'
+      + view + filters + '<div class="week" style="margin-top:12px">' + cols.join('') + '</div>';
+  } else {
+    const blocks = (state.blocks || []).filter((b) => {
+      if (ui.staff !== 'all' && b.staffId !== 'all' && b.staffId !== ui.staff) return false;
+      if (b.kind === 'comida') return true;
+      return b.date === date;
+    });
+    const rows = [];
+    blocks.forEach((b) => {
+      const label = b.kind === 'comida' ? 'Comida' : b.kind === 'dia' ? 'Día libre' : 'Bloqueado';
+      const when = b.kind === 'dia' ? 'Todo el día' : t12(b.from) + ' a ' + t12(b.to);
+      const who = b.staffId === 'all' ? 'Todo el equipo' : firstName((staffById(state, b.staffId) || {}).name || '');
+      rows.push({ m: b.kind === 'dia' ? -1 : minutes(b.from), html:
+        '<div class="ap"><div class="tm">' + (b.kind === 'dia' ? '—' : t12(b.from).split(' ')[0]) + '</div><div class="ln"></div>'
+        + '<div class="card" style="border-left-color:var(--muted2)"><div><div class="c">' + label + ' · ' + esc(who) + '</div><div class="s">' + when + ' · nadie puede agendar</div></div></div></div>' });
+    });
+    dayList.forEach((a) => {
+      rows.push({ m: minutes(a.start), html: '<div class="ap"><div class="tm">' + t12(a.start).split(' ')[0] + '<small>' + (minutes(a.start) >= 720 ? 'p.m.' : 'a.m.') + '</small></div><div class="ln"></div>' + apptCard(a) + '</div>' });
+    });
+    rows.sort((a, b) => a.m - b.m);
+    const rel = date === todayISO() ? 'Hoy' : (date === addDays(todayISO(), 1) ? 'Mañana' : cap(DOW_L[dow(date)]));
+    const d = date.split('-');
+    body = '<div class="hd-row"><div><div class="eyebrow">' + rel + '</div><h1 class="h1" style="font-size:26px">' + cap(DOW_L[dow(date)]) + ' ' + Number(d[2]) + '<br>de ' + MON[Number(d[1]) - 1] + '</h1></div>'
+      + '<div class="datenav"><button type="button" data-shift="-1" aria-label="Día anterior">' + ic('caret-left', 16) + '</button>'
+      + '<button type="button" data-shift="1" aria-label="Día siguiente">' + ic('caret-right', 16) + '</button></div></div>'
+      + '<div class="oacts"><button type="button" class="btn primary sm" data-new data-testid="new-appt" data-check-visible="1"' + (ro() ? ' disabled' : '') + '>' + ic('plus', 18) + esc(v().newAppointment) + '</button>'
+      + (mod('sinCita') ? '<button type="button" class="btn outline sm" data-walk data-testid="walkin" data-check-visible="1"' + (ro() ? ' disabled' : '') + '>' + ic('clock-user', 18) + esc(v().walkInShort) + '</button>' : '<span></span>')
+      + '</div>'
+      + (state.exampleLoaded ? '<p class="example-flag" style="margin-top:12px">' + ic('info', 14) + ' Hay datos de ejemplo. No son clientes reales.</p>' : '')
+      + '<div class="stats"><div class="st dark"><div class="k">' + ic('coins', 14) + ' Estimado</div><div class="v">' + money(income) + '</div><div class="s">Citas del día</div></div>'
+      + '<div class="st"><div class="k">' + ic('calendar-check', 14) + ' Citas</div><div class="v">' + live.length + '</div><div class="s">activas</div></div>'
+      + '<div class="st"><div class="k">' + ic('users', 14) + ' ' + esc(v().staffMany) + '</div><div class="v">' + people.length + '</div><div class="s">activos</div></div></div>'
+      + view + filters
+      + (rows.length ? '<div class="tl" style="margin-top:12px">' + rows.map((r) => r.html).join('') + '</div>'
+        : '<div class="empty with-mascot" data-testid="empty-day">' + mascotHtml(76, 'mascot-empty', 'poses/general-cafe-laptop.webp')
+          + '<p>' + (date === todayISO() ? 'Todavía no hay citas hoy' : 'Sin citas este día.') + '</p></div>');
+  }
+  return shell('<div class="pad">' + body + '</div>', { tab: 'agenda' });
+}
+
+function readForm() {
+  const d = ui.draft;
+  if (!d) return;
+  const n = document.getElementById('c-name');
+  if (!n) return;
+  d.clientName = n.value;
+  d.whatsapp = document.getElementById('c-phone').value;
+  d.notes = document.getElementById('c-notes').value;
+}
+
+function screenForm() {
+  const d = ui.draft;
+  const dur = durationFor(state, d.serviceId, d.durationMin || 45);
+  const end = d.start ? addMinutes(d.start, dur) : '';
+  const services = activeServices(state);
+  const people = activeStaff(state);
+  const svcBtns = services.map((s) => '<button type="button" class="row' + (d.serviceId === s.id ? ' on' : '') + '" data-pick-svc="' + s.id + '" data-duration="' + s.durationMin + '"><span class="t"><span class="n">' + esc(s.name) + '</span><span class="d">' + durTxt(s.durationMin) + '</span></span><span class="p">' + money(s.price) + '</span></button>').join('');
+  const staffBtns = people.map((p) => '<button type="button" class="chip' + (d.staffId === p.id ? ' on' : '') + '" data-pick-staff="' + p.id + '">' + esc(firstName(p.name)) + '</button>').join('');
+  const days = [];
+  for (let i = 0; i < 10; i++) days.push(addDays(todayISO(), i));
+  if (days.indexOf(d.date) < 0) days.unshift(d.date);
+  const dayBtns = days.map((ds) => '<button type="button" class="day' + (d.date === ds ? ' on' : '') + '" data-pick-date="' + ds + '" data-testid="pick-date"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + Number(ds.slice(8)) + '</span></button>').join('');
+  const slotData = listSlots(d);
+  const slotBtns = slotData.map((s) => '<button type="button" class="slot' + (d.start === s.start && s.free ? ' on' : '') + '" data-pick-slot="' + s.start + '" data-testid="pick-slot" data-start="' + s.start + '" data-end="' + s.end + '"' + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>').join('');
+  const clients = (state.clients || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const opts = '<option value="">Escribir otro nombre</option>' + clients.map((c) => '<option value="' + c.id + '"' + (d.clientId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
+  const action = '<div class="actionbar"><div class="sum"><span data-testid="appt-end" data-end="' + esc(end) + '" data-duration="' + dur + '">'
+    + (end ? 'Termina a las ' + t12(end) : 'Elige una hora') + '</span><b>' + durTxt(dur) + '</b></div>'
+    + '<button type="button" class="btn primary" data-save-appt data-testid="save-appt" data-check-visible="1"' + (d.start && !ro() ? '' : ' disabled') + '>' + ic('check', 18) + 'Guardar</button></div>';
+  return shell('<div class="pad"><div class="eyebrow">' + (d.id ? 'Cambiar horario' : esc(v().newAppointment)) + '</div>'
+    + '<h1 class="h1" style="font-size:28px;margin-top:6px">' + (d.id ? 'La salida se calcula sola' : 'Aparta el horario') + '</h1>'
+    + '<p class="sub">La hora de fin sale de la duración del servicio. No se teclea a mano.</p>'
+    + '<div class="form"><div class="f"><label for="c-pick">' + esc(v().clientOne) + '</label><div class="inp"><select id="c-pick">' + opts + '</select></div></div>'
+    + '<div class="f2"><div class="f"><label for="c-name">Nombre</label><div class="inp"><input id="c-name" data-testid="appt-name" value="' + esc(d.clientName) + '" placeholder="Nombre"></div></div>'
+    + '<div class="f"><label for="c-phone"><i>WhatsApp</i></label><div class="inp"><input id="c-phone" data-testid="appt-phone" inputmode="numeric" value="' + esc(d.whatsapp) + '" placeholder="10 dígitos"></div></div></div>'
+    + '<div class="f"><label for="c-notes">Notas</label><div class="inp"><input id="c-notes" value="' + esc(d.notes || '') + '" placeholder="Opcional"></div></div></div>'
+    + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
+    + '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="chips">' + staffBtns + '</div>'
+    + '<div class="sec"><h3>Día</h3></div><div class="days">' + dayBtns + '</div>'
+    + '<div class="sec"><h3>Hora de inicio</h3></div>'
+    + (slotBtns ? '<div class="slots">' + slotBtns + '</div>' : '<div class="empty">Este día está cerrado o no hay hueco para este servicio.</div>')
+    + '<p class="err" id="err" hidden></p></div>', { sub: d.id ? 'Cambiar cita' : v().newAppointment, action, tab: 'agenda' });
+}
+
+function listSlots(d) {
+  const dur = durationFor(state, d.serviceId, d.durationMin || 45);
+  const sched = daySchedule(state.business, d.date);
+  if (sched.closed || !d.staffId) return [];
+  const out = [];
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  for (let t = sched.openMin; t + dur <= sched.closeMin; t += 15) {
+    const start = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+    const end = addMinutes(start, dur);
+    const past = d.date < todayISO() || (d.date === todayISO() && t <= nowMin);
+    const free = (!past || start === d.start) && staffFree(state, d.staffId, d.date, start, dur, d.id);
+    out.push({ start, end, free });
+  }
+  return out;
+}
+
+function screenDetail() {
+  const a = (state.appointments || []).find((x) => x.id === ui.draft);
+  if (!a) return screenAgenda();
+  const manage = citaUrl(a.code);
+  const confirmHref = a.whatsapp ? waHref(a.whatsapp, msgConfirm(state.business, a, a.serviceName, a.staffName, manage)) : '';
+  return shell('<div class="pad"><div class="eyebrow">Cita ' + esc(a.code) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
+    + '<div class="ticket"><div class="hd"><b>' + esc(a.serviceName) + '</b><span class="price">' + money(a.price) + '</span></div><div class="dl">'
+    + '<div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(a.date))) + '</span></div>'
+    + '<div class="r"><span class="k">Hora</span><span class="v" data-testid="detail-end" data-start="' + a.start + '" data-end="' + a.end + '" data-duration="' + a.durationMin + '">' + t12(a.start) + ' a ' + t12(a.end) + '</span></div>'
+    + '<div class="r"><span class="k">' + esc(v().staffOne) + '</span><span class="v">' + esc(a.staffName) + '</span></div>'
+    + '<div class="r"><span class="k"><i>WhatsApp</i></span><span class="v">' + (a.whatsapp ? '+52 ' + esc(phonePretty(a.whatsapp)) : 'Sin número') + '</span></div>'
+    + '<div class="r"><span class="k">Estado</span><span class="v">' + (a.status === 'cancelada' ? 'Cancelada' : 'Confirmada') + (a.source === 'sincita' ? ' · sin cita' : '') + '</span></div>'
+    + '</div></div>'
+    + (a.notes ? '<p class="note">' + esc(a.notes) + '</p>' : '')
+    + '<div class="btn-row">'
+    + (confirmHref && a.status !== 'cancelada' ? '<a class="btn primary" data-testid="wa-confirm" href="' + esc(confirmHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Mandar confirmación</a>' : '')
+    + (a.status !== 'cancelada' ? '<button type="button" class="btn outline" data-edit="' + a.id + '" data-testid="edit-appt"' + (ro() ? ' disabled' : '') + '>' + ic('arrows-clockwise', 18) + 'Cambiar horario</button>' : '')
+    + (a.status !== 'cancelada' ? '<button type="button" class="btn danger" data-ask-cancel="' + a.id + '" data-testid="cancel-appt"' + (ro() ? ' disabled' : '') + '>' + ic('x-circle', 18) + esc(v().cancelAppointment) + '</button>' : '')
+    + '</div></div>', { sub: 'Detalle', tab: 'agenda' });
+}
+
+function screenWalk() {
+  const w = ui.walk;
+  const services = activeServices(state);
+  const people = activeStaff(state);
+  const dur = durationFor(state, w.serviceId, 45);
+  const spot = nextWalkin(state, w.staffId, dur);
+  const staffBtns = [{ id: 'any', name: 'Quien esté libre' }].concat(people).map((p) => '<button type="button" class="bb' + (w.staffId === p.id ? ' on' : '') + '" data-wi-staff="' + p.id + '"><div class="n">' + esc(p.name) + '</div></button>').join('');
+  const svcBtns = services.map((s) => '<button type="button" class="row' + (w.serviceId === s.id ? ' on' : '') + '" data-wi-svc="' + s.id + '"><span class="t"><span class="n">' + esc(s.name) + '</span><span class="d">' + durTxt(s.durationMin) + '</span></span><span class="p">' + money(s.price) + '</span></button>').join('');
+  const preview = spot
+    ? '<div class="endline" data-testid="walkin-slot" data-start="' + spot.start + '" data-end="' + spot.end + '" data-staff="' + spot.staffId + '">Se aparta de <b>' + t12(spot.start) + '</b> a <b>' + t12(spot.end) + '</b> con ' + esc((staffById(state, spot.staffId) || {}).name || '') + '. Nadie más puede agendar ese hueco.</div>'
+    : '<div class="empty" data-testid="walkin-slot">Hoy ya no hay un hueco libre para este servicio.</div>';
+  const action = '<div class="actionbar"><button type="button" class="btn primary" data-save-walk data-testid="walkin-save" data-check-visible="1"' + (spot && !ro() ? '' : ' disabled') + '>' + ic('check', 18) + esc(v().walkInShort === 'Sin cita' ? 'Anotar en la agenda' : v().walkInShort) + '</button></div>';
+  return shell('<div class="pad"><div class="eyebrow">' + esc(v().walkInShort) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().walkInTitle) + '</h1>'
+    + '<p class="sub">' + esc(v().walkInHelp) + '</p>'
+    + '<div class="sec"><h3>¿Quién atiende?</h3></div><div class="staffs">' + staffBtns + '</div>'
+    + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
+    + preview
+    + '<div class="form"><div class="f"><label for="wi-name">Nombre</label><div class="inp"><input id="wi-name" data-testid="walkin-name" value="' + esc(w.name) + '" placeholder="Nombre"></div></div>'
+    + '<div class="f"><label for="wi-phone"><i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span><input id="wi-phone" data-testid="walkin-phone" inputmode="numeric" value="' + esc(w.phone) + '" placeholder="222 000 0000"></div></div></div>'
+    + '<p class="err" id="err" hidden></p></div>', { sub: v().walkInTitle, action, tab: 'agenda' });
+}
+
+function weekCounts(start) {
+  const end = addDays(start, 6);
+  const all = (state.appointments || []).filter((a) => a.date >= start && a.date <= end);
+  const live = all.filter((a) => a.status !== 'cancelada');
+  const byDay = [0, 0, 0, 0, 0, 0, 0];
+  live.forEach((a) => {
+    const idx = (dow(a.date) + 6) % 7;
+    byDay[idx] += 1;
+  });
+  const services = {};
+  live.forEach((a) => { services[a.serviceName] = (services[a.serviceName] || 0) + 1; });
+  return {
+    citas: live.length,
+    ingreso: live.reduce((t, a) => t + Number(a.price || 0), 0),
+    cancel: all.filter((a) => a.status === 'cancelada').length,
+    walk: live.filter((a) => a.source === 'sincita').length,
+    byDay,
+    services,
+  };
+}
+
+function screenResumen() {
+  const start = weekStart(todayISO());
+  const prev = addDays(start, -7);
+  const now = weekCounts(start);
+  const before = weekCounts(prev);
+  const max = Math.max(1, ...now.byDay);
+  const names = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const bars = now.byDay.map((n, i) => '<div class="bc"><i style="height:' + Math.round(n / max * 90) + 'px"></i><span>' + names[i] + '</span></div>').join('');
+  const top = Object.keys(now.services).map((k) => ({ k, n: now.services[k] })).sort((a, b) => b.n - a.n).slice(0, 4);
+  const delta = (a, b) => {
+    const d = a - b;
+    if (!b && !a) return 'Igual que la pasada';
+    return (d > 0 ? '+' : '') + d + ' vs. la pasada';
+  };
+  const vacia = now.citas ? '' : '<div class="empty with-mascot" data-testid="empty-week">' + mascotHtml(72, 'mascot-week', 'poses/general-libro.webp') + '<p>Todavía no hay citas esta semana.</p></div>';
+  return shell('<div class="pad"><div class="eyebrow">Semana</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().summaryTitle) + '</h1>'
+    + '<p class="sub">Del ' + start.slice(8) + ' al ' + addDays(start, 6).slice(8) + '. '
+    + (data.kind === 'supabase' ? 'Números de esta cuenta, no de ejemplo inventado.' : 'Números de este aparato, no de ejemplo inventado.')
+    + '</p>'
+    + vacia
+    + '<div class="kgrid"><div class="kc dark"><div class="kl">Ingreso estimado</div><div class="v">' + money(now.ingreso) + '</div><div class="kl">' + delta(now.ingreso, before.ingreso) + '</div></div>'
+    + '<div class="kc"><div class="kl">Citas</div><div class="v">' + now.citas + '</div><div class="kl">' + delta(now.citas, before.citas) + '</div></div>'
+    + '<div class="kc"><div class="kl">Sin cita</div><div class="v">' + now.walk + '</div></div>'
+    + '<div class="kc"><div class="kl">Cancelaciones</div><div class="v">' + now.cancel + '</div></div></div>'
+    + '<div class="chart"><h3>Citas por día</h3><div class="bars">' + bars + '</div></div>'
+    + '<div class="chart"><h3>Servicios de esta semana</h3>'
+    + (top.length ? top.map((s) => '<div class="sr"><span>' + esc(s.k) + '</span><b>' + s.n + '</b></div>').join('') : '<p class="sub">Cuando haya citas, aquí ves cuáles se piden más.</p>')
+    + '</div></div>', { tab: 'resumen' });
+}
+
+function dueClients() {
+  const today = todayISO();
+  return (state.clients || []).filter((c) => {
+    const upcoming = (state.appointments || []).some((a) => a.clientId === c.id && a.status !== 'cancelada' && a.date >= today);
+    if (upcoming) return false;
+    const past = (state.appointments || []).filter((a) => a.clientId === c.id && a.status !== 'cancelada' && a.date < today);
+    if (!past.length) return false;
+    past.sort((a, b) => (a.date < b.date ? 1 : -1));
+    const weeks = c.freqWeeks || giro.returnWeeks;
+    return diffDays(today, past[0].date) >= weeks * 7;
+  });
+}
+
+function screenAvisos() {
+  const manana = addDays(todayISO(), 1);
+  const list = (state.appointments || []).filter((a) => a.date === manana && a.status !== 'cancelada').sort((a, b) => minutes(a.start) - minutes(b.start));
+  const seg = '<div class="segm"><button type="button" data-seg="manana" class="' + (ui.seg !== 'toca' ? 'on' : '') + '">Mañana</button>'
+    + (mod('yaTeToca') ? '<button type="button" data-seg="toca" class="' + (ui.seg === 'toca' ? 'on' : '') + '" data-testid="seg-toca">' + esc(v().dueTitle) + '</button>' : '')
+    + '</div>';
+  let body = '';
+  if (ui.seg === 'toca' && mod('yaTeToca')) {
+    const due = dueClients();
+    body = '<p class="sub">Según su ritmo de visitas, ya les toca regresar y no tienen cita próxima.</p>'
+      + (due.map((c) => {
+        const href = waHref(c.whatsapp, msgDue(state.business, c, giro, bookUrl()));
+        return '<div class="due-r"><button type="button" class="i" data-client="' + c.id + '" style="display:flex;gap:10px;align-items:center;text-align:left"><span class="av" style="width:40px;height:40px">' + esc(initials(c.name)) + '</span><span><span class="n">' + esc(c.name) + '</span><span class="s">' + esc(v().dueOne) + '</span></span></button>'
+          + '<a class="rbtn" data-testid="wa-due" href="' + esc(href) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 16) + '<span>Avisar</span></a></div>';
+      }).join('') || '<div class="empty">Nadie está atrasado.</div>');
+  } else {
+    const auto = getPlan(state.business.plan).autoReminders === 'proximamente'
+      ? '<p class="note">' + ic('bell', 16) + '<span>Los recordatorios automáticos van <i>próximamente</i> en el plan <i>Pro</i>. Hoy se mandan con un toque, por tu <i>WhatsApp</i>.</span></p>'
+      : '<p class="sub">Cada botón abre <i>WhatsApp</i> con el mensaje ya escrito.</p>';
+    body = auto + (list.map((a) => {
+      const href = a.whatsapp ? waHref(a.whatsapp, msgReminder(state.business, a, a.serviceName, a.staffName, citaUrl(a.code))) : waHref('', msgReminder(state.business, a, a.serviceName, a.staffName, citaUrl(a.code)));
+      const sent = !!a.reminderSentAt;
+      return '<div class="rem"><div class="i"><div class="n">' + t12(a.start) + ' · ' + esc(a.clientName) + '</div><div class="s">' + esc(a.serviceName) + ' · ' + esc(firstName(a.staffName)) + '</div></div>'
+        + '<a class="snd' + (sent ? ' done' : '') + '" data-rem="' + a.id + '" href="' + esc(href) + '" target="_blank" rel="noopener">' + ic(sent ? 'checks' : 'whatsapp-logo', 16) + '<span>' + (sent ? 'Enviado' : 'Recordatorio') + '</span></a></div>';
+    }).join('') || '<div class="empty">Mañana no hay citas.</div>');
+  }
+  return shell('<div class="pad"><div class="hello">' + mascotHtml(60, 'mascot-avisos', 'poses/general-avisos.webp')
+    + '<div class="copy"><div class="eyebrow">' + esc(v().remindersTitle) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + (ui.seg === 'toca' ? esc(v().dueTitle) : 'Citas de mañana') + '</h1></div></div>'
+    + seg + body + '</div>', { tab: 'avisos' });
+}
+
+function screenClientes() {
+  const q = ui.query.trim().toLowerCase();
+  const list = (state.clients || []).filter((c) => !q || c.name.toLowerCase().indexOf(q) >= 0 || String(c.whatsapp || '').indexOf(q) >= 0)
+    .slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const dueIds = {};
+  dueClients().forEach((c) => { dueIds[c.id] = 1; });
+  const rows = list.map((c) => '<button type="button" class="cl" data-client="' + c.id + '"><span class="av" style="width:42px;height:42px">' + esc(initials(c.name)) + '</span><span class="i"><span class="n">' + esc(c.name) + (dueIds[c.id] ? '<span class="pill">' + esc(v().dueOne) + '</span>' : '') + (c.example ? '<span class="pill">Ejemplo</span>' : '') + '</span><span class="s">' + (c.whatsapp ? esc(phonePretty(c.whatsapp)) : 'Sin WhatsApp') + '</span></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>').join('');
+  return shell('<div class="pad"><div class="eyebrow">' + esc(v().clientMany) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + list.length + '</h1>'
+    + '<label class="search">' + ic('magnifying-glass', 18) + '<input id="cq" data-testid="client-search" placeholder="Buscar" value="' + esc(ui.query) + '"></label>'
+    + '<div>' + (rows || (!q && !(state.clients || []).length
+      ? '<div class="empty with-mascot" data-testid="empty-clients">' + mascotHtml(72, 'mascot-clients', 'poses/general-libro.webp') + '<p>Todavía no hay ' + esc(v().clientMany.toLowerCase()) + '.</p></div>'
+      : '<div class="empty">Nadie coincide con esa búsqueda.</div>')) + '</div></div>', { tab: 'clientes' });
+}
+
+function screenFicha() {
+  const c = (state.clients || []).find((x) => x.id === ui.clientId);
+  if (!c) return screenClientes();
+  const hist = (state.appointments || []).filter((a) => a.clientId === c.id).slice().sort((a, b) => (a.date + a.start < b.date + b.start ? 1 : -1));
+  const rows = hist.map((a) => '<div class="sr"><span><b>' + esc(a.serviceName) + '</b><br><span class="s">' + esc(shortish(a)) + (a.status === 'cancelada' ? ' · cancelada' : '') + '</span></span><b>' + money(a.price) + '</b></div>').join('');
+  const due = dueClients().some((x) => x.id === c.id);
+  const href = waHref(c.whatsapp, msgDue(state.business, c, giro, bookUrl()));
+  return shell('<div class="pad"><h1 class="h1" style="font-size:28px">' + esc(c.name) + '</h1>'
+    + '<p class="sub">' + (c.whatsapp ? '+52 ' + esc(phonePretty(c.whatsapp)) : 'Sin WhatsApp') + (c.example ? ' · dato de ejemplo' : '') + '</p>'
+    + (due ? '<div class="ticket" style="background:var(--ink);color:#fff"><b>' + esc(v().dueOne) + '</b><p class="sub" style="color:var(--on-ink2)">Hace rato que no viene y no tiene cita próxima.</p>'
+      + '<a class="btn outline" style="margin-top:10px;background:#fff" href="' + esc(href) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Avisar por <i>WhatsApp</i></a></div>' : '')
+    + '<div class="sec"><h3>' + esc(v().notesTitle) + '</h3></div>'
+    + '<div class="form"><div class="f"><div class="inp"><textarea id="c-notes" data-testid="client-notes"' + (ro() ? ' disabled' : '') + '>' + esc(c.notes || '') + '</textarea></div></div></div>'
+    + '<button type="button" class="btn outline" style="margin-top:10px" data-save-notes' + (ro() ? ' disabled' : '') + '>Guardar notas</button>'
+    + '<div class="sec"><h3>Historial</h3></div><div class="chart">' + (rows || '<p class="sub">Sin visitas todavía.</p>') + '</div></div>', { sub: v().clientOne, tab: 'clientes' });
+}
+
+function shortish(a) {
+  return cap(DOW_L[dow(a.date)]) + ' ' + Number(a.date.slice(8)) + ' · ' + t12(a.start);
+}
+
+function screenServicios() {
+  const groups = {};
+  (state.services || []).forEach((s) => {
+    const k = s.category || 'General';
+    if (!groups[k]) groups[k] = [];
+    groups[k].push(s);
+  });
+  let html = '';
+  Object.keys(groups).forEach((k) => {
+    html += '<div class="sec"><h3>' + esc(k) + '</h3></div><div class="list">';
+    groups[k].forEach((s) => {
+      html += '<button type="button" class="row" data-svc="' + s.id + '"><span class="ibox">' + ic(s.icon || 'tag', 18) + '</span><span class="t"><span class="n">' + esc(s.name) + (s.active === false ? ' · oculto' : '') + '</span><span class="d">' + durTxt(s.durationMin) + (s.note ? ' · ' + esc(s.note) : '') + '</span></span><span class="p">' + money(s.price) + '</span></button>';
+    });
+    html += '</div>';
+  });
+  return shell('<div class="pad"><div class="eyebrow">Servicios</div><h1 class="h1" style="font-size:28px;margin-top:6px">Precios y tiempos</h1>'
+    + '<p class="sub">Lo que guardes aquí se ve al momento en la página de citas.</p>' + html
+    + '<button type="button" class="btn outline" style="margin-top:14px" data-svc="new"' + (ro() ? ' disabled' : '') + '>' + ic('plus', 18) + 'Agregar servicio</button></div>', { sub: 'Servicios', tab: 'ajustes' });
+}
+
+function screenServicio() {
+  const isNew = ui.svc === 'new';
+  const s = isNew ? { name: '', category: giro.categories[0], price: '', durationMin: 45, note: '', icon: 'sparkle', active: true } : (state.services || []).find((x) => x.id === ui.svc);
+  if (!s) return screenServicios();
+  return shell('<div class="pad"><h1 class="h1" style="font-size:28px">' + (isNew ? 'Nuevo servicio' : esc(s.name)) + '</h1>'
+    + '<div class="form"><div class="f"><label for="sv-name">Nombre</label><div class="inp"><input id="sv-name" value="' + esc(s.name) + '" maxlength="40"></div></div>'
+    + '<div class="f2"><div class="f"><label for="sv-price">Precio</label><div class="inp"><span class="pre">$</span><input id="sv-price" inputmode="numeric" value="' + esc(s.price) + '"></div></div>'
+    + '<div class="f"><label for="sv-dur">Duración</label><div class="inp"><select id="sv-dur">' + durOptions(s.durationMin) + '</select></div></div></div>'
+    + '<div class="f"><label for="sv-cat">Categoría</label><div class="inp"><select id="sv-cat">' + catOptions(giro.categories, s.category) + '</select></div></div>'
+    + '<div class="f"><label for="sv-note">Nota</label><div class="inp"><input id="sv-note" value="' + esc(s.note || '') + '" maxlength="40"></div></div></div>'
+    + '<p class="err" id="err" hidden></p><div class="btn-row"><button type="button" class="btn primary" data-save-svc' + (ro() ? ' disabled' : '') + '>Guardar</button>'
+    + (isNew ? '' : '<button type="button" class="btn danger" data-del-svc' + (ro() ? ' disabled' : '') + '>Quitar servicio</button>')
+    + '</div></div>', { sub: 'Servicio', tab: 'ajustes' });
+}
+
+function screenEquipo() {
+  const plan = getPlan(state.business.plan);
+  const active = activeStaff(state).length;
+  const room = plan.maxStaff === Infinity ? 'sin límite' : 'hasta ' + plan.maxStaff;
+  const rows = (state.staff || []).map((p) => '<div class="row"><span class="av" style="width:40px;height:40px;background:' + esc(p.color || 'var(--ink)') + '">' + esc(initials(p.name)) + '</span><span class="t"><span class="n">' + esc(p.name) + '</span><span class="d">' + esc(p.role || v().staffOne) + (p.active === false ? ' · inactivo' : '') + '</span></span>'
+    + (p.active === false
+      ? '<button type="button" class="btn outline sm" style="width:auto" data-on-staff="' + p.id + '"' + (ro() ? ' disabled' : '') + '>Activar</button>'
+      : '<button type="button" class="xbtn" data-off-staff="' + p.id + '" aria-label="Desactivar"' + (ro() ? ' disabled' : '') + '>' + ic('x', 16) + '</button>')
+    + '</div>').join('');
+  return shell('<div class="pad"><div class="eyebrow">' + esc(v().teamTitle) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().staffMany) + '</h1>'
+    + '<p class="sub">Plan ' + planNameHtml(state.business.plan) + ': ' + room + '. Hoy hay ' + active + ' ' + (active === 1 ? 'activa' : 'activas') + '.</p>'
+    + '<div class="list" style="margin-top:12px">' + rows + '</div>'
+    + '<div class="form"><div class="f"><label for="st-name">Nueva persona</label><div class="inp"><input id="st-name" data-testid="staff-name" placeholder="Nombre" maxlength="40"' + (ro() ? ' disabled' : '') + '></div></div></div>'
+    + '<button type="button" class="btn outline" style="margin-top:10px" data-add-staff data-testid="add-staff"' + (ro() ? ' disabled' : '') + '>' + ic('plus', 18) + 'Agregar</button>'
+    + '<p class="err" id="err" hidden></p></div>', { sub: v().teamTitle, tab: 'ajustes' });
+}
+
+function screenBloqueos() {
+  if (!ui.blk) ui.blk = { staffId: 'all', kind: 'horas', date: addDays(todayISO(), 1), from: '14:00', to: '15:00' };
+  const k = ui.blk;
+  const people = activeStaff(state);
+  const who = '<button type="button" class="chip' + (k.staffId === 'all' ? ' on' : '') + '" data-bwho="all">Todos</button>'
+    + people.map((p) => '<button type="button" class="chip' + (k.staffId === p.id ? ' on' : '') + '" data-bwho="' + p.id + '">' + esc(firstName(p.name)) + '</button>').join('');
+  const kinds = [['horas', 'Unas horas'], ['comida', 'Comida diaria'], ['dia', 'Día libre']].map((x) => '<button type="button" class="chip' + (k.kind === x[0] ? ' on' : '') + '" data-bkind="' + x[0] + '">' + x[1] + '</button>').join('');
+  const days = [];
+  for (let i = 0; i < 10; i++) days.push(addDays(todayISO(), i));
+  const dayBtns = days.map((ds) => '<button type="button" class="day' + (k.date === ds ? ' on' : '') + '" data-bdate="' + ds + '"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + Number(ds.slice(8)) + '</span></button>').join('');
+  const list = (state.blocks || []).map((b) => {
+    const label = b.kind === 'comida' ? 'Comida' : b.kind === 'dia' ? 'Día libre' : 'Horas';
+    const whoN = b.staffId === 'all' ? 'Todo el equipo' : firstName((staffById(state, b.staffId) || {}).name || '');
+    const when = b.kind === 'comida' ? 'Todos los días · ' + t12(b.from) + ' a ' + t12(b.to) : b.kind === 'dia' ? cap(longDate(b.date)) : cap(longDate(b.date)) + ' · ' + t12(b.from) + ' a ' + t12(b.to);
+    return '<div class="row"><span class="t"><span class="n">' + label + ' · ' + esc(whoN) + (b.example ? ' · ejemplo' : '') + '</span><span class="d">' + when + '</span></span><button type="button" class="xbtn" data-del-block="' + b.id + '" aria-label="Quitar"' + (ro() ? ' disabled' : '') + '>' + ic('x', 16) + '</button></div>';
+  }).join('');
+  const times = '<div class="f2" style="margin-top:10px"><div class="f"><label for="b-from">Desde</label><div class="inp"><select id="b-from">' + timeOpts(k.from) + '</select></div></div><div class="f"><label for="b-to">Hasta</label><div class="inp"><select id="b-to">' + timeOpts(k.to) + '</select></div></div></div>';
+  return shell('<div class="pad"><div class="eyebrow">Bloqueos</div><h1 class="h1" style="font-size:28px;margin-top:6px">Horas que no se agendan</h1>'
+    + '<div class="list" style="margin-top:12px">' + (list || '<div class="empty">Sin bloqueos.</div>') + '</div>'
+    + '<div class="hcard"><div class="hh">Nuevo bloqueo</div><div class="lb" style="font-size:12px;font-weight:700;margin-bottom:6px">¿Para quién?</div><div class="chips">' + who + '</div>'
+    + '<div class="lb" style="font-size:12px;font-weight:700;margin:12px 0 6px">Tipo</div><div class="chips">' + kinds + '</div>'
+    + (k.kind === 'comida' ? '' : '<div class="days" style="margin-top:12px">' + dayBtns + '</div>')
+    + (k.kind === 'dia' ? '' : times)
+    + '<p class="err" id="err" hidden></p>'
+    + '<button type="button" class="btn primary" style="margin-top:12px" data-save-block data-testid="save-block"' + (ro() ? ' disabled' : '') + '>Guardar bloqueo</button></div></div>', { sub: 'Bloqueos', tab: 'agenda' });
+}
+
+function timeOpts(selected) {
+  let html = '';
+  for (let m = 8 * 60; m <= 21 * 60; m += 30) {
+    const h = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    const t = h + ':' + mm;
+    html += '<option value="' + t + '"' + (t === selected ? ' selected' : '') + '>' + t12(t) + '</option>';
+  }
+  return html;
+}
+
+function screenAjustes() {
+  const b = state.business;
+  ui.place = { address: b.address || '', lat: b.lat == null ? null : b.lat, lng: b.lng == null ? null : b.lng };
+  const plan = getPlan(b.plan);
+  const hours = [1, 2, 3, 4, 6, 12, 24].map((n) => '<option value="' + n + '"' + (Number(b.cancelHours) === n ? ' selected' : '') + '>' + n + ' horas antes</option>').join('');
+  const pro = plan.branches === 'proximamente'
+    ? '<p class="note">' + ic('storefront', 16) + '<span>Sucursales: <i>próximamente</i>. Por ahora todo vive en un solo local.</span></p>'
+    : '';
+  return shell('<div class="pad"><div class="hello">' + mascotHtml(46, 'mascot-settings', 'poses/general-maletin.webp')
+    + '<div class="copy"><div class="eyebrow">Ajustes</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(b.name) + '</h1></div></div>'
+    + '<div class="setl" style="margin-bottom:8px">'
+    + '<button type="button" class="setr" data-go="servicios"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
+    + '<button type="button" class="setr" data-go="equipo"><span class="si">' + ic('users', 18) + '</span><span class="t"><b>' + esc(v().teamTitle) + '</b><small>' + activeStaff(state).length + ' ' + esc(v().staffMany.toLowerCase()) + '</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
+    + '<button type="button" class="setr" data-go="bloqueos"><span class="si">' + ic('lock', 18) + '</span><span class="t"><b>Bloqueos y descansos</b><small>' + (state.blocks || []).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
+    + '</div>'
+    + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">' + esc(bookUrl()) + '</div>'
+    + '<button type="button" class="btn outline sm" data-copy="' + esc(bookUrl()) + '">' + ic('link', 16) + 'Copiar</button></div>'
+    + '<div class="hcard"><div class="hh">Plan ' + planNameHtml(plan) + '</div><p class="sub" style="margin-top:0">' + esc(plan.summary) + ' Precio por definir. Lo cambia quien te instaló la agenda.</p>' + pro + '</div>'
+    + '<div class="form" id="settings-form"><div class="f"><label for="set-name">Nombre</label><div class="inp"><input id="set-name" value="' + esc(b.name) + '"' + (ro() ? ' disabled' : '') + '></div></div>'
+    + '<div class="f"><label for="set-wa"><i>WhatsApp</i> del negocio</label><div class="inp"><span class="pre">+52</span><input id="set-wa" inputmode="numeric" value="' + esc(b.whatsapp || '') + '"' + (ro() ? ' disabled' : '') + '></div></div>'
+    + '<div class="f"><label for="set-slug">Liga corta</label><div class="inp"><input id="set-slug" value="' + esc(b.slug) + '"' + (ro() ? ' disabled' : '') + '></div></div>'
+    + '<div class="f"><label for="set-cancel">Cambios del cliente</label><div class="inp"><select id="set-cancel"' + (ro() ? ' disabled' : '') + '>' + hours + '</select></div></div></div>'
+    + (ro() ? placeViewHtml(b) : placeEditorHtml(ui.place))
+    + hoursEditor(b.hours)
+    + '<div class="sec"><h3>Color y logo</h3></div>'
+    + '<div class="logo-row">' + logoMark(64)
+    + '<label class="btn outline sm filebtn" style="width:auto;padding:0 14px">Cambiar logo<input id="set-logo" type="file" accept="image/*"' + (ro() ? ' disabled' : '') + '></label>'
+    + colorPickerHtml('set-color', b.brandColor || giro.palette.acc, giro.accentChoices, ro()) + '</div>'
+    + '<p class="err" id="err" hidden></p>'
+    + '<div class="btn-row"><button type="button" class="btn primary" data-save-settings data-testid="save-settings"' + (ro() ? ' disabled' : '') + '>Guardar ajustes</button>'
+    + '<button type="button" class="btn outline" data-seed data-testid="seed"' + (ro() ? ' disabled' : '') + '>' + ic('sparkle', 18) + 'Cargar datos de ejemplo</button>'
+    + '<button type="button" class="btn danger" data-wipe data-testid="wipe"' + (ro() ? ' disabled' : '') + '>' + ic('trash', 18) + 'Borrar todo</button>'
+    + (data.kind === 'supabase'
+      ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>'
+      : '')
+    + '</div>'
+    + (accountEmail ? '<p class="helper">Entraste como ' + esc(accountEmail) + '. Los clientes siguen agendando sin cuenta.</p>' : '')
+    + '<p class="helper">Los datos de ejemplo son ficticios. Borrar todo quita citas, clientes y bloqueos. El negocio, los servicios y el equipo se quedan.</p>'
+    + '</div>', { tab: 'ajustes' });
+}
+
+function render() {
+  const map = {
+    agenda: screenAgenda,
+    form: screenForm,
+    detail: screenDetail,
+    sincita: screenWalk,
+    resumen: screenResumen,
+    avisos: screenAvisos,
+    clientes: screenClientes,
+    ficha: screenFicha,
+    servicios: screenServicios,
+    servicio: screenServicio,
+    equipo: screenEquipo,
+    bloqueos: screenBloqueos,
+    ajustes: screenAjustes,
+  };
+  const fn = map[ui.screen] || screenAgenda;
+  destroyMap();
+  document.getElementById('app').innerHTML = fn();
+  if (ui.screen === 'ajustes') {
+    if (ro()) mountPlaceView();
+    else mountPlaceEditor(ui.place);
+  }
+}
+
+function openNew() {
+  if (!writeOk()) return;
+  const svc = activeServices(state)[0];
+  const staff = activeStaff(state)[0];
+  if (!svc || !staff) { toast('Primero agrega un servicio y una persona en Ajustes.'); return; }
+  ui.draft = {
+    id: null, clientId: '', clientName: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
+    date: ui.date < todayISO() ? todayISO() : ui.date, start: '', notes: '', durationMin: svc.durationMin, price: svc.price, serviceName: svc.name,
+  };
+  ui.back = 'agenda';
+  go('form');
+}
+
+function openEdit(id) {
+  if (!writeOk()) return;
+  const a = state.appointments.find((x) => x.id === id);
+  if (!a) return;
+  ui.draft = {
+    id: a.id, clientId: a.clientId, clientName: a.clientName, whatsapp: a.whatsapp, serviceId: a.serviceId,
+    staffId: a.staffId, date: a.date, start: a.start, notes: a.notes || '', durationMin: a.durationMin, price: a.price, serviceName: a.serviceName,
+  };
+  ui.back = 'detail';
+  ui.screen = 'form';
+  render();
+}
+
+async function saveAppt() {
+  if (!writeOk()) return;
+  readForm();
+  const d = ui.draft;
+  if (!d.clientName.trim()) { showErr('Escribe el nombre.'); return; }
+  if (d.whatsapp && !phoneOk(d.whatsapp)) { showErr('El WhatsApp lleva 10 dígitos, o déjalo vacío.'); return; }
+  if (!d.start) { showErr('Elige una hora de inicio.'); return; }
+  const dur = durationFor(state, d.serviceId, d.durationMin);
+  const staffId = assignStaff(state, d.staffId, d.date, d.start, dur, d.id);
+  if (!staffId) { showErr('Ese horario ya no está libre.'); return; }
+  const end = addMinutes(d.start, dur);
+  const svc = serviceById(state, d.serviceId);
+  const st = staffById(state, staffId);
+  let client = d.clientId ? state.clients.find((c) => c.id === d.clientId) : null;
+  if (!client && phoneOk(d.whatsapp)) client = state.clients.find((c) => digits(c.whatsapp) === digits(d.whatsapp));
+  if (!client) {
+    client = { id: uid('cli'), name: d.clientName.trim(), whatsapp: digits(d.whatsapp), notes: '', freqWeeks: giro.returnWeeks, createdAt: new Date().toISOString() };
+    state.clients.push(client);
+  } else {
+    client.name = d.clientName.trim();
+    if (phoneOk(d.whatsapp)) client.whatsapp = digits(d.whatsapp);
+  }
+  const patch = {
+    clientId: client.id,
+    clientName: client.name,
+    whatsapp: client.whatsapp || '',
+    staffId,
+    staffName: st ? st.name : '',
+    serviceId: svc ? svc.id : d.serviceId,
+    serviceName: svc ? svc.name : d.serviceName,
+    date: d.date,
+    start: d.start,
+    end,
+    durationMin: dur,
+    price: svc ? svc.price : d.price,
+    notes: (d.notes || '').trim(),
+    updatedAt: new Date().toISOString(),
+  };
+  let createdCode = '';
+  if (d.id) {
+    const a = state.appointments.find((x) => x.id === d.id);
+    Object.assign(a, patch);
+    ui.draft = a.id;
+  } else {
+    const created = Object.assign({
+      id: uid('cit'),
+      code: uniqueCode(state.appointments.map((a) => a.code)),
+      status: 'confirmada',
+      source: 'local',
+      createdAt: new Date().toISOString(),
+    }, patch);
+    state.appointments.push(created);
+    createdCode = created.code;
+    ui.draft = created.id;
+  }
+  if (!await persist()) return;
+  if (createdCode) {
+    const made = state.appointments.find((a) => a.code === createdCode)
+      || state.appointments.find((a) => a.date === patch.date && a.start === patch.start && a.clientName === patch.clientName);
+    if (made) ui.draft = made.id;
+  }
+  ui.date = patch.date;
+  ui.screen = 'detail';
+  toast('Listo. Termina a las ' + t12(end) + '.');
+  render();
+}
+
+async function saveWalk() {
+  if (!writeOk()) return;
+  const w = ui.walk;
+  w.name = document.getElementById('wi-name').value;
+  w.phone = document.getElementById('wi-phone').value;
+  if (!w.name.trim()) { showErr('Escribe el nombre.'); return; }
+  if (!phoneOk(w.phone)) { showErr('El WhatsApp lleva 10 dígitos.'); return; }
+  const dur = durationFor(state, w.serviceId, 45);
+  const spot = nextWalkin(state, w.staffId, dur);
+  if (!spot) { showErr('Ya no hay hueco hoy.'); return; }
+  const svc = serviceById(state, w.serviceId);
+  const st = staffById(state, spot.staffId);
+  let client = state.clients.find((c) => digits(c.whatsapp) === digits(w.phone));
+  if (!client) {
+    client = { id: uid('cli'), name: w.name.trim(), whatsapp: digits(w.phone), notes: 'Llegó sin cita.', freqWeeks: giro.returnWeeks, createdAt: new Date().toISOString() };
+    state.clients.push(client);
+  } else client.name = w.name.trim();
+  state.appointments.push({
+    id: uid('cit'),
+    code: uniqueCode(state.appointments.map((a) => a.code)),
+    clientId: client.id,
+    clientName: client.name,
+    whatsapp: digits(w.phone),
+    staffId: spot.staffId,
+    staffName: st ? st.name : '',
+    serviceId: svc.id,
+    serviceName: svc.name,
+    date: spot.date,
+    start: spot.start,
+    end: spot.end,
+    durationMin: dur,
+    price: svc.price,
+    status: 'confirmada',
+    source: 'sincita',
+    notes: 'Sin cita',
+    createdAt: new Date().toISOString(),
+  });
+  if (!await persist()) return;
+  ui.date = spot.date;
+  ui.mode = 'day';
+  ui.screen = 'agenda';
+  toast('Anotado de ' + t12(spot.start) + ' a ' + t12(spot.end) + '. Ese hueco ya no se puede agendar.');
+  render();
+}
+
+async function saveSettings() {
+  if (!writeOk()) return;
+  const name = document.getElementById('set-name').value.trim();
+  const slug = slugify(document.getElementById('set-slug').value);
+  if (!name) { showErr('El nombre no puede quedar vacío.'); return; }
+  if (!slug) { showErr('La liga necesita letras o números.'); return; }
+  if (await data.slugTaken(slug, state.business.id)) {
+    showErr(data.kind === 'supabase' ? 'Esa liga ya la usa otro negocio.' : 'Esa liga ya la usa otro negocio en este aparato.');
+    return;
+  }
+  const wa = document.getElementById('set-wa').value;
+  if (wa && !phoneOk(wa)) { showErr('El WhatsApp del negocio lleva 10 dígitos.'); return; }
+  const hours = readHours(state.business.hours);
+  const hErr = hoursError(hours);
+  if (hErr) { showErr(hErr); return; }
+  state.business.name = name;
+  state.business.slug = slug;
+  const addr = document.getElementById('place-address');
+  state.business.address = addr ? addr.value.trim() : ((ui.place && ui.place.address) || '');
+  state.business.lat = ui.place && ui.place.lat != null && ui.place.lat !== '' ? Number(ui.place.lat) : null;
+  state.business.lng = ui.place && ui.place.lng != null && ui.place.lng !== '' ? Number(ui.place.lng) : null;
+  state.business.whatsapp = digits(wa);
+  state.business.cancelHours = Number(document.getElementById('set-cancel').value) || 2;
+  state.business.hours = hours;
+  const color = document.getElementById('set-color');
+  if (color) state.business.brandColor = color.value;
+  if (!await persist()) return;
+  applyTheme(giro, state.business.brandColor);
+  const url = new URL('index.html?n=' + encodeURIComponent(slug), location.href);
+  history.replaceState(null, '', url.pathname + url.search);
+  toast('Ajustes guardados');
+  render();
+}
+
+document.getElementById('app').addEventListener('click', (e) => {
+  const t = e.target.closest('button, a');
+  if (!t || !document.getElementById('app').contains(t)) return;
+  if (!ui) return;
+  if (t.hasAttribute('data-sign-out')) {
+    data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
+    return;
+  }
+  if (t.dataset.nav) { ui.screen = t.dataset.nav; render(); return; }
+  if (t.dataset.go) { ui.back = ui.screen; ui.screen = t.dataset.go; render(); return; }
+  if (t.hasAttribute('data-back')) {
+    ui.screen = ui.back || 'agenda';
+    if (ui.screen === 'form') ui.screen = 'agenda';
+    render();
+    return;
+  }
+  if (t.dataset.shift) { ui.date = addDays(ui.date, Number(t.dataset.shift)); render(); return; }
+  if (t.dataset.view) { ui.mode = t.dataset.view; render(); return; }
+  if (t.dataset.filter) { ui.staff = t.dataset.filter; render(); return; }
+  if (t.dataset.appt) { ui.draft = t.dataset.appt; ui.back = 'agenda'; ui.screen = 'detail'; render(); return; }
+  if (t.hasAttribute('data-new')) { openNew(); return; }
+  if (t.hasAttribute('data-walk')) {
+    if (!writeOk()) return;
+    const svc = activeServices(state)[0];
+    ui.walk = { staffId: 'any', serviceId: svc ? svc.id : '', name: '', phone: '' };
+    ui.back = 'agenda';
+    ui.screen = 'sincita';
+    render();
+    return;
+  }
+  if (t.dataset.pickSvc) {
+    readForm();
+    ui.draft.serviceId = t.dataset.pickSvc;
+    const s = serviceById(state, t.dataset.pickSvc);
+    if (s) { ui.draft.durationMin = s.durationMin; ui.draft.price = s.price; ui.draft.serviceName = s.name; }
+    if (ui.draft.start && !staffFree(state, ui.draft.staffId, ui.draft.date, ui.draft.start, durationFor(state, ui.draft.serviceId, ui.draft.durationMin), ui.draft.id)) ui.draft.start = '';
+    render();
+    return;
+  }
+  if (t.dataset.pickStaff) { readForm(); ui.draft.staffId = t.dataset.pickStaff; ui.draft.start = ''; render(); return; }
+  if (t.dataset.pickDate) { readForm(); ui.draft.date = t.dataset.pickDate; ui.draft.start = ''; render(); return; }
+  if (t.dataset.pickSlot) { readForm(); ui.draft.start = t.dataset.pickSlot; render(); return; }
+  if (t.hasAttribute('data-save-appt')) { saveAppt(); return; }
+  if (t.dataset.edit) { openEdit(t.dataset.edit); return; }
+  if (t.dataset.askCancel) {
+    if (!writeOk()) return;
+    openSheet('<h3>¿Cancelar esta cita?</h3><p>El horario queda libre para alguien más. La cita sigue visible, marcada como cancelada.</p><div class="btn-row"><button type="button" class="btn danger" data-cancel-yes="' + t.dataset.askCancel + '" data-testid="confirm-cancel">Sí, cancelar</button><button type="button" class="btn outline" data-sheet-no>No, dejarla</button></div>');
+    return;
+  }
+  if (t.dataset.wiStaff) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.staffId = t.dataset.wiStaff; render(); return; }
+  if (t.dataset.wiSvc) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.serviceId = t.dataset.wiSvc; render(); return; }
+  if (t.hasAttribute('data-save-walk')) { saveWalk(); return; }
+  if (t.dataset.seg) { ui.seg = t.dataset.seg; render(); return; }
+  if (t.dataset.client) { ui.clientId = t.dataset.client; ui.back = 'clientes'; ui.screen = 'ficha'; render(); return; }
+  if (t.hasAttribute('data-save-notes')) {
+    if (!writeOk()) return;
+    const c = state.clients.find((x) => x.id === ui.clientId);
+    if (c) c.notes = document.getElementById('c-notes').value;
+    persist().then((ok) => { if (ok) toast('Notas guardadas'); });
+    return;
+  }
+  if (t.dataset.rem) {
+    const a = state.appointments.find((x) => x.id === t.dataset.rem);
+    if (a && !ro()) { a.reminderSentAt = new Date().toISOString(); persist(); }
+    return;
+  }
+  if (t.dataset.svc) { ui.svc = t.dataset.svc; ui.back = 'servicios'; ui.screen = 'servicio'; render(); return; }
+  if (t.hasAttribute('data-save-svc')) { saveSvc(); return; }
+  if (t.hasAttribute('data-del-svc')) { delSvc(); return; }
+  if (t.hasAttribute('data-add-staff')) { addStaff(); return; }
+  if (t.dataset.offStaff) { setStaff(t.dataset.offStaff, false); return; }
+  if (t.dataset.onStaff) { setStaff(t.dataset.onStaff, true); return; }
+  if (t.dataset.bwho) { keepBlk(); ui.blk.staffId = t.dataset.bwho; render(); return; }
+  if (t.dataset.bkind) { keepBlk(); ui.blk.kind = t.dataset.bkind; render(); return; }
+  if (t.dataset.bdate) { keepBlk(); ui.blk.date = t.dataset.bdate; render(); return; }
+  if (t.hasAttribute('data-save-block')) { saveBlock(); return; }
+  if (t.dataset.delBlock) {
+    if (!writeOk()) return;
+    state.blocks = state.blocks.filter((b) => b.id !== t.dataset.delBlock);
+    persist().then((ok) => { if (ok) { toast('Bloqueo quitado'); render(); } });
+    return;
+  }
+  if (t.hasAttribute('data-save-settings')) { saveSettings(); return; }
+  if (t.dataset.copy) { copyText(t.dataset.copy).then((ok) => toast(ok ? 'Liga copiada' : 'No se pudo copiar')); return; }
+  if (t.hasAttribute('data-seed')) {
+    if (!writeOk()) return;
+    openSheet('<h3>¿Cargar datos de ejemplo?</h3><p>Se agregan clientes, citas y un bloqueo de comida con nombres claramente ficticios. No sustituye lo que ya capturaste de verdad.</p><div class="btn-row"><button type="button" class="btn primary" data-seed-yes>Sí, cargar ejemplo</button><button type="button" class="btn outline" data-sheet-no>Cancelar</button></div>');
+    return;
+  }
+  if (t.hasAttribute('data-wipe')) {
+    if (!writeOk()) return;
+    openSheet('<h3>¿Borrar todo?</h3><p>Se van las citas, los clientes y los bloqueos de este negocio. Los servicios, el equipo y los datos del negocio se quedan.</p><div class="btn-row"><button type="button" class="btn danger" data-wipe-yes data-testid="confirm-wipe">Sí, borrar</button><button type="button" class="btn outline" data-sheet-no>Cancelar</button></div>');
+  }
+});
+
+document.getElementById('app').addEventListener('change', async (e) => {
+  if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
+  if (e.target.id === 'c-pick' && ui.draft) {
+    readForm();
+    const c = state.clients.find((x) => x.id === e.target.value);
+    ui.draft.clientId = c ? c.id : '';
+    if (c) { ui.draft.clientName = c.name; ui.draft.whatsapp = c.whatsapp || ''; }
+    render();
+  }
+  if (e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
+    if (!writeOk()) return;
+    state.business.logoDataUrl = await fileToLogo(e.target.files[0]);
+    if (!await persist()) return;
+    toast(data.kind === 'supabase' ? 'Logo guardado' : 'Logo guardado en este aparato');
+    render();
+  }
+  if (e.target.id === 'set-color') {
+    state.business.brandColor = e.target.value;
+    applyTheme(giro, e.target.value);
+    syncColorPicker(e.target, giro.accentChoices);
+  }
+});
+
+document.getElementById('app').addEventListener('input', (e) => {
+  if (e.target.id === 'cq') {
+    ui.query = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const q = document.getElementById('cq');
+    if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (err) { /* vacío */ } }
+  }
+});
+
+function keepBlk() {
+  const f = document.getElementById('b-from');
+  const to = document.getElementById('b-to');
+  if (f) ui.blk.from = f.value;
+  if (to) ui.blk.to = to.value;
+}
+
+async function saveBlock() {
+  if (!writeOk()) return;
+  keepBlk();
+  const k = ui.blk;
+  if (k.kind !== 'dia' && minutes(k.to) <= minutes(k.from)) { showErr('La hora final tiene que ser después de la inicial.'); return; }
+  const b = { id: uid('blk'), staffId: k.staffId, kind: k.kind };
+  if (k.kind !== 'comida') b.date = k.date;
+  if (k.kind !== 'dia') { b.from = k.from; b.to = k.to; }
+  state.blocks.push(b);
+  if (!await persist()) return;
+  toast('Listo. Ese horario ya no se puede agendar.');
+  render();
+}
+
+async function saveSvc() {
+  if (!writeOk()) return;
+  const name = document.getElementById('sv-name').value.trim();
+  const price = Math.round(Number(document.getElementById('sv-price').value));
+  const durationMin = Number(document.getElementById('sv-dur').value) || 45;
+  if (!name) { showErr('Ponle nombre al servicio.'); return; }
+  if (!(price >= 0)) { showErr('Revisa el precio.'); return; }
+  const patch = { name, price, durationMin, category: document.getElementById('sv-cat').value, note: document.getElementById('sv-note').value.trim(), active: true };
+  if (ui.svc === 'new') state.services.push(Object.assign({ id: uid('srv'), icon: 'sparkle' }, patch));
+  else {
+    const s = state.services.find((x) => x.id === ui.svc);
+    if (s) Object.assign(s, patch);
+  }
+  if (!await persist()) return;
+  ui.screen = 'servicios';
+  toast('Servicio guardado');
+  render();
+}
+
+async function delSvc() {
+  if (!writeOk()) return;
+  if (activeServices(state).length <= 1) { toast('Deja al menos un servicio activo.'); return; }
+  const s = state.services.find((x) => x.id === ui.svc);
+  if (s) s.active = false;
+  if (!await persist()) return;
+  ui.screen = 'servicios';
+  toast('El servicio ya no se muestra al agendar');
+  render();
+}
+
+async function addStaff() {
+  if (!writeOk()) return;
+  const name = document.getElementById('st-name').value.trim();
+  if (!name) { showErr('Escribe el nombre.'); return; }
+  const plan = getPlan(state.business.plan);
+  if (activeStaff(state).length >= plan.maxStaff) {
+    showErr('Tu plan ' + plan.name + ' cubre ' + plan.maxStaff + ' ' + (plan.maxStaff === 1 ? 'persona' : 'personas') + '. Pídele a quien te instaló la agenda que lo cambie si necesitas más. No se borra nada.');
+    return;
+  }
+  const colors = [giro.palette.acc, '#E07A5F', '#1B4332', '#D4AF6A', '#2F6F62'];
+  state.staff.push({ id: uid('stf'), name, role: giro.defaultStaffRole, color: colors[state.staff.length % colors.length], active: true });
+  if (!await persist()) return;
+  toast(name + ' ya está en el equipo');
+  render();
+}
+
+async function setStaff(id, active) {
+  if (!writeOk()) return;
+  const p = state.staff.find((x) => x.id === id);
+  if (!p) return;
+  if (!active && activeStaff(state).length <= 1) { toast('Tiene que quedar al menos una persona activa.'); return; }
+  if (active) {
+    const plan = getPlan(state.business.plan);
+    if (activeStaff(state).length >= plan.maxStaff) {
+      toast('Ese plan ya está lleno. No se puede activar a alguien más.');
+      return;
+    }
+  }
+  p.active = active;
+  if (!await persist()) return;
+  render();
+}
+
+bindSheet(async (btn) => {
+  if (btn.dataset.cancelYes) {
+    closeSheet();
+    if (!writeOk()) return;
+    const a = state.appointments.find((x) => x.id === btn.dataset.cancelYes);
+    if (!a) return;
+    a.status = 'cancelada';
+    a.updatedAt = new Date().toISOString();
+    if (!await persist()) return;
+    toast('Cita cancelada. El horario quedó libre.');
+    ui.screen = 'detail';
+    ui.draft = a.id;
+    render();
+    return;
+  }
+  if (btn.hasAttribute('data-seed-yes')) {
+    closeSheet();
+    const res = loadExample(state, giro);
+    if (!res.ok) { toast(res.reason); return; }
+    if (!await persist()) return;
+    toast('Cargamos datos de ejemplo');
+    ui.screen = 'agenda';
+    render();
+    return;
+  }
+  if (btn.hasAttribute('data-wipe-yes')) {
+    closeSheet();
+    wipeOperations(state);
+    if (!await persist()) return;
+    toast('Listo, borramos citas, clientes y bloqueos');
+    ui.screen = 'agenda';
+    render();
+  }
+});
+
+function missing() {
+  const remote = data.kind === 'supabase';
+  applyTheme(getGiro('barberia'), null);
+  document.getElementById('app').innerHTML = '<div class="scroll"><div class="pad" style="padding-top:calc(48px + var(--sat))"><div class="eyebrow">Agenda</div>'
+    + '<h1 class="h1" style="margin-top:8px">Esta liga todavía no abre un negocio</h1>'
+    + '<p class="sub">' + (remote
+      ? 'Esta cuenta no tiene un negocio en esta liga. La alta se hace desde la pantalla de instalación, con la misma cuenta.'
+      : 'Pídele a quien te instaló la agenda que te comparta tu acceso. Cada negocio entra por su propia liga.')
+    + '</p></div></div>';
+}
+
+async function main() {
+  if (data.kind === 'blocked') { showBlocked(data.message); return; }
+  try {
+    if (data.kind === 'supabase') {
+      const session = await data.session();
+      if (!session.user) {
+        const user = await promptAuth(data);
+        if (!user) return;
+        accountEmail = user.email || '';
+      } else {
+        accountEmail = session.user.email || '';
+      }
+    }
+    const slug = qs('n');
+    state = slug ? await data.load(slug) : await data.loadActive();
+  } catch (err) {
+    showBlocked(err.message || 'No se pudo abrir la agenda.');
+    return;
+  }
+  if (!state) { missing(); return; }
+  await data.setActive(state.business.id);
+  giro = getGiro(state.business.giroId);
+  applyTheme(giro, state.business.brandColor);
+  document.title = state.business.name + ' · Temporu';
+  ui = freshUi();
+  render();
+}
+
+main();

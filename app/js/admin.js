@@ -1,0 +1,591 @@
+/**
+ * Alta de negocio. La usa quien instala la agenda.
+ * Sin Supabase, los negocios viven en este aparato.
+ * Con Supabase, la cuenta que entra es la dueña de lo que crea aquí.
+ * No hay un panel de todos los negocios de la plataforma.
+ */
+import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
+import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
+import { promptAuth, showBlocked } from './auth.js';
+import { createData } from './data/index.js';
+import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
+import { mascotHtml } from './brand.js';
+import { GIROS, getGiro } from './giros/index.js';
+import { ic } from './icons.js';
+import { msgShareClient, msgShareOwner, waHref } from './messages.js';
+import { getPlan, planNameHtml, PLANS, staffRoom } from './plans.js';
+import { clientBookUrl, ownerAgendaUrl } from './paths.js';
+import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
+
+const data = createData();
+const STEPS = 5;
+let list = [];
+let mode = 'home';
+let alta = null;
+let accountEmail = '';
+
+function ownerUrl(slug) {
+  return ownerAgendaUrl(slug);
+}
+function bookUrl(slug) {
+  return clientBookUrl(slug);
+}
+
+function blank() {
+  const giro = GIROS[0];
+  return {
+    step: 0,
+    giroId: giro.id,
+    name: '',
+    slug: '',
+    slugTouched: false,
+    hours: hoursFromGiro(giro),
+    services: giro.defaultServices.map((s) => Object.assign({}, s)),
+    staff: [{ name: '' }],
+    address: '',
+    lat: null,
+    lng: null,
+    plan: 'solo',
+    brandColor: giro.palette.acc,
+    logoDataUrl: null,
+    saved: null,
+  };
+}
+
+function giro() { return getGiro(alta.giroId); }
+
+function suggestPlan() {
+  const n = Math.max(1, alta.staff.filter((s) => String(s.name || '').trim()).length);
+  if (n <= 1) return 'solo';
+  if (n <= 4) return 'barberia';
+  return 'pro';
+}
+
+function capture() {
+  if (!alta || alta.step === 5) return;
+  if (alta.step === 1) {
+    const name = document.getElementById('biz-name');
+    const slug = document.getElementById('biz-slug');
+    if (name) alta.name = name.value;
+    if (slug) alta.slug = slug.value;
+    const addr = document.getElementById('place-address');
+    if (addr) alta.address = addr.value.trim();
+    alta.hours = readHours(alta.hours);
+  }
+  if (alta.step === 2) {
+    const rows = Array.from(document.querySelectorAll('[data-svc]'));
+    if (rows.length) {
+      alta.services = rows.map((row) => ({
+        name: row.querySelector('[data-f="name"]').value,
+        category: row.querySelector('[data-f="cat"]').value,
+        price: row.querySelector('[data-f="price"]').value,
+        durationMin: Number(row.querySelector('[data-f="dur"]').value),
+        note: row.querySelector('[data-f="note"]').value,
+        icon: row.getAttribute('data-icon') || 'sparkle',
+      }));
+    }
+  }
+  if (alta.step === 3) {
+    const rows = Array.from(document.querySelectorAll('[data-person]'));
+    if (rows.length) {
+      alta.staff = rows.map((row) => ({ name: row.querySelector('input').value }));
+    }
+  }
+}
+
+function showErr(msg) {
+  const el = document.getElementById('err');
+  if (el) { el.hidden = false; el.textContent = msg; }
+  else toast(esc(msg));
+}
+
+function flowTop() {
+  const dots = [];
+  for (let i = 0; i < STEPS; i++) dots.push('<i class="' + (i <= alta.step ? 'on' : '') + '"></i>');
+  return '<div class="flow-top"><button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18)
+    + '</button><div class="brand">Alta de negocio</div><div class="steps" aria-hidden="true">' + dots.join('') + '</div></div>';
+}
+
+function renderGiro() {
+  const cards = GIROS.map((g) => {
+    const on = g.id === alta.giroId;
+    return '<button type="button" class="choice' + (on ? ' on' : '') + '" data-giro="' + g.id + '" data-testid="giro-' + g.id + '">'
+      + mascotHtml(52, 'pose-' + g.id, g.mascotSelector, 'pose')
+      + '<span class="t"><b>' + esc(g.label) + '</b><small>' + esc(g.description) + '</small></span>'
+      + '<span class="radio">' + (on ? ic('check', 13, '#fff') : '') + '</span></button>';
+  }).join('');
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="hello">' + mascotHtml(52, 'mascot-welcome', giro().mascotSelector)
+    + '<div class="copy"><div class="eyebrow">Paso 1 de ' + STEPS + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">¿Qué tipo de negocio es?</h1></div></div>'
+    + '<p class="sub">Esto define cómo se habla, los servicios de inicio y los colores. Luego se puede ajustar.</p>'
+    + '<div class="giro-list">' + cards + '</div></div></div>'
+    + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
+}
+
+function renderNegocio() {
+  const g = giro();
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="hello">' + mascotHtml(48, 'mascot-negocio', 'poses/general-maletin.webp')
+    + '<div class="copy"><div class="eyebrow">Paso 2 de ' + STEPS + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">Nombre, liga y horario</h1></div></div>'
+    + '<p class="sub">La liga es la dirección que van a compartir. ' + esc(g.kicker) + '.</p>'
+    + '<div class="form">'
+    + '<div class="f"><label for="biz-name">Nombre del negocio</label><div class="inp">' + ic('storefront', 18)
+    + '<input id="biz-name" data-testid="biz-name" maxlength="48" value="' + esc(alta.name) + '" placeholder="Ej. Navaja Norte"></div></div>'
+    + '<div class="f"><label for="biz-slug">Liga corta</label><div class="inp">' + ic('link', 18)
+    + '<input id="biz-slug" data-testid="biz-slug" maxlength="40" autocapitalize="off" value="' + esc(alta.slug) + '" placeholder="navaja-norte"></div></div>'
+    + '</div>'
+    + placeEditorHtml(alta)
+    + hoursEditor(alta.hours)
+    + '<p class="err" id="err" hidden></p>'
+    + '</div></div>'
+    + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
+}
+
+function renderServicios() {
+  const g = giro();
+  const rows = alta.services.map((s, i) => {
+    return '<div class="svc-edit" data-svc data-icon="' + esc(s.icon || 'sparkle') + '">'
+      + '<div class="top"><b>Servicio ' + (i + 1) + '</b><button type="button" class="xbtn" data-rm-svc aria-label="Quitar servicio">' + ic('x', 16) + '</button></div>'
+      + '<div class="form" style="margin-top:0">'
+      + '<div class="f"><label>Nombre</label><div class="inp"><input data-f="name" value="' + esc(s.name) + '" maxlength="40"></div></div>'
+      + '<div class="f2"><div class="f"><label>Precio</label><div class="inp"><span class="pre">$</span><input data-f="price" inputmode="numeric" value="' + esc(s.price) + '"></div></div>'
+      + '<div class="f"><label>Duración</label><div class="inp"><select data-f="dur">' + durOptions(s.durationMin) + '</select></div></div></div>'
+      + '<div class="f2"><div class="f"><label>Categoría</label><div class="inp"><select data-f="cat">' + catOptions(g.categories, s.category) + '</select></div></div>'
+      + '<div class="f"><label>Nota</label><div class="inp"><input data-f="note" value="' + esc(s.note || '') + '" maxlength="32" placeholder="Opcional"></div></div></div>'
+      + '</div></div>';
+  }).join('');
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 3 de ' + STEPS + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">Servicios de inicio</h1>'
+    + '<p class="sub">Ya vienen los de una ' + esc(g.label.toLowerCase()) + '. Cámbiales precio, duración o quita los que no usen.</p>'
+    + rows
+    + '<button type="button" class="btn outline" data-add-svc style="margin-top:8px">' + ic('plus', 18) + 'Agregar servicio</button>'
+    + '<p class="err" id="err" hidden></p></div></div>'
+    + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
+}
+
+function renderEquipo() {
+  const g = giro();
+  const rows = alta.staff.map((s) => personRow(s.name, g.defaultStaffRole)).join('');
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 4 de ' + STEPS + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">' + esc(g.vocab.teamTitle) + '</h1>'
+    + '<p class="sub">Quién atiende. El plan del siguiente paso tiene que alcanzar para todas estas personas.</p>'
+    + '<div class="list" style="margin-top:14px">' + rows + '</div>'
+    + '<button type="button" class="btn outline" data-add-person style="margin-top:10px">' + ic('plus', 18) + 'Agregar persona</button>'
+    + '<p class="err" id="err" hidden></p></div></div>'
+    + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
+}
+
+function renderPlan() {
+  const n = alta.staff.filter((s) => String(s.name || '').trim()).length;
+  const g = giro();
+  const cards = PLANS.map((p) => {
+    const on = alta.plan === p.id;
+    const fits = n <= p.maxStaff;
+    const points = p.points.map((x) => '<small>' + esc(x).replace('próximamente', '<i>próximamente</i>') + '</small>').join('');
+    return '<button type="button" class="choice' + (on ? ' on' : '') + '" data-plan="' + p.id + '" data-testid="plan-' + p.id + '"' + (fits ? '' : ' disabled') + '>'
+      + '<span class="t"><b>' + planNameHtml(p) + '</b>' + points
+      + '<small>Precio por definir</small>'
+      + (fits ? '' : '<small>Tienes ' + n + ' personas y este plan cubre ' + p.maxStaff + '. Quita a alguien o elige otro.</small>')
+      + '</span><span class="radio">' + (on ? ic('check', 13, '#fff') : '') + '</span></button>';
+  }).join('');
+  const swatches = g.accentChoices.map((c) => {
+    const on = normColor(alta.brandColor) === normColor(c);
+    return '<button type="button" class="swatch' + (on ? ' on' : '') + '" data-color="' + c + '" style="background:' + c + '" aria-label="Color ' + c + '"></button>';
+  }).join('');
+  const logo = alta.logoDataUrl
+    ? '<img id="logo-preview" alt="" src="' + alta.logoDataUrl + '" style="width:64px;height:64px;border-radius:50%;object-fit:cover">'
+    : '<div class="mark" id="logo-preview" style="width:64px;height:64px;font-size:20px">' + esc(initials(alta.name || 'N')) + '</div>';
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 5 de ' + STEPS + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">Plan y marca</h1>'
+    + '<p class="sub">Sin cobro. El plan solo decide cuántas personas caben. '
+    + (data.kind === 'supabase'
+      ? 'El color se guarda en la cuenta. El logo, si lo subes, queda en el almacén del proyecto.'
+      : 'El color y el logo se quedan en este aparato.')
+    + '</p>'
+    + '<div class="plan-list">' + cards + '</div>'
+    + '<div class="sec"><h3>Color de acento</h3></div>'
+    + '<div class="swatches">' + swatches
+    + colorPickerHtml('color-free', alta.brandColor, g.accentChoices) + '</div>'
+    + '<div class="sec"><h3>Logo <span class="m2">opcional</span></h3></div>'
+    + '<div class="logo-row">' + logo
+    + '<label class="btn outline sm filebtn" style="width:auto;padding:0 16px">Subir logo<input id="logo-file" type="file" accept="image/*"></label></div>'
+    + '<p class="err" id="err" hidden></p></div></div>'
+    + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Crear negocio ' + ic('check', 18) + '</button></div>';
+}
+
+function linkCard(kicker, url, copyId, shareHref, shareId) {
+  return '<div class="linkbox"><div class="k">' + kicker + '</div><div class="u" data-testid="' + (copyId === 'copy-owner' ? 'owner-link' : 'booking-link') + '">'
+    + esc(url) + '</div><div class="btns">'
+    + '<button type="button" class="btn outline sm" data-copy="' + esc(url) + '" data-testid="' + copyId + '">' + ic('link', 16) + 'Copiar</button>'
+    + '<a class="btn outline sm" data-testid="' + shareId + '" href="' + esc(shareHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 16) + 'WhatsApp</a>'
+    + '</div></div>';
+}
+
+function renderListo() {
+  const b = alta.saved.business;
+  const owner = ownerUrl(b.slug);
+  const book = bookUrl(b.slug);
+  const shareO = waHref('', msgShareOwner(b, owner, book));
+  const shareB = waHref('', msgShareClient(b, book));
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(24px + var(--sat))"><div class="eyebrow">Listo</div>'
+    + '<h1 class="h1" style="margin-top:8px">' + esc(b.name) + ' ya tiene agenda</h1>'
+    + '<p class="sub">Mándale al dueño su liga. La de clientes es la que se comparte para agendar. Esta pantalla de alta no aparece en la app del dueño.</p>'
+    + linkCard('Liga del dueño', owner, 'copy-owner', shareO, 'share-owner')
+    + linkCard('Liga para clientes', book, 'copy-booking', shareB, 'share-booking')
+    + '<div class="btn-row">'
+    + '<a class="btn primary" data-testid="open-agenda" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + 'Abrir la agenda</a>'
+    + '<button type="button" class="btn outline" data-home>' + ic('storefront', 18) + 'Ver negocios</button>'
+    + '<button type="button" class="btn ghost" data-new>Dar de alta otro</button>'
+    + '</div></div></div>';
+}
+
+function renderHome() {
+  const cards = list.map((b) => {
+    const g = getGiro(b.giroId);
+    const owner = ownerUrl(b.slug);
+    const book = bookUrl(b.slug);
+    const paused = b.planStatus === 'consulta';
+    return '<article class="biz" data-testid="business-card" data-id="' + esc(b.id) + '">'
+      + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + (paused ? ' · modo consulta' : '') + '</div></div>'
+      + '<div class="mark" style="width:42px;height:42px">' + esc(initials(b.name)) + '</div></header>'
+      + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select">'
+      + PLANS.map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('')
+      + '</select></div></div>'
+      + '<div class="actions">'
+      + '<a class="btn primary sm" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + 'Abrir agenda</a>'
+      + '<a class="btn outline sm" href="' + esc(book) + '">' + ic('link', 18) + 'Página de clientes</a>'
+      + '<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
+      + (paused ? ic('check', 16) + 'Reactivar plan' : ic('eye', 16) + 'Poner en modo consulta') + '</button>'
+      + '<button type="button" class="btn ghost sm" data-remove="' + esc(b.id) + '">' + ic('trash', 16)
+      + (data.kind === 'supabase' ? 'Quitar negocio' : 'Quitar de este aparato') + '</button>'
+      + '</div></article>';
+  }).join('');
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">' + mascotHtml(48, 'mascot-negocios', 'poses/general-maletin.webp')
+    + '<div class="copy"><div class="eyebrow">Para quien instala</div>'
+    + '<h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div>'
+    + '<p class="sub">' + (data.kind === 'supabase'
+      ? 'Das de alta el negocio con la cuenta que entró' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. Esa cuenta es la del dueño. No hay un panel de todos los negocios.'
+      : 'Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.')
+    + '</p>'
+    + (cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no hay negocios en esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>')
+    + '<div class="btn-row"><button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>'
+    + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
+    + '</div>'
+    + '</div></div>';
+}
+
+function render() {
+  destroyMap();
+  const app = document.getElementById('app');
+  if (mode === 'wizard' && alta) {
+    applyTheme(giro(), alta.brandColor);
+    const views = [renderGiro, renderNegocio, renderServicios, renderEquipo, renderPlan, renderListo];
+    app.innerHTML = views[alta.step]();
+    if (alta.step === 1) mountPlaceEditor(alta);
+  } else {
+    applyTheme(GIROS[0], null);
+    app.innerHTML = renderHome();
+  }
+  document.title = 'Temporu · Alta';
+}
+
+async function refresh() {
+  list = await data.list();
+  render();
+}
+
+async function goNext() {
+  capture();
+  const errEl = document.getElementById('err');
+  if (errEl) errEl.hidden = true;
+  if (alta.step === 1) {
+    alta.name = alta.name.trim();
+    if (!alta.name) { showErr('Escribe el nombre del negocio.'); return; }
+    const slug = slugify(alta.slug || alta.name);
+    if (!slug) { showErr('La liga solo puede llevar letras, números y guiones.'); return; }
+    if (await data.slugTaken(slug)) {
+    showErr(data.kind === 'supabase' ? 'Esa liga ya la usa otro negocio.' : 'Esa liga ya la usa otro negocio en este aparato.');
+    return;
+  }
+    const hErr = hoursError(alta.hours);
+    if (hErr) { showErr(hErr); return; }
+    alta.slug = slug;
+  }
+  if (alta.step === 2) {
+    alta.services = alta.services.filter((s) => String(s.name || '').trim());
+    if (!alta.services.length) { showErr('Deja al menos un servicio.'); return; }
+    for (let i = 0; i < alta.services.length; i++) {
+      const price = Math.round(Number(alta.services[i].price));
+      if (!(price >= 0)) { showErr('Revisa los precios.'); return; }
+      alta.services[i].price = price;
+      alta.services[i].name = alta.services[i].name.trim();
+      if (!alta.services[i].durationMin) alta.services[i].durationMin = 45;
+    }
+  }
+  if (alta.step === 3) {
+    alta.staff = alta.staff.filter((s) => String(s.name || '').trim());
+    if (!alta.staff.length) { showErr('Anota al menos a una persona.'); return; }
+    alta.staff.forEach((s) => { s.name = s.name.trim(); });
+    if (staffRoom(alta.plan, alta.staff.length) < 0 || alta.staff.length > getPlan(alta.plan).maxStaff) {
+      alta.plan = suggestPlan();
+    }
+  }
+  if (alta.step === 4) {
+    if (alta.staff.length > getPlan(alta.plan).maxStaff) {
+      showErr('Ese plan no alcanza para todas las personas. Elige otro o quita a alguien.');
+      return;
+    }
+    await finish();
+    return;
+  }
+  alta.step += 1;
+  render();
+}
+
+async function finish() {
+  const g = giro();
+  const colors = [g.palette.acc, '#E07A5F', '#1B4332', '#D4AF6A', '#2F6F62'];
+  const state = {
+    v: 1,
+    business: {
+      id: uid('biz'),
+      name: alta.name.trim(),
+      slug: alta.slug,
+      giroId: g.id,
+      address: (alta.address || '').trim(),
+      lat: alta.lat == null || alta.lat === '' ? null : Number(alta.lat),
+      lng: alta.lng == null || alta.lng === '' ? null : Number(alta.lng),
+      whatsapp: '',
+      hours: alta.hours,
+      cancelHours: 2,
+      plan: alta.plan,
+      planStatus: 'activo',
+      planExpiresAt: null,
+      brandColor: alta.brandColor,
+      logoDataUrl: alta.logoDataUrl || null,
+      createdAt: new Date().toISOString(),
+    },
+    services: alta.services.map((s) => ({
+      id: uid('srv'),
+      name: s.name,
+      category: s.category || g.categories[0],
+      durationMin: Number(s.durationMin) || 45,
+      price: Math.round(Number(s.price) || 0),
+      icon: s.icon || 'sparkle',
+      note: s.note || '',
+      active: true,
+    })),
+    staff: alta.staff.map((s, i) => ({
+      id: uid('stf'),
+      name: s.name,
+      role: g.defaultStaffRole,
+      color: colors[i % colors.length],
+      active: true,
+    })),
+    clients: [],
+    appointments: [],
+    blocks: [],
+    exampleLoaded: false,
+  };
+  try {
+    alta.saved = await data.save(state);
+  } catch (err) {
+    showErr(err.message || 'No se pudo crear el negocio.');
+    return;
+  }
+  alta.step = 5;
+  list = await data.list();
+  render();
+  toast(data.kind === 'supabase' ? 'Negocio creado' : 'Negocio creado en este aparato');
+}
+
+function back() {
+  capture();
+  if (!alta || alta.step <= 0 || alta.step === 5) {
+    mode = 'home';
+    alta = null;
+    refresh();
+    return;
+  }
+  alta.step -= 1;
+  render();
+}
+
+async function setConsulta(id) {
+  const state = await data.load(id);
+  if (!state) return;
+  state.business.planStatus = state.business.planStatus === 'consulta' ? 'activo' : 'consulta';
+  try {
+    await data.save(state);
+  } catch (err) {
+    toast(esc(err.message || 'No se pudo guardar.'));
+    return;
+  }
+  toast(state.business.planStatus === 'consulta' ? 'Quedó en modo consulta' : 'Plan reactivado');
+  await refresh();
+}
+
+async function setPlan(id, plan) {
+  const state = await data.load(id);
+  if (!state) return;
+  state.business.plan = plan;
+  try {
+    await data.save(state);
+  } catch (err) {
+    toast(esc(err.message || 'No se pudo guardar.'));
+    return;
+  }
+  await refresh();
+}
+
+function askRemove(id) {
+  const b = list.find((x) => x.id === id);
+  openSheet('<h3>¿Quitar ' + esc(b ? b.name : 'este negocio') + '?</h3><p>'
+    + (data.kind === 'supabase'
+      ? 'Se borra de la cuenta: citas, clientes y la configuración. No se puede deshacer.'
+      : 'Se borra de este aparato: citas, clientes y la configuración. No se puede deshacer.')
+    + '</p>'
+    + '<div class="btn-row"><button type="button" class="btn danger" data-remove-yes="' + esc(id) + '">Sí, quitarlo</button>'
+    + '<button type="button" class="btn outline" data-sheet-no>Cancelar</button></div>');
+}
+
+document.getElementById('app').addEventListener('click', (e) => {
+  const t = e.target.closest('button, a');
+  if (!t || !document.getElementById('app').contains(t)) return;
+  if (t.hasAttribute('data-sign-out')) {
+    data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
+    return;
+  }
+  if (t.dataset.giro && alta) {
+    const id = t.dataset.giro;
+    if (alta.giroId !== id) {
+      const g = getGiro(id);
+      const prevName = (document.getElementById('biz-name') || {}).value;
+      alta.giroId = id;
+      alta.hours = hoursFromGiro(g);
+      alta.services = g.defaultServices.map((s) => Object.assign({}, s));
+      alta.staff = [{ name: alta.staff[0] ? alta.staff[0].name : '' }];
+      alta.brandColor = g.palette.acc;
+      alta.logoDataUrl = null;
+      if (!getPlan(alta.plan)) alta.plan = 'solo';
+      if (prevName) alta.name = prevName;
+    }
+    render();
+    return;
+  }
+  if (t.dataset.plan && alta && alta.step === 4) {
+    alta.plan = t.dataset.plan;
+    render();
+    return;
+  }
+  if (t.dataset.color && alta) {
+    alta.brandColor = t.dataset.color;
+    applyTheme(giro(), alta.brandColor);
+    render();
+    return;
+  }
+  if (t.hasAttribute('data-next')) { goNext(); return; }
+  if (t.hasAttribute('data-back')) { back(); return; }
+  if (t.hasAttribute('data-new')) { mode = 'wizard'; alta = blank(); render(); return; }
+  if (t.hasAttribute('data-home')) { mode = 'home'; alta = null; refresh(); return; }
+  if (t.dataset.copy) {
+    copyText(t.dataset.copy).then((ok) => toast(ok ? 'Liga copiada' : 'No se pudo copiar'));
+    return;
+  }
+  if (t.dataset.addSvc && alta) {
+    capture();
+    alta.services.push({ name: '', category: giro().categories[0], price: 200, durationMin: 45, note: '', icon: 'sparkle' });
+    render();
+    return;
+  }
+  if (t.hasAttribute('data-rm-svc') && alta) {
+    capture();
+    const row = t.closest('[data-svc]');
+    const rows = Array.from(document.querySelectorAll('[data-svc]'));
+    const idx = rows.indexOf(row);
+    if (idx >= 0) alta.services.splice(idx, 1);
+    render();
+    return;
+  }
+  if (t.hasAttribute('data-add-person') && alta) {
+    capture();
+    alta.staff.push({ name: '' });
+    render();
+    return;
+  }
+  if (t.hasAttribute('data-rm-person') && alta) {
+    capture();
+    const rows = Array.from(document.querySelectorAll('[data-person]'));
+    const idx = rows.indexOf(t.closest('[data-person]'));
+    if (rows.length <= 1) { showErr('Tiene que quedar al menos una persona.'); return; }
+    if (idx >= 0) alta.staff.splice(idx, 1);
+    render();
+    return;
+  }
+  if (t.dataset.consulta) { setConsulta(t.dataset.consulta); return; }
+  if (t.dataset.remove) { askRemove(t.dataset.remove); return; }
+});
+
+document.getElementById('app').addEventListener('input', (e) => {
+  if (!alta) return;
+  if (e.target.id === 'biz-name' && !alta.slugTouched) {
+    const slug = document.getElementById('biz-slug');
+    if (slug) slug.value = slugify(e.target.value);
+  }
+  if (e.target.id === 'biz-slug') alta.slugTouched = true;
+  if (e.target.id === 'color-free') {
+    alta.brandColor = e.target.value;
+    applyTheme(giro(), alta.brandColor);
+    syncColorPicker(e.target, giro().accentChoices);
+    const chosen = normColor(e.target.value);
+    Array.prototype.forEach.call(document.querySelectorAll('.swatch[data-color]'), (btn) => {
+      btn.classList.toggle('on', normColor(btn.getAttribute('data-color')) === chosen);
+    });
+  }
+});
+
+document.getElementById('app').addEventListener('change', async (e) => {
+  if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
+  if (e.target.id === 'logo-file' && e.target.files && e.target.files[0]) {
+    alta.logoDataUrl = await fileToLogo(e.target.files[0]);
+    render();
+    return;
+  }
+  if (e.target.dataset.setPlan) setPlan(e.target.dataset.setPlan, e.target.value);
+});
+
+bindSheet(async (btn) => {
+  if (btn.dataset.removeYes) {
+    closeSheet();
+    try {
+      await data.remove(btn.dataset.removeYes);
+    } catch (err) {
+      toast(esc(err.message || 'No se pudo quitar.'));
+      return;
+    }
+    toast(data.kind === 'supabase' ? 'Negocio quitado' : 'Negocio quitado de este aparato');
+    await refresh();
+  }
+});
+
+async function boot() {
+  if (data.kind === 'blocked') { showBlocked(data.message); return; }
+  if (data.kind === 'supabase') {
+    try {
+      const session = await data.session();
+      if (!session.user) {
+        const user = await promptAuth(data);
+        if (!user) return;
+        accountEmail = user.email || '';
+      } else {
+        accountEmail = session.user.email || '';
+      }
+    } catch (err) {
+      showBlocked(err.message || 'No se pudo entrar.');
+      return;
+    }
+  }
+  refresh();
+}
+
+boot();
