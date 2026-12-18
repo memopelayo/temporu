@@ -10,3 +10,10 @@ verify_jwt = true
 
 [functions.alta-resumen]
 verify_jwt = true
+
+# La reserva pública usa la llave publishable, que no es un JWT de usuario.
+# El código de la cita es el secreto. El destinatario sale de la base,
+# no del cuerpo. El envío sigue apagado: hace falta CITA_EMAIL_ENABLED
+# y las llaves de Brevo. No prende el resumen del alta.
+[functions.cita-confirmacion]
+verify_jwt = false

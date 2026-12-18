@@ -211,6 +211,7 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
 
 .form { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
 .f label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.f label .opt { font-weight: 500; color: var(--muted); }
 .inp {
   min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #fff;
   display: flex; align-items: center; gap: 10px; padding: 0 14px;

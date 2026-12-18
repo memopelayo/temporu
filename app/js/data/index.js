@@ -47,6 +47,7 @@ function blocked(message) {
     findByCode: fail,
     findPublic: fail,
     bookPublic: fail,
+    sendCitaConfirmacion: fail,
     reschedulePublic: fail,
     cancelPublic: fail,
     slugTaken: fail,
