@@ -13,7 +13,7 @@ import { mascotHtml } from './brand.js';
 import { GIROS, getGiro } from './giros/index.js';
 import { ic } from './icons.js';
 import { msgShareClient, msgShareOwner, waHref } from './messages.js';
-import { getPlan, planNameHtml, PLANS, staffRoom } from './plans.js';
+import { getPlan, planNameHtml, planPriceLine, PLANS, staffRoom } from './plans.js';
 import { clientBookUrl, ownerAgendaUrl } from './paths.js';
 import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
 
@@ -184,7 +184,7 @@ function renderPlan() {
     const points = p.points.map((x) => '<small>' + esc(x).replace('próximamente', '<i>próximamente</i>') + '</small>').join('');
     return '<button type="button" class="choice' + (on ? ' on' : '') + '" data-plan="' + p.id + '" data-testid="plan-' + p.id + '"' + (fits ? '' : ' disabled') + '>'
       + '<span class="t"><b>' + planNameHtml(p) + '</b>' + points
-      + '<small>Precio por definir</small>'
+      + '<small>' + esc(planPriceLine(p)) + '</small>'
       + (fits ? '' : '<small>Tienes ' + n + ' personas y este plan cubre ' + p.maxStaff + '. Quita a alguien o elige otro.</small>')
       + '</span><span class="radio">' + (on ? ic('check', 13, '#fff') : '') + '</span></button>';
   }).join('');
@@ -197,7 +197,7 @@ function renderPlan() {
     : '<div class="mark" id="logo-preview" style="width:64px;height:64px;font-size:20px">' + esc(initials(alta.name || 'N')) + '</div>';
   return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 5 de ' + STEPS + '</div>'
     + '<h1 class="h1" style="margin-top:8px">Plan y marca</h1>'
-    + '<p class="sub">Sin cobro. El plan solo decide cuántas personas caben. '
+    + '<p class="sub">Un solo pago, sin suscripciones. El plan solo decide cuántas personas caben. '
     + (data.kind === 'supabase'
       ? 'El color se guarda en la cuenta. El logo, si lo subes, queda en el almacén del proyecto.'
       : 'El color y el logo se quedan en este aparato.')
