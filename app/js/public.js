@@ -143,8 +143,8 @@ function renderDatos() {
     + '<div class="f"><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span>'
     + '<input id="c-phone" data-testid="client-phone" inputmode="numeric" autocomplete="tel" placeholder="222 000 0000"></div></div>'
     + '<div class="f"><label for="c-email">Tu correo <span class="opt">opcional</span></label><div class="inp">' + ic('paper-plane-right', 18)
-    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="nombre@correo.com"></div>'
-    + '<p class="helper">Si lo escribes, lo guardamos para mandarte la confirmación. Si lo dejas vacío, la cita queda igual.</p></div></div>'
+    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Te llega por correo, no por WhatsApp"></div>'
+    + '<p class="helper"><span>La confirmación te llega por correo, no por <i>WhatsApp</i>. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
     + '<p class="err" id="err" hidden></p>'
     + '<p class="note">' + ic('lock-simple', 16) + '<span>Tu <i>WhatsApp</i> se usa para los recordatorios. El correo es solo para esta confirmación.</span></p>'
     + '</div></div>'

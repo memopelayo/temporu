@@ -221,6 +221,10 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
   font-size: 16px; color: var(--ink); width: 100%;
 }
+#c-email::placeholder {
+  color: var(--muted2);
+  opacity: 1;
+}
 .inp textarea { padding: 12px 0; min-height: 84px; resize: vertical; }
 .inp select { height: 50px; -webkit-appearance: none; appearance: none; }
 .pre { color: var(--muted); padding-right: 10px; border-right: 1px solid var(--line); font-weight: 600; }
