@@ -32,6 +32,7 @@ let clientAccount = null;
 let cuentaBusy = false;
 let waitToken = 0;
 let waitTimer = null;
+let waitClock = null;
 
 function ownerUrl(slug) {
   return ownerAgendaUrl(slug);
@@ -709,6 +710,36 @@ function stopWait() {
     clearTimeout(waitTimer);
     waitTimer = null;
   }
+  if (waitClock) {
+    clearInterval(waitClock);
+    waitClock = null;
+  }
+}
+
+function clockText(msLeft) {
+  const total = Math.min(WAIT_MS / 1000, Math.max(0, Math.ceil(msLeft / 1000)));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return mins + ':' + String(secs).padStart(2, '0');
+}
+
+function paintClock(msLeft) {
+  const el = document.getElementById('wait-clock');
+  if (el) el.textContent = clockText(msLeft);
+}
+
+function finishWait(token) {
+  if (token !== waitToken || cuentaPhase !== 'espera') return;
+  if (waitClock) {
+    clearInterval(waitClock);
+    waitClock = null;
+  }
+  if (waitTimer) {
+    clearTimeout(waitTimer);
+    waitTimer = null;
+  }
+  cuentaPhase = 'espera-tiempo';
+  render();
 }
 
 function advanceConfirmed(res, message) {
@@ -726,17 +757,32 @@ function beginWait() {
   cuentaPhase = 'espera';
   const deadline = Date.now() + WAIT_MS;
   render();
-  const tick = async () => {
-    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
-    if (Date.now() >= deadline) {
-      cuentaPhase = 'espera-tiempo';
-      render();
+  paintClock(WAIT_MS);
+  waitClock = setInterval(() => {
+    if (token !== waitToken || cuentaPhase !== 'espera') return;
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      paintClock(0);
+      if (waitClock) {
+        clearInterval(waitClock);
+        waitClock = null;
+      }
+      if (waitTimer) {
+        clearTimeout(waitTimer);
+        waitTimer = null;
+      }
+      waitTimer = setTimeout(() => finishWait(token), 700);
       return;
     }
+    paintClock(left);
+  }, 1000);
+  const tick = async () => {
+    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
     try {
       const res = await data.provisionClient('status', { email: cuentaEmail });
       if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
       if (res && res.unavailable) {
+        stopWait();
         cuentaPhase = 'espera-tiempo';
         render();
         showErr(res.message || 'La revisión todavía no está activada en el servidor.');

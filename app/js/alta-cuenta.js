@@ -51,7 +51,7 @@ function renderDatos(email) {
 function renderEspera(email, timedOut) {
   const title = timedOut ? 'Sigue sin confirmarse' : 'Estamos esperando la confirmación';
   const body = timedOut
-    ? 'Pasó un rato y todavía no vemos que <strong>' + esc(email) + '</strong> haya abierto el enlace. Si ya lo abrió, reintenta. Si el correo no llegó, lo volvemos a mandar.'
+    ? 'Pasaron los 3 minutos y todavía no vemos que <strong>' + esc(email) + '</strong> haya abierto el enlace. Si ya lo abrió, reintenta. Si el correo no llegó, lo volvemos a mandar.'
     : 'A <strong>' + esc(email) + '</strong> le llegó el correo de Temporu, el de siempre, con un enlace. Que lo abra en su teléfono. Esta pantalla se queda aquí y avanza sola cuando el correo quede confirmado. No tiene que entrar en este aparato.';
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))" data-testid="' + (timedOut ? 'wait-timeout' : 'wait-confirm') + '">'
     + '<div class="hello">' + mascotHtml(52, 'mascot-espera', 'poses/general-avisos.webp')
@@ -60,13 +60,14 @@ function renderEspera(email, timedOut) {
     + '<p class="sub">' + body + '</p>'
     + (timedOut
       ? ''
-      : '<p class="note" data-testid="wait-status">' + ic('info', 16) + '<span>Revisando cada pocos segundos. No hace falta recargar.</span></p>')
+      : '<p class="wait-clock" id="wait-clock" data-testid="wait-clock" aria-live="polite" aria-atomic="true">3:00</p>'
+        + '<p class="note" data-testid="wait-status">' + ic('info', 16) + '<span>Revisando cada pocos segundos. No hace falta recargar.</span></p>')
     + '<p class="err" id="err" hidden></p>'
     + '<div class="btn-row">'
     + (timedOut
       ? '<button type="button" class="btn primary" data-retry data-testid="retry-wait">Reintentar</button>'
         + '<button type="button" class="btn outline" data-resend data-testid="resend-link">Volver a mandar el correo</button>'
-      : '<button type="button" class="btn outline" data-resend data-testid="resend-link">Volver a mandar el correo</button>')
+      : '')
     + '<button type="button" class="btn ghost" data-fix-email data-testid="fix-email">Corregir correo o contraseña</button>'
     + '</div>'
     + (timedOut ? '' : '<p class="helper">Si no llega, revisen spam. El enlace es el del correo de Temporu.</p>')

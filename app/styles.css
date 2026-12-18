@@ -284,6 +284,16 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
 @media (prefers-reduced-motion: reduce) {
   .pass-light { transition: none; }
 }
+.wait-clock {
+  margin: 18px 0 4px;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--forest);
+  text-align: center;
+}
 .note, .helper {
   display: flex; gap: 8px; align-items: flex-start;
   font-size: 13px; color: var(--muted); line-height: 1.4;
