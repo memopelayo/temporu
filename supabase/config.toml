@@ -1,0 +1,12 @@
+# Preparado en el repo. No se ha publicado ni se ha cambiado el proyecto alojado.
+# El alta usa el correo de confirmación que ya manda Supabase: el enlace.
+# El proyecto está en el plan Free y no se puede editar esa plantilla.
+# No pegar otra plantilla y no correr config push para cambiar el correo.
+
+project_id = "temporu"
+
+[functions.alta-cliente]
+verify_jwt = true
+
+[functions.alta-resumen]
+verify_jwt = true

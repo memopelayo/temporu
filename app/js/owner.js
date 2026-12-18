@@ -12,7 +12,7 @@ import { ic } from './icons.js';
 import { msgConfirm, msgDue, msgReminder, waHref } from './messages.js';
 import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js';
 import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
-import { clientBookUrl, clientCitaUrl, ownerAltaUrl } from './paths.js';
+import { clientBookUrl, clientCitaUrl } from './paths.js';
 import { loadExample, wipeOperations } from './seed.js';
 import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
@@ -1026,13 +1026,9 @@ function missing() {
   document.getElementById('app').innerHTML = '<div class="scroll"><div class="pad" style="padding-top:calc(48px + var(--sat))"><div class="eyebrow">Agenda</div>'
     + '<h1 class="h1" style="margin-top:8px">Esta liga todavía no abre un negocio</h1>'
     + '<p class="sub">' + (remote
-      ? 'Esta cuenta no tiene un negocio en esta liga. Créalo en la alta, con la misma cuenta.'
+      ? 'Esta cuenta no tiene un negocio en esta liga. La agenda se abre con el correo del cliente que quedó en el alta. Si entraste con la cuenta master, cierra sesión y entra con ese correo.'
       : 'Pídele a quien te instaló la agenda que te comparta tu acceso. Cada negocio entra por su propia liga.')
-    + '</p>'
-    + (remote
-      ? '<div class="btn-row"><a class="btn primary" data-testid="go-alta" href="' + esc(ownerAltaUrl()) + '">' + ic('storefront', 18) + 'Crear el negocio</a></div>'
-      : '')
-    + '</div></div>';
+    + '</p></div></div>';
 }
 
 async function main() {

@@ -255,6 +255,26 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
   flex: none;
   transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
 }
+.reveal {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--forest);
+}
+.reveal:hover, .reveal:focus-visible { background: var(--soft); }
+.inp input.otp {
+  letter-spacing: 0.32em;
+  font-weight: 700;
+  font-size: 22px;
+  text-align: center;
+  padding-left: 0.32em;
+}
 .pass-rule.is-met { color: var(--forest); }
 .pass-rule.is-met .pass-light {
   background: var(--forest);
@@ -263,6 +283,16 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pass-light { transition: none; }
+}
+.wait-clock {
+  margin: 18px 0 4px;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--forest);
+  text-align: center;
 }
 .note, .helper {
   display: flex; gap: 8px; align-items: flex-start;

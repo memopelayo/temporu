@@ -226,6 +226,7 @@ export function createPayload(state) {
     plan: b.plan,
     brandColor: b.brandColor || null,
     exampleLoaded: !!state.exampleLoaded,
+    ownerId: isUuid(b.ownerId) ? b.ownerId : undefined,
     staff: (state.staff || []).map((s) => ({
       name: s.name,
       role: s.role || '',
@@ -373,7 +374,7 @@ export function publicErrorMessage(error) {
   if (/Ese plan no alcanza/.test(raw)) return 'Ese plan no alcanza para todas las personas activas.';
   const line = raw.split('\n')[0].replace(/^Error:\s*/i, '').trim();
   if (!line || /service_role|sb_secret|eyJ|password|jwt/i.test(line)) return 'No se pudo completar.';
-  if (/^(Ese |Esta |La |El |Revisa |Escribe |Entra |Hay |No |Falta |Deja |Este )/.test(line)) {
+  if (/^(Ese |Esta |La |El |Revisa |Escribe |Entra |Hay |No |Falta |Deja |Este |Solo |Confirma |Se )/.test(line)) {
     return line.slice(0, 240);
   }
   return 'No se pudo completar.';

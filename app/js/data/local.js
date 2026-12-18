@@ -105,5 +105,13 @@ export function createLocalAdapter() {
       const idx = readIndex();
       return idx.businesses.some((b) => b.slug === slug && b.id !== exceptId);
     },
+
+    async setBusinessPlan(id, plan, status) {
+      const state = await this.load(id);
+      if (!state) throw new Error('No se pudo guardar este negocio.');
+      state.business.plan = plan;
+      state.business.planStatus = status === 'consulta' ? 'consulta' : 'activo';
+      return this.save(state);
+    },
   };
 }

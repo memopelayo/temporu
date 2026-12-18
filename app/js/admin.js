@@ -1,12 +1,13 @@
 /**
- * Alta de negocio. La usa quien instala la agenda.
+ * Alta de negocio. La usa la cuenta master.
  * Sin Supabase, los negocios viven en este aparato.
- * Con Supabase, la cuenta que entra es la dueña de lo que crea aquí.
- * No hay un panel de todos los negocios de la plataforma.
+ * Con Supabase, el master entra, registra al cliente en esta misma pantalla
+ * y el negocio queda a nombre de esa cuenta, no de la master.
  */
+import { mailNoteHtml, mountPassRules, renderCuenta, renderNoMaster } from './alta-cuenta.js';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
-import { promptAuth, showBlocked } from './auth.js';
+import { passwordRuleMessage, passwordRules, promptAuth, showBlocked } from './auth.js';
 import { createData } from './data/index.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { mascotHtml } from './brand.js';
@@ -23,6 +24,15 @@ let list = [];
 let mode = 'home';
 let alta = null;
 let accountEmail = '';
+const WAIT_MS = 3 * 60 * 1000;
+const POLL_MS = 4000;
+let cuentaPhase = 'datos';
+let cuentaEmail = '';
+let clientAccount = null;
+let cuentaBusy = false;
+let waitToken = 0;
+let waitTimer = null;
+let waitClock = null;
 
 function ownerUrl(slug) {
   return ownerAgendaUrl(slug);
@@ -118,6 +128,9 @@ function renderGiro() {
     + '<div class="copy"><div class="eyebrow">Paso 1 de ' + STEPS + '</div>'
     + '<h1 class="h1" style="margin-top:8px">¿Qué tipo de negocio es?</h1></div></div>'
     + '<p class="sub">Esto define cómo se habla, los servicios de inicio y los colores. Luego se puede ajustar.</p>'
+    + (clientAccount
+      ? '<p class="note">' + ic('info', 16) + '<span>La cuenta del cliente es ' + esc(clientAccount.email) + '. El negocio queda a su nombre.</span></p>'
+      : '')
     + '<div class="giro-list">' + cards + '</div></div></div>'
     + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
 }
@@ -227,13 +240,20 @@ function renderListo() {
   const book = bookUrl(b.slug);
   const shareO = waHref('', msgShareOwner(b, owner, book));
   const shareB = waHref('', msgShareClient(b, book));
+  const client = clientAccount && clientAccount.email;
   return '<div class="scroll"><div class="pad" style="padding-top:calc(24px + var(--sat))"><div class="eyebrow">Listo</div>'
     + '<h1 class="h1" style="margin-top:8px">' + esc(b.name) + ' ya tiene agenda</h1>'
-    + '<p class="sub">Mándale al dueño su liga. La de clientes es la que se comparte para agendar. Esta pantalla de alta no aparece en la app del dueño.</p>'
-    + linkCard('Liga del dueño', owner, 'copy-owner', shareO, 'share-owner')
+    + '<p class="sub">' + (client
+      ? 'Quedó a nombre de ' + esc(client) + '. La liga de administrador es la suya. La de clientes es la que se comparte para agendar.'
+      : 'Mándale al dueño su liga. La de clientes es la que se comparte para agendar. Esta pantalla de alta no aparece en la app del dueño.')
+    + '</p>'
+    + (client ? mailNoteHtml(alta.mail, client) : '')
+    + linkCard('Liga del administrador', owner, 'copy-owner', shareO, 'share-owner')
     + linkCard('Liga para clientes', book, 'copy-booking', shareB, 'share-booking')
     + '<div class="btn-row">'
-    + '<a class="btn primary" data-testid="open-agenda" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + 'Abrir la agenda</a>'
+    + (client
+      ? '<p class="helper" data-testid="owner-session-note">Para abrirla, cierra esta sesión y entra con el correo del cliente. Con la cuenta master esa liga no muestra el negocio.</p>'
+      : '<a class="btn primary" data-testid="open-agenda" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + 'Abrir la agenda</a>')
     + '<button type="button" class="btn outline" data-home>' + ic('storefront', 18) + 'Ver negocios</button>'
     + '<button type="button" class="btn ghost" data-new>Dar de alta otro</button>'
     + '</div></div></div>';
@@ -252,7 +272,7 @@ function renderHome() {
       + PLANS.map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('')
       + '</select></div></div>'
       + '<div class="actions">'
-      + '<a class="btn primary sm" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + 'Abrir agenda</a>'
+      + '<a class="btn primary sm" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + (data.kind === 'supabase' ? 'Liga del administrador' : 'Abrir agenda') + '</a>'
       + '<a class="btn outline sm" href="' + esc(book) + '">' + ic('link', 18) + 'Página de clientes</a>'
       + '<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
       + (paused ? ic('check', 16) + 'Reactivar plan' : ic('eye', 16) + 'Poner en modo consulta') + '</button>'
@@ -264,10 +284,10 @@ function renderHome() {
     + '<div class="copy"><div class="eyebrow">Para quien instala</div>'
     + '<h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div>'
     + '<p class="sub">' + (data.kind === 'supabase'
-      ? 'Das de alta el negocio con la cuenta que entró' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. Esa cuenta es la del dueño. No hay un panel de todos los negocios.'
+      ? 'Entraste como master' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. El negocio queda a nombre del correo del cliente, no de esta cuenta. Aquí solo ves los que diste de alta.'
       : 'Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.')
     + '</p>'
-    + (cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no hay negocios en esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>')
+    + (cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no das de alta ningún negocio con esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>')
     + '<div class="btn-row"><button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>'
     + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
     + '</div>'
@@ -277,6 +297,13 @@ function renderHome() {
 function render() {
   destroyMap();
   const app = document.getElementById('app');
+  if (mode === 'cliente') {
+    applyTheme(GIROS[0], null);
+    app.innerHTML = renderCuenta(cuentaPhase, cuentaEmail);
+    if (cuentaPhase === 'datos') mountPassRules(document.getElementById('client-pass'));
+    document.title = 'Temporu · Alta';
+    return;
+  }
   if (mode === 'wizard' && alta) {
     applyTheme(giro(), alta.brandColor);
     const views = [renderGiro, renderNegocio, renderServicios, renderEquipo, renderPlan, renderListo];
@@ -387,14 +414,30 @@ async function finish() {
     blocks: [],
     exampleLoaded: false,
   };
+  if (data.kind === 'supabase') {
+    if (!clientAccount || !clientAccount.userId) {
+      showErr('Falta confirmar el correo del cliente.');
+      return;
+    }
+    state.business.ownerId = clientAccount.userId;
+  }
   try {
     alta.saved = await data.save(state);
   } catch (err) {
     showErr(err.message || 'No se pudo crear el negocio.');
     return;
   }
+  if (alta.saved && alta.saved.logoWarning) toast(esc(alta.saved.logoWarning));
+  alta.mail = null;
+  if (data.kind === 'supabase' && clientAccount) {
+    try {
+      alta.mail = await data.sendResumen(alta.saved.business.id);
+    } catch (err) {
+      alta.mail = { sent: false, reason: 'unavailable' };
+    }
+  }
   alta.step = 5;
-  list = await data.list();
+  try { list = await data.list(); } catch (err) { list = list || []; }
   render();
   toast(data.kind === 'supabase' ? 'Negocio creado' : 'Negocio creado en este aparato');
 }
@@ -412,25 +455,24 @@ function back() {
 }
 
 async function setConsulta(id) {
-  const state = await data.load(id);
-  if (!state) return;
-  state.business.planStatus = state.business.planStatus === 'consulta' ? 'activo' : 'consulta';
+  const current = list.find((b) => b.id === id);
+  if (!current) return;
+  const status = current.planStatus === 'consulta' ? 'activo' : 'consulta';
   try {
-    await data.save(state);
+    await data.setBusinessPlan(id, current.plan, status);
   } catch (err) {
     toast(esc(err.message || 'No se pudo guardar.'));
     return;
   }
-  toast(state.business.planStatus === 'consulta' ? 'Quedó en modo consulta' : 'Plan reactivado');
+  toast(status === 'consulta' ? 'Quedó en modo consulta' : 'Plan reactivado');
   await refresh();
 }
 
 async function setPlan(id, plan) {
-  const state = await data.load(id);
-  if (!state) return;
-  state.business.plan = plan;
+  const current = list.find((b) => b.id === id);
+  const status = current && current.planStatus === 'consulta' ? 'consulta' : 'activo';
   try {
-    await data.save(state);
+    await data.setBusinessPlan(id, plan, status);
   } catch (err) {
     toast(esc(err.message || 'No se pudo guardar.'));
     return;
@@ -452,6 +494,32 @@ function askRemove(id) {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
+  if (t.dataset.reveal) {
+    const input = document.getElementById(t.dataset.reveal);
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    t.setAttribute('aria-pressed', show ? 'true' : 'false');
+    t.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    const label = t.querySelector('[data-reveal-label]');
+    if (label) label.textContent = show ? 'Ocultar' : 'Mostrar';
+    return;
+  }
+  if (t.hasAttribute('data-retry')) {
+    if (!localPreview()) beginWait();
+    return;
+  }
+  if (t.hasAttribute('data-resend')) {
+    if (!localPreview()) resendLink();
+    return;
+  }
+  if (t.hasAttribute('data-fix-email')) {
+    stopWait();
+    cuentaPhase = 'datos';
+    clientAccount = null;
+    render();
+    return;
+  }
   if (t.hasAttribute('data-sign-out')) {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
@@ -486,8 +554,17 @@ document.getElementById('app').addEventListener('click', (e) => {
   }
   if (t.hasAttribute('data-next')) { goNext(); return; }
   if (t.hasAttribute('data-back')) { back(); return; }
-  if (t.hasAttribute('data-new')) { mode = 'wizard'; alta = blank(); render(); return; }
-  if (t.hasAttribute('data-home')) { mode = 'home'; alta = null; refresh(); return; }
+  if (t.hasAttribute('data-new')) { startAlta(); return; }
+  if (t.hasAttribute('data-home')) {
+    stopWait();
+    mode = 'home';
+    alta = null;
+    clientAccount = null;
+    cuentaPhase = 'datos';
+    cuentaEmail = '';
+    refresh();
+    return;
+  }
   if (t.dataset.copy) {
     copyText(t.dataset.copy).then((ok) => toast(ok ? 'Liga copiada' : 'No se pudo copiar'));
     return;
@@ -544,6 +621,13 @@ document.getElementById('app').addEventListener('input', (e) => {
   }
 });
 
+document.getElementById('app').addEventListener('submit', (e) => {
+  if (e.target.id === 'cuenta-form') {
+    e.preventDefault();
+    sendLink();
+  }
+});
+
 document.getElementById('app').addEventListener('change', async (e) => {
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
   if (e.target.id === 'logo-file' && e.target.files && e.target.files[0]) {
@@ -568,17 +652,259 @@ bindSheet(async (btn) => {
   }
 });
 
+function masterAuthCopy() {
+  return {
+    eyebrow: 'Master',
+    title: 'Entra para dar de alta',
+    subtitle: 'Solo la cuenta master puede registrar un negocio. Después, en esta misma pantalla, se crea la cuenta del cliente.',
+  };
+}
+
+function localPreview() {
+  if (typeof location === 'undefined') return '';
+  const host = location.hostname;
+  if (host !== 'localhost' && host !== '127.0.0.1') return '';
+  return new URLSearchParams(location.search).get('vista') || '';
+}
+
+function showPreview(vista) {
+  if (vista === 'entrada') {
+    promptAuth(data, masterAuthCopy());
+    return;
+  }
+  if (vista === 'nomaster' || vista === 'pendiente') {
+    document.getElementById('app').innerHTML = renderNoMaster('master@ejemplo.com', vista === 'pendiente');
+    return;
+  }
+  if (vista === 'cuenta' || vista === 'espera' || vista === 'espera-tiempo') {
+    mode = 'cliente';
+    cuentaPhase = vista === 'cuenta' ? 'datos' : vista;
+    cuentaEmail = vista === 'cuenta' ? '' : 'cliente@ejemplo.com';
+    render();
+    return;
+  }
+  if (vista === 'giro' || vista === 'negocio' || vista === 'listo') {
+    mode = 'wizard';
+    alta = blank();
+    clientAccount = { email: 'cliente@ejemplo.com', userId: '00000000-0000-4000-8000-000000000001' };
+    if (vista === 'negocio') {
+      alta.step = 1;
+      alta.name = 'Navaja Norte';
+      alta.slug = 'navaja-norte';
+      alta.address = 'Calle Ejemplo 120, Centro, Puebla';
+    }
+    if (vista === 'listo') {
+      alta.step = 5;
+      alta.name = 'Navaja Norte';
+      alta.slug = 'navaja-norte';
+      alta.saved = { business: { name: 'Navaja Norte', slug: 'navaja-norte', giroId: 'barberia' } };
+      alta.mail = { sent: false, reason: 'not_configured' };
+    }
+    render();
+  }
+}
+
+function stopWait() {
+  waitToken += 1;
+  if (waitTimer) {
+    clearTimeout(waitTimer);
+    waitTimer = null;
+  }
+  if (waitClock) {
+    clearInterval(waitClock);
+    waitClock = null;
+  }
+}
+
+function clockText(msLeft) {
+  const total = Math.min(WAIT_MS / 1000, Math.max(0, Math.ceil(msLeft / 1000)));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return mins + ':' + String(secs).padStart(2, '0');
+}
+
+function paintClock(msLeft) {
+  const el = document.getElementById('wait-clock');
+  if (el) el.textContent = clockText(msLeft);
+}
+
+function finishWait(token) {
+  if (token !== waitToken || cuentaPhase !== 'espera') return;
+  if (waitClock) {
+    clearInterval(waitClock);
+    waitClock = null;
+  }
+  if (waitTimer) {
+    clearTimeout(waitTimer);
+    waitTimer = null;
+  }
+  cuentaPhase = 'espera-tiempo';
+  render();
+}
+
+function advanceConfirmed(res, message) {
+  stopWait();
+  clientAccount = { email: (res && res.email) || cuentaEmail, userId: res.userId };
+  mode = 'wizard';
+  alta = blank();
+  render();
+  if (message) toast(message);
+}
+
+function beginWait() {
+  stopWait();
+  const token = waitToken;
+  cuentaPhase = 'espera';
+  const deadline = Date.now() + WAIT_MS;
+  render();
+  paintClock(WAIT_MS);
+  waitClock = setInterval(() => {
+    if (token !== waitToken || cuentaPhase !== 'espera') return;
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      paintClock(0);
+      if (waitClock) {
+        clearInterval(waitClock);
+        waitClock = null;
+      }
+      if (waitTimer) {
+        clearTimeout(waitTimer);
+        waitTimer = null;
+      }
+      waitTimer = setTimeout(() => finishWait(token), 700);
+      return;
+    }
+    paintClock(left);
+  }, 1000);
+  const tick = async () => {
+    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+    try {
+      const res = await data.provisionClient('status', { email: cuentaEmail });
+      if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+      if (res && res.unavailable) {
+        stopWait();
+        cuentaPhase = 'espera-tiempo';
+        render();
+        showErr(res.message || 'La revisión todavía no está activada en el servidor.');
+        return;
+      }
+      if (res && res.confirmed && res.userId) {
+        advanceConfirmed(res, 'Correo confirmado. Seguimos con el negocio.');
+        return;
+      }
+      if (res && res.ok === false && res.message) showErr(res.message);
+    } catch (err) {
+      if (token !== waitToken) return;
+    }
+    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+    waitTimer = setTimeout(tick, POLL_MS);
+  };
+  waitTimer = setTimeout(tick, 1000);
+}
+
+function startAlta() {
+  stopWait();
+  if (data.kind === 'supabase') {
+    mode = 'cliente';
+    cuentaPhase = 'datos';
+    cuentaEmail = '';
+    clientAccount = null;
+    alta = null;
+    render();
+    return;
+  }
+  mode = 'wizard';
+  alta = blank();
+  render();
+}
+
+function emailOk(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+async function sendLink() {
+  if (cuentaBusy) return;
+  const emailInput = document.getElementById('client-email');
+  const passInput = document.getElementById('client-pass');
+  const email = (emailInput && emailInput.value || '').trim();
+  const password = passInput ? passInput.value || '' : '';
+  if (!emailOk(email)) { showErr('Escribe un correo válido.'); return; }
+  const rules = passwordRules(password);
+  if (!rules.length || !rules.upper) { showErr(passwordRuleMessage(rules)); return; }
+  cuentaBusy = true;
+  const button = document.querySelector('[data-testid="send-link"]');
+  if (button) button.setAttribute('disabled', 'disabled');
+  try {
+    const res = await data.provisionClient('start', { email, password });
+    if (passInput) passInput.value = '';
+    if (!res || !res.ok) {
+      showErr((res && res.message) || 'No se pudo mandar el correo.');
+      return;
+    }
+    cuentaEmail = res.email || email;
+    clientAccount = null;
+    if (res.confirmed && res.userId) {
+      advanceConfirmed(res, res.passwordChanged === false
+        ? 'Esa cuenta ya estaba confirmada. No cambié la contraseña. Seguimos con el negocio.'
+        : 'Correo confirmado. Seguimos con el negocio.');
+      return;
+    }
+    beginWait();
+    toast('Listo el correo. Que abra el enlace.');
+  } catch (err) {
+    showErr(err.message || 'No se pudo mandar el correo.');
+  } finally {
+    cuentaBusy = false;
+    if (passInput && document.body.contains(passInput)) passInput.value = '';
+    if (button && document.body.contains(button)) button.removeAttribute('disabled');
+  }
+}
+
+async function resendLink() {
+  if (cuentaBusy || !cuentaEmail) return;
+  cuentaBusy = true;
+  stopWait();
+  try {
+    const res = await data.provisionClient('resend', { email: cuentaEmail });
+    if (!res || !res.ok) {
+      cuentaPhase = 'espera-tiempo';
+      render();
+      showErr((res && res.message) || 'No se pudo volver a mandar el correo.');
+      return;
+    }
+    if (res.confirmed && res.userId) {
+      advanceConfirmed(res, 'Esa cuenta ya estaba confirmada. Seguimos con el negocio.');
+      return;
+    }
+    toast('Volvimos a mandar el correo.');
+    beginWait();
+  } catch (err) {
+    cuentaPhase = 'espera-tiempo';
+    render();
+    showErr(err.message || 'No se pudo volver a mandar el correo.');
+  } finally {
+    cuentaBusy = false;
+  }
+}
+
 async function boot() {
+  const vista = localPreview();
+  if (vista) { showPreview(vista); return; }
   if (data.kind === 'blocked') { showBlocked(data.message); return; }
   if (data.kind === 'supabase') {
     try {
       const session = await data.session();
       if (!session.user) {
-        const user = await promptAuth(data);
+        const user = await promptAuth(data, masterAuthCopy());
         if (!user) return;
         accountEmail = user.email || '';
       } else {
         accountEmail = session.user.email || '';
+      }
+      const master = await data.isMaster();
+      if (!master.ok) {
+        document.getElementById('app').innerHTML = renderNoMaster(accountEmail, master.pending);
+        return;
       }
     } catch (err) {
       showBlocked(err.message || 'No se pudo entrar.');
