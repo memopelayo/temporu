@@ -1,4 +1,5 @@
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
+import { detectBookingOrigin } from './booking-origin.js';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js';
 import { showBlocked } from './auth.js';
 import { createData } from './data/index.js';
@@ -16,6 +17,7 @@ import {
 
 const data = createData();
 const page = document.body.dataset.page;
+const bookingOrigin=detectBookingOrigin(document.referrer);
 let state = null;
 let giro = null;
 let book = null;
@@ -258,6 +260,7 @@ async function confirmBooking() {
     price: svc.price,
     status: 'confirmada',
     source: 'linea',
+    bookingOrigin,
     notes: '',
     clientEmail: email,
     createdAt: new Date().toISOString(),
@@ -282,6 +285,7 @@ async function confirmBookingRemote(name, phone, email) {
       name,
       whatsapp: digits(phone),
       email,
+      bookingOrigin,
     });
     const dropped = !!appt.emailDropped;
     if (dropped) delete appt.emailDropped;

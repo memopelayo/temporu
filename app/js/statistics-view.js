@@ -1,3 +1,4 @@
+import {ORIGIN_DISCLOSURE} from './booking-origin.js';
 import {calculateStats,hasAdvancedStats,statsRange} from './statistics.js';
 import {esc,money} from './util.js';
 import {ic} from './icons.js';
@@ -6,6 +7,12 @@ export function statCards(s) {
   return '<div class="kgrid stats-kgrid">'+kpi('Valor de citas confirmadas',money(s.value),true)+kpi('Citas confirmadas',s.count)+kpi('Importe promedio',money(s.average))+kpi('Cancelaciones',s.cancelled)+kpi('Próximos 7 días',money(s.nextValue))+'</div><p class="helper">Valor de reservas, no dinero cobrado. Datos de ejemplo excluidos.</p>';
 }
 const details=(title,rows,rate=false)=>'<details class="chart stats-detail"><summary>'+esc(title)+' '+ic('caret-right',16)+'</summary>'+(rows.length?rows.map(g=>'<div class="stats-ranking"><div class="sr"><span>'+esc(g.label)+'</span><b>'+money(g.value)+'</b></div><div class="stats-track"><i style="width:'+Math.round(g.value/Math.max(1,...rows.map(r=>r.value))*100)+'%"></i></div><p class="helper">'+g.count+' citas'+(rate&&g.perHour!==null?' · '+money(g.perHour)+'/h reservada':'')+'</p></div>').join(''):'<p class="sub">Sin citas confirmadas en este periodo.</p>')+'</details>';
+function originsCard(rows) {
+  const count=rows.reduce((sum,g)=>sum+g.count,0);
+  return '<div class="chart"><h3>Origen de las reservaciones en línea</h3><p class="sub">'+count+' citas confirmadas en línea</p>'+
+    (count?rows.slice().sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'es')).map(g=>'<div class="stats-ranking"><div class="sr"><span>'+esc(g.label)+'</span><b>'+g.count+' · '+Math.round(g.count/count*100)+'%</b></div><div class="stats-track"><i style="width:'+Math.round(g.count/count*100)+'%"></i></div></div>').join(''):'<p class="sub">Aún no hay reservaciones en línea en este periodo.</p>')+
+    '<p class="helper">'+esc(ORIGIN_DISCLOSURE)+'</p></div>';
+}
 const options=(items,selected)=>'<option value="">Todos</option>'+items.map(i=>'<option value="'+esc(i.id)+'"'+(i.id===selected?' selected':'')+'>'+esc(i.name)+'</option>').join('');
 export function reportFor(state,ui,today) {
   const plan=state.business.plan;
@@ -28,8 +35,8 @@ export function renderStatistics(state,ui,today,remote=undefined) {
   if(!advanced) return report+'<div class="chart"><h3>'+ic('lock',16)+' Reportes detallados</h3><p class="sub">Servicios, equipo, comparativas y descargas disponibles en Temporu Team.</p></div>';
   const pct=s.previousValue>0?Math.round((s.value-s.previousValue)/s.previousValue*100):null;
   report+='<div class="chart"><h3>Comparación con periodo anterior</h3><div class="sr"><span>'+esc(s.previous.from)+' al '+esc(s.previous.to)+'</span><b>'+money(s.previousValue)+'</b></div><p class="sub">'+(pct===null?'No hay base anterior para calcular una variación.':(pct>0?'+':'')+pct+'% en valor de citas confirmadas')+'</p></div>';
-  report+=details('Servicios con mayor valor',s.services,true)+details('Rendimiento del equipo',s.staff,true)+details('Días con mayor valor',s.days)+details('Valor por hora de inicio',s.hours)+details('Canal de agenda',s.channels);
+  report+=details('Servicios con mayor valor',s.services,true)+details('Rendimiento del equipo',s.staff,true)+details('Días con mayor valor',s.days)+details('Valor por hora de inicio',s.hours)+details('Canal de agenda',s.channels)+originsCard(s.origins);
   report+='<div class="chart"><h3>Clientes en el periodo</h3><div class="sr"><span>Sin reserva anterior en historial</span><b>'+s.newClients+'</b></div><div class="sr"><span>Con reserva anterior en historial</span><b>'+s.returningClients+'</b></div><p class="helper">Recurrencia de reservas, no de visitas realizadas.</p></div>';
   const disabled=!online&&(state.appointments||[]).length>=1000?' disabled':'';
-  return report+'<p class="helper">'+(online?'Reporte consolidado desde el servidor.':'Reporte local sobre la agenda de este dispositivo.')+' Atribución de redes y ocupación histórica pendientes.</p><button type="button" class="btn outline" data-stats-export'+disabled+'>Descargar CSV</button><button type="button" class="btn outline" data-stats-print'+disabled+'>Imprimir / guardar PDF</button>';
+  return report+'<p class="helper">'+(online?'Reporte consolidado desde el servidor.':'Reporte local sobre la agenda de este dispositivo.')+' Ocupación histórica pendiente.</p><button type="button" class="btn outline" data-stats-export'+disabled+'>Descargar CSV</button><button type="button" class="btn outline" data-stats-print'+disabled+'>Imprimir / guardar PDF</button>';
 }

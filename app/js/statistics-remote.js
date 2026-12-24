@@ -8,7 +8,7 @@ export function statisticsRequest(state, ui, screen) {
 }
 const fields=['count','value','average','cancelled','nextCount','nextValue'];
 const advancedFields=['previousValue','previousCount','newClients','returningClients','unidentified'];
-const dimensions=['staff','services','days','hours','channels'];
+const dimensions=['staff','services','days','hours','channels','origins'];
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
 const numeric=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 function range(r){if(!r||!date(r.from)||!date(r.to)||r.from>r.to)throw Error('Periodo no válido');return {from:r.from,to:r.to};}

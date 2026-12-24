@@ -99,3 +99,21 @@ test('owner actual adapter retains snapshot, uses one atomic RPC and reloads',as
   await assert.rejects(s.data.save(state));
   assert.equal(s.calls.length,1);
 });
+test('known browser origin calls atomic attributed RPC with category only',async()=>{
+ const s=setup({rpc:async()=>({data:{code:'FIXTURE'},error:null})});
+ await s.data.bookPublic({...input,email:'Fixture@Example.Invalid',bookingOrigin:'instagram',referrer:'PRIVATE_URL'});
+ assert.equal(s.calls.length,1);assert.equal(s.calls[0].name,'public_book_attributed');
+ assert.equal(s.calls[0].args.p_origin,'instagram');assert.equal(s.calls[0].args.p_email,'fixture@example.invalid');assert(!JSON.stringify(s.calls).includes('PRIVATE_URL'));
+});
+test('missing attributed RPC falls back to existing booking only on PGRST202, preserving email',async()=>{
+ const s=setup({rpc:async name=>name==='public_book_attributed'?{data:null,error:{code:'PGRST202'}}:{data:{code:'FIXTURE'},error:null}});
+ await s.data.bookPublic({...input,email:'fixture@example.invalid',bookingOrigin:'google'});
+ assert.deepEqual(s.calls.map(x=>x.name),['public_book_attributed','public_book']);
+ assert.equal(s.calls[1].args.p_email,'fixture@example.invalid');
+ assert(!('p_origin' in s.calls[1].args));
+});
+test('attribution ordinary business/transport error does not retry a possibly created booking',async()=>{
+ const s=setup({rpc:async()=>({data:null,error:{code:'P0001',message:'Reserva no disponible'}})});
+ await assert.rejects(s.data.bookPublic({...input,bookingOrigin:'whatsapp'}));
+ assert.equal(s.calls.length,1);
+});

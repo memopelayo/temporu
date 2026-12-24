@@ -9,6 +9,7 @@ import {
   supabaseUrlOk, withLogo,
 } from './map.js';
 import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js';
+import { normalizeBookingOrigin } from '../booking-origin.js';
 import { createTeamAccess } from '../team/connection.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
@@ -173,6 +174,17 @@ export function createSupabaseAdapter(config) {
       p_name: input.name,
       p_whatsapp: input.whatsapp,
     };
+    // Attribution never blocks an older deployment: retry only when the new endpoint is absent.
+    // A network or business error is NOT retried (the booking may already exist).
+    const origin=normalizeBookingOrigin(input.bookingOrigin);
+    if(origin!=='unknown'){
+      const attributed=await client.rpc('public_book_attributed',{...args,p_email:email||null,p_origin:origin});
+      if(!attributed.error){
+        if(!attributed.data)throw new Error('No se pudo apartar ese horario.');
+        return attributed.data;
+      }
+      if(attributed.error.code!=='PGRST202')throw fail(attributed.error);
+    }
     // Sin correo no se manda p_email: la función que ya está en línea no lo conoce.
     if (!email) {
       const { data, error } = await client.rpc('public_book', args);

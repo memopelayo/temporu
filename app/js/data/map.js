@@ -178,6 +178,7 @@ export function appointmentFromRow(row) {
     price: row.price_mxn,
     status: row.status,
     source: row.source,
+    bookingOrigin: row.booking_origin || 'unknown',
     notes: row.notes || '',
     reminderSentAt: row.reminder_sent_at || null,
     example: !!row.example,

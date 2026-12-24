@@ -1,4 +1,5 @@
 // Resumen de reservas, no de pagos. Solo usa datos ya visibles para el propietario.
+import {normalizeBookingOrigin,bookingOriginLabel} from './booking-origin.js';
 import {addDays, diffDays, dow, weekStart, DOW_L} from './util.js';
 export const ADVANCED_PLANS = ['barberia','pro']; // ID persistido de Team = barberia
 export const hasAdvancedStats = plan => ADVANCED_PLANS.includes(plan);
@@ -49,6 +50,7 @@ export function calculateStats(appointments, plan, range, today, filters = {}) {
     days:grouped(live,a=>dow(a.date),a=>DOW_L[dow(a.date)]),
     hours:grouped(live,a=>/^\d{2}:\d{2}$/.test(a.start||'')?a.start.slice(0,2):'unknown',a=>/^\d{2}:\d{2}$/.test(a.start||'')?a.start.slice(0,2)+':00':'Sin hora'),
     channels:grouped(live,channel,channel),
+    origins:grouped(live.filter(a=>a.source==='linea'),a=>normalizeBookingOrigin(a.bookingOrigin),a=>bookingOriginLabel(a.bookingOrigin)),
     newClients:clients.size-returning,returningClients:returning,
     unidentified:live.filter(a=>!a.clientId).length,
   };
@@ -62,7 +64,7 @@ function cell(value) {
 export function statsCsv(report,plan) {
   if (!hasAdvancedStats(plan)||!report.services) throw new Error('Disponible en Team y Pro');
   const rows=[['Periodo',report.range.from,report.range.to],['Métrica','Valor MXN / cantidad'],['Valor de citas confirmadas',report.value],['Citas confirmadas',report.count],['Canceladas',report.cancelled],['Importe promedio',Math.round(report.average)],['Valor de citas próximas 7 días',report.nextValue],['Valor periodo anterior',report.previousValue],['Clientes sin reserva anterior en historial',report.newClients],['Clientes con reserva anterior',report.returningClients],['Grupo','Nombre','Citas','Valor MXN','Minutos','Valor MXN/hora reservada']];
-  for(const [k,label] of [['staff','Profesional'],['services','Servicio'],['days','Día'],['hours','Hora'],['channels','Canal de agenda']])
+  for(const [k,label] of [['staff','Profesional'],['services','Servicio'],['days','Día'],['hours','Hora'],['channels','Canal de agenda'],['origins','Origen detectado (reservas en línea)']])
     for(const g of report[k]) rows.push([label,g.label,g.count,g.value,g.minutes,g.perHour===null?'':Math.round(g.perHour)]);
   return '\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
 }
