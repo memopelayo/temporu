@@ -1,8 +1,10 @@
-import { esc, addDays, longDate, t12, hhmm, initials, firstName } from '../util.js';
+import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js';
 import { ic } from '../icons.js';
+import {roleAvatar} from './role-avatar.js';
 import { applyTheme } from '../dom.js';
 import { getGiro } from '../giros/index.js';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js';
+import { mountSettingsManager, mayViewSettings } from './settings-panel.js';
 import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js';
 import { mountServiceManager, mayViewServices } from './services-panel.js';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js';
@@ -15,7 +17,7 @@ const quit='<button type="button" class="btn ghost" data-team-quit>Cerrar sesió
 const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'var(--ink)';
 const clock=m=>Number.isInteger(m)&&m>=0&&m<=1440?(m===1440?'12:00 a.m.':t12(hhmm(m))):'—';
 function heading(name,label) {
-  return '<div class="topbar"><div class="mark">'+esc(initials(name))+'</div><div class="who"><b>'+esc(name)+'</b><small>'+esc(label)+'</small></div></div>';
+  return '<div class="topbar">'+roleAvatar('admin',null,40)+'<div class="who"><b>'+esc(name)+'</b><small>'+esc(label)+'</small></div></div>';
 }
 function routeTo(slug) {
   const url=new URL(location.href);
@@ -77,7 +79,7 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
     if(confirmId!==a.id&&mayReschedule(perms,agenda,a))action+='<button class="btn ghost sm" type="button" data-team-move="'+esc(a.id)+'">Cambiar horario</button>';
     const html='<div class="ap"><div class="tm">'+clock(a.start_min)+'</div><div class="ln"></div><div class="card'+(ca?' cancel':'')+'" style="border-left-color:'+color(a.staff_id)+'"><div><div class="c">'+esc(a.client_name)+'</div>'
       +(ca?'<span class="pill bad">Cancelada</span>':'')+(a.example?'<span class="pill">Ejemplo</span>':'')
-      +'<div class="s">'+esc(a.service_name)+' · '+clock(a.start_min)+' a '+clock(a.end_min)+'</div>'+action+'</div><div class="who">'+esc(firstName(a.staff_name||staffName(a.staff_id)))+'</div></div></div>';
+      +'<div class="s">'+esc(a.service_name)+' · '+clock(a.start_min)+' a '+clock(a.end_min)+'</div>'+action+'</div><div class="who">'+roleAvatar('professional',giro.id,32)+esc(firstName(a.staff_name||staffName(a.staff_id)))+'</div></div></div>';
     rows.push({m:a.start_min,html});
   }
   for(const v of agenda.blocks) {
@@ -95,7 +97,7 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
     +'<div class="filters">'+filterButton('all','Todos')+people.map(s=>filterButton(s.id,s.name)).join('')+'</div>'
     +(message?'<p class="sub" role="status">'+esc(message)+'</p>':'')
     +(rows.length?'<div class="tl">'+rows.map(x=>x.html).join('')+'</div>':'<div class="empty"><p>Sin citas este día.</p></div>')
-    +(mayViewAvailability(perms)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(perms)?'<button type="button" class="btn outline" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
+    +(mayViewSettings(perms)?'<button type="button" class="btn outline" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(perms)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(perms)?'<button type="button" class="btn outline" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
 }
 export function mountAdmin(data,member,userId) {
   const root=app();
@@ -126,8 +128,8 @@ export function mountAdmin(data,member,userId) {
       const p=await readAccess(id);
       if(!p)return;
       if(!p.has('agenda.view')){
-        if(!p.has('clients.manage')&&!mayViewStaff(p)&&!mayViewServices(p)&&!mayViewAvailability(p))throw Error('view');
-        perms=p;root.innerHTML=frame('<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);return;
+        if(!p.has('clients.manage')&&!mayViewStaff(p)&&!mayViewServices(p)&&!mayViewAvailability(p)&&!mayViewSettings(p))throw Error('view');
+        perms=p;root.innerHTML=frame(roleAvatar('admin',null,40)+'<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+(mayViewSettings(p)?'<button type="button" class="btn outline" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);return;
       }
       const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
       if(id!==request||disposed)return;
@@ -199,6 +201,10 @@ export function mountAdmin(data,member,userId) {
     if(t.hasAttribute('data-team-select')){disposed=true;++request;clear('Cargando…');choosePage();return;}
     if(t.hasAttribute('data-team-refresh')){note='';refresh();return;}
     if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}
+    if(t.hasAttribute('data-team-manage-settings')&&mayViewSettings(perms)){
+      clientMode=true;++request;clear('Cargando ajustes…');
+      mountSettingsManager({root,data,member,userId,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
     if(t.hasAttribute('data-team-manage-availability')&&mayViewAvailability(perms)){
       const ro=agenda?.business.read_only??null,giro=agenda?.business.giro_id||null;
       clientMode=true;++request;clear('Cargando disponibilidad…');

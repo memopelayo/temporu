@@ -6,6 +6,7 @@ import { applyTheme, bindSheet, closeSheet, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml, sealHtml } from './brand.js';
 import { ic } from './icons.js';
+import {roleAvatar} from './team/role-avatar.js';
 import { isReadOnly } from './plans.js';
 import { clientCitaUrl } from './paths.js';
 import { destroyMap, mountPlaceView, placeViewHtml } from './place.js';
@@ -103,7 +104,7 @@ function renderHorario() {
   const staffBtns = [{ id: 'any', name: 'Sin preferencia', role: 'Quien esté libre' }].concat(people).map((p) => {
     const on = book.staffId === p.id;
     return '<button type="button" class="bb' + (on ? ' on' : '') + '" data-staff="' + p.id + '" data-testid="staff" data-staff-id="' + p.id + '">'
-      + '<div class="n">' + esc(p.name) + '</div><div class="r">' + esc(p.role || '') + '</div></button>';
+      + roleAvatar(p.id==='any'?'generic':'professional',giro.id,40) + '<div class="n">' + esc(p.name) + '</div><div class="r">' + esc(p.role || '') + '</div></button>';
   }).join('');
   const days = [];
   for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));

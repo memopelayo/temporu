@@ -1,3 +1,4 @@
+import {roleAvatar} from './role-avatar.js';
 import { esc } from '../util.js';
 import { chooseMembership } from './access.js';
 
@@ -52,7 +53,7 @@ export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=
   if(busy)return intro+feedback+'<p class="sub" role="status">Cargando…</p>';
   const refresh=button('data-ot-refresh','Actualizar');
   if(error)return intro+feedback+refresh;
-  const list=roster.length?roster.map(a=>'<button type="button" class="setr" data-ot-select="'+esc(a.id)+'"><span class="t"><b>'+esc(adminName(a))+'</b><small>'+esc(a.suspended?'Suspendido':'Activo')+(a.email?' · '+esc(a.email):'')+'</small></span></button>').join(''):'<div class="empty">No hay administradores.</div>';
+  const list=roster.length?roster.map(a=>'<button type="button" class="setr" data-ot-select="'+esc(a.id)+'">'+roleAvatar('admin',null,40)+'<span class="t"><b>'+esc(adminName(a))+'</b><small>'+esc(a.suspended?'Suspendido':'Activo')+(a.email?' · '+esc(a.email):'')+'</small></span></button>').join(''):'<div class="empty">No hay administradores.</div>';
   const inv=invites.length?invites.map(i=>'<div class="row"><span class="t"><span class="n">'+esc(i.name)+'</span><span class="d">'+esc(i.email)+' · '+esc(statusNames[i.status]||'Desconocida')+'</span></span>'+(i.status==='pending'?button('data-ot-revoke="'+esc(i.id)+'"','Revocar'):'')+'</div>').join(''):'<div class="empty">Sin invitaciones.</div>';
   const form=allowNew?'<div class="hcard"><div class="hh">Invitar administrador</div><div class="f"><label for="ot-name">Nombre</label><div class="inp"><input id="ot-name" maxlength="120" autocomplete="name" value="'+esc(draftName)+'"></div></div><div class="f"><label for="ot-email">Correo electrónico</label><div class="inp"><input id="ot-email" type="email" maxlength="254" autocomplete="email" value="'+esc(draftEmail)+'"></div></div>'+button('data-ot-create','Crear invitación','primary')+'<p class="helper">Registra la invitación. El envío de correo aún no está habilitado.</p></div>':'<p class="helper">Tu plan no permite crear invitaciones en este momento.</p>';
   const proposal=onboardingDraft?'<div class="hcard"><div class="hh">Propuesta del alta</div><p class="sub">'+esc(onboardingDraft.name)+' · '+esc(onboardingDraft.email)+'</p><p class="helper">Todavía no tiene acceso. Confirma para registrar una invitación o descarta la propuesta. No se enviará correo todavía.</p><div class="btn-row">'+button('data-ot-draft-confirm','Crear invitación','primary',!allowNew)+button('data-ot-draft-discard','Descartar')+'</div></div>':'';

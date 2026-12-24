@@ -368,7 +368,7 @@ export function createSupabaseAdapter(config) {
   return {
     kind: 'supabase',
     connected: true,
-    team: createTeamAccess(ensure),
+    team: createTeamAccess(ensure,url),
     session,
     signIn,
     signUp,

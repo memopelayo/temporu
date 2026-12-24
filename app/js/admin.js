@@ -644,12 +644,20 @@ document.getElementById('app').addEventListener('submit', (e) => {
   }
 });
 
+let logoSelection=0;
 document.getElementById('app').addEventListener('change', async (e) => {
   if (e.target.id === 'team-owner-attends' && alta && alta.step===3) { capture(); if(!alta.onboarding.ownerAttends) alta.onboarding.ownerName=''; render(); return; }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
   if (e.target.id === 'logo-file' && e.target.files && e.target.files[0]) {
-    alta.logoDataUrl = await fileToLogo(e.target.files[0]);
-    render();
+    const target=alta,selection=++logoSelection;
+    try {
+      const logo=await fileToLogo(e.target.files[0]);
+      if(alta!==target||alta.step!==5||selection!==logoSelection)return;
+      alta.logoDataUrl=logo;
+      render();
+    } catch(err) {
+      if(alta===target&&alta.step===5&&selection===logoSelection)showErr('No se pudo preparar el logo. Prueba otra imagen compatible.');
+    }
     return;
   }
   if (e.target.dataset.setPlan) setPlan(e.target.dataset.setPlan, e.target.value);

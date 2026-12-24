@@ -692,3 +692,18 @@ body.owner .toast { bottom: calc(var(--nav-h) + 8px); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Approved Temporu role avatars: beige base, ink outline, forest badge without border. */
+.role-avatar {
+  display: inline-grid; position: relative; width: var(--role-size); height: var(--role-size);
+  flex: none; vertical-align: middle; place-items: center;
+}
+.role-avatar .role-person {
+  width: 86%; height: 86%; border-radius: 50%; display: grid; place-items: center;
+  background: var(--temporu-surface); color: var(--temporu-ink);
+}
+.role-avatar .role-badge {
+  position: absolute; right: 0; top: 0; width: 41%; height: 41%;
+  border-radius: 50%; display: grid; place-items: center;
+  background: var(--temporu-forest); color: #fff; border: 0;
+}

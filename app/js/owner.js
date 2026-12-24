@@ -7,6 +7,7 @@ import { promptAuth, showBlocked } from './auth.js';
 import { createData } from './data/index.js';
 import { chooseMembership, memberships } from './team/access.js';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js';
+import { roleAvatar } from './team/role-avatar.js';
 import { mountOwnerTeam } from './team/owner-panel.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
@@ -171,8 +172,7 @@ function apptCard(a) {
     + '" data-client="' + esc(a.clientName) + '" style="border-left-color:' + staffColor(a.staffId) + '"><div><div class="c">'
     + esc(a.clientName) + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '')
     + '<div class="s">' + esc(a.serviceName) + ' · ' + t12(a.start) + ' a ' + t12(a.end) + ' · ' + money(a.price) + '</div></div>'
-    + '<div class="who"><span class="av" style="width:26px;height:26px;font-size:10px;background:' + staffColor(a.staffId) + '">'
-    + esc(initials(a.staffName || '')) + '</span>' + esc(firstName(a.staffName || '')) + '</div></button>';
+    + '<div class="who">' + roleAvatar('professional',giro.id,32) + esc(firstName(a.staffName || '')) + '</div></button>';
 }
 
 function screenAgenda() {
@@ -519,7 +519,7 @@ function screenEquipo() {
   const plan = getPlan(state.business.plan);
   const active = activeStaff(state).length;
   const room = plan.maxStaff === Infinity ? 'sin límite' : 'hasta ' + plan.maxStaff;
-  const rows = (state.staff || []).map((p) => '<div class="row"><span class="av" style="width:40px;height:40px;background:' + esc(p.color || 'var(--ink)') + '">' + esc(initials(p.name)) + '</span><span class="t"><span class="n">' + esc(p.name) + '</span><span class="d">' + esc(p.role || v().staffOne) + (p.active === false ? ' · inactivo' : '') + '</span></span>'
+  const rows = (state.staff || []).map((p) => '<div class="row">' + roleAvatar('professional',giro.id,40) + '<span class="t"><span class="n">' + esc(p.name) + '</span><span class="d">' + (/^#[0-9a-f]{6}$/i.test(p.color||'')?'<i class="dot" style="background:'+esc(p.color)+'" aria-hidden="true"></i> ':'') + esc(p.role || v().staffOne) + (p.active === false ? ' · inactivo' : '') + '</span></span>'
     + (p.active === false
       ? '<button type="button" class="btn outline sm" style="width:auto" data-on-staff="' + p.id + '"' + (ro() ? ' disabled' : '') + '>Activar</button>'
       : '<button type="button" class="xbtn" data-off-staff="' + p.id + '" aria-label="Desactivar"' + (ro() ? ' disabled' : '') + '>' + ic('x', 16) + '</button>')
@@ -608,7 +608,7 @@ function screenAjustes() {
       ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>'
       : '')
     + '</div>'
-    + (accountEmail ? '<p class="helper">Entraste como ' + esc(accountEmail) + '. Los clientes siguen agendando sin cuenta.</p>' : '')
+    + (accountEmail ? '<div class="row">'+roleAvatar('owner',null,40)+'<span class="t"><span class="n">Dueño</span><span class="d">'+esc(accountEmail)+'</span></span></div><p class="helper">Los clientes siguen agendando sin cuenta.</p>' : '')
     + '<p class="helper">Los datos de ejemplo son ficticios. ' + (data.kind === 'supabase'
       ? 'Por seguridad, el borrado masivo de datos en línea está deshabilitado.'
       : 'Borrar todo quita citas, clientes y bloqueos. El negocio, los servicios y el equipo se quedan.') + '</p>'
@@ -927,6 +927,7 @@ document.getElementById('app').addEventListener('click', (e) => {
   }
 });
 
+let logoSelection=0;
 document.getElementById('app').addEventListener('change', async (e) => {
   if (!ui || saving) return;
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
@@ -939,12 +940,17 @@ document.getElementById('app').addEventListener('change', async (e) => {
   }
   if (e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
     if (!writeOk()) return;
-    const logo = await fileToLogo(e.target.files[0]);
-    if (!writeOk()) return;
-    state.business.logoDataUrl = logo;
-    if (!await persist()) return;
-    toast(data.kind === 'supabase' ? 'Logo guardado' : 'Logo guardado en este aparato');
-    render();
+    const target=state,selection=++logoSelection;
+    try {
+      const logo = await fileToLogo(e.target.files[0]);
+      if (state!==target||ui.screen!=='ajustes'||selection!==logoSelection||!writeOk()) return;
+      state.business.logoDataUrl = logo;
+      if (!await persist()) return;
+      toast(data.kind === 'supabase' ? 'Logo guardado' : 'Logo guardado en este aparato');
+      render();
+    } catch(err) {
+      if(state===target&&ui.screen==='ajustes'&&selection===logoSelection)showErr('No se pudo preparar el logo. Prueba otra imagen compatible.');
+    }
   }
   if (e.target.id === 'set-color') {
     state.business.brandColor = e.target.value;

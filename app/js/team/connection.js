@@ -1,5 +1,7 @@
+import {logoUrl} from '../data/map.js';
+import {knownLogoPath,uploadSpec} from './brand-media.js';
 // Pass the one existing lazy client factory. No new Supabase client/session.
-export function createTeamAccess(ensure) {
+export function createTeamAccess(ensure,baseUrl=null) {
   async function rpc(name,args={}) {
     const client=await ensure();
     const {data,error}=await client.rpc(name,args);
@@ -30,6 +32,17 @@ export function createTeamAccess(ensure) {
     permissions:(bid,user)=>rpc('team_read_permissions',{p_bid:bid,p_admin:user}),
     agenda:(bid,date)=>rpc('team_admin_agenda',{p_bid:bid,p_from:date,p_to:date}),
     clients:(bid,after=null,limit=50)=>rpc('team_admin_clients',{p_bid:bid,p_after:after,p_limit:limit}),
+    settings:bid=>rpc('team_admin_settings',{p_bid:bid}),
+    saveProfile:({bid,expected,name,address,lat,lng,phone})=>rpc('team_admin_save_profile',{p_bid:bid,p_expected:expected,p_name:name,p_address:address,p_lat:lat,p_lng:lng,p_phone:phone}),
+    saveBrand:({bid,expected,color,action,path=null})=>rpc('team_admin_save_brand',{p_bid:bid,p_expected:expected,p_color:color,p_logo_action:action,p_path:path}),
+    logoPublicUrl:(bid,path)=>baseUrl&&knownLogoPath(bid,path)?logoUrl(baseUrl,path):null,
+    async uploadTeamLogo({bid,id,blob}){
+      const {path,options}=uploadSpec(bid,id,blob);
+      const client=await ensure();
+      const {data,error}=await client.storage.from('logos').upload(path,blob,options);
+      if(error||data?.path!==path)throw Error('No se confirmó la carga del logo.');
+      return path;
+    },
     availability:({bid,from,to})=>rpc('team_admin_availability',{p_bid:bid,p_from:from,p_to:to}),
     setHours:({bid,expected,hours})=>rpc('team_admin_set_hours',{p_bid:bid,p_expected:expected,p_hours:hours}),
     addBlock:({bid,id,staffId=null,kind,date=null,start=null,end=null})=>rpc('team_admin_add_block',{p_bid:bid,p_id:id,p_staff:staffId,p_kind:kind,p_date:date,p_start:start,p_end:end}),

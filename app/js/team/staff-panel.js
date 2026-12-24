@@ -1,4 +1,5 @@
-import {esc,initials} from '../util.js';
+import {esc} from '../util.js';
+import {roleAvatar} from './role-avatar.js';
 import {getGiro} from '../giros/index.js';
 import {chooseMembership,effectivePermissions} from './access.js';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,7 +30,7 @@ export function renderStaff({rows=[],draft=null,confirm=null,perms=new Set(),rea
  return wrap(head+msg+'<p class="sub">'+count+' '+(count===1?'perfil activo':'perfiles activos')+'. No necesitan cuenta de acceso.</p>'+
  (readOnly===true?'<p class="note">Modo consulta: no se permiten cambios.</p>':readOnly===null?'<p class="helper">El plan se verifica al guardar.</p>':'')+
  (mayEditStaff(perms,readOnly)?btn('Agregar '+words.staffOne.toLowerCase(),'data-ts-new','primary'):'')+
- (rows.length?'<div class="list">'+rows.map(r=>'<div class="row"><span class="av" style="width:40px;height:40px;background:'+(hex(r.color)?r.color:'var(--ink)')+'">'+esc(initials(r.name))+'</span><span class="t"><span class="n">'+esc(r.name)+'</span><span class="d">'+esc(r.role||words.staffOne)+' · '+(r.active?'Activo':'Inactivo')+'</span></span>'+(mayEditStaff(perms,readOnly)?btn('Editar','data-ts-edit="'+r.id+'"','outline sm'):'')+(maySetStaffActive(perms,readOnly,r,!r.active,count)?btn(r.active?'Desactivar':'Activar','data-ts-toggle="'+r.id+'"','outline sm'):'')+'</div>').join('')+'</div>':'<div class="empty">Todavía no hay profesionales.</div>')+
+ (rows.length?'<div class="list">'+rows.map(r=>'<div class="row">'+roleAvatar('professional',giroId,40)+'<span class="t"><span class="n">'+esc(r.name)+'</span><span class="d">'+(hex(r.color)?'<i class="dot" style="background:'+r.color+'" aria-hidden="true"></i> ':'')+esc(r.role||words.staffOne)+' · '+(r.active?'Activo':'Inactivo')+'</span></span>'+(mayEditStaff(perms,readOnly)?btn('Editar','data-ts-edit="'+r.id+'"','outline sm'):'')+(maySetStaffActive(perms,readOnly,r,!r.active,count)?btn(r.active?'Desactivar':'Activar','data-ts-toggle="'+r.id+'"','outline sm'):'')+'</div>').join('')+'</div>':'<div class="empty">Todavía no hay profesionales.</div>')+
  btn('Actualizar','data-ts-refresh')+btn('Volver','data-ts-back','ghost'));
 }
 export function mountStaffManager({root,data,member,userId,readOnly=null,giroId=null,onBack}){
