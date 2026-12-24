@@ -1,3 +1,4 @@
+import {createMfaAccess} from './mfa.js';
 import {logoUrl} from '../data/map.js';
 import {knownLogoPath,uploadSpec} from './brand-media.js';
 // Pass the one existing lazy client factory. No new Supabase client/session.
@@ -9,6 +10,7 @@ export function createTeamAccess(ensure,baseUrl=null) {
     return data;
   }
   return Object.freeze({
+    mfa:createMfaAccess(ensure),
     businesses:()=>rpc('team_my_businesses'),
     async administrators(bid) {
       const client=await ensure();
