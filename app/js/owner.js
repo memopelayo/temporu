@@ -8,7 +8,8 @@ import { createData } from './data/index.js';
 import { chooseMembership, memberships } from './team/access.js';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
-import { reportFor, renderStatistics, statCards } from './statistics-view.js';
+import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
+import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
 import { mountOwnerTeam } from './team/owner-panel.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
@@ -26,6 +27,9 @@ import {
 } from './util.js';
 
 const data = createData();
+const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
+function onlineStats(){return data.kind==='supabase';}
+function statsEntry(){return onlineStats()?statsLoader.get(statisticsRequest(state,ui,ui.screen)):undefined;}
 let state = null;
 let giro = null;
 let ui = null;
@@ -354,16 +358,16 @@ function screenWalk() {
 }
 
 function screenResumen() {
-  return shell('<div class="pad stats-page">'+renderStatistics(state,ui,todayISO())+'</div>', {tab:'resumen'});
+  return shell('<div class="pad stats-page">'+renderStatistics(state,ui,todayISO(),onlineStats()?statsEntry():undefined)+'</div>', {tab:'resumen'});
 }
 
 function businessRow(icon,title,desc,screen) {
   return '<button type="button" class="setr" data-go="'+screen+'"><span class="si">'+ic(icon,18)+'</span><span class="t"><b>'+esc(title)+'</b><small>'+esc(desc)+'</small></span>'+ic('caret-right',16,'var(--muted2)')+'</button>';
 }
 function screenNegocio() {
-  const s=reportFor(state,{statsPeriod:'month'},todayISO());
+  const s=onlineStats()?statsEntry()?.report:reportFor(state,{statsPeriod:'month'},todayISO());
   return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
-    + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+statCards(s)+((state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
+    + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
     + '<div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
 }
@@ -587,6 +591,7 @@ function screenAjustes() {
 }
 
 function render() {
+  if(onlineStats()&&['resumen','negocio'].includes(ui.screen))statsLoader.load(statisticsRequest(state,ui,ui.screen));else statsLoader.clear();
   const map = {
     agenda: screenAgenda,
     form: screenForm,
@@ -810,7 +815,8 @@ document.getElementById('app').addEventListener('click', (e) => {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
   }
-  if (t.dataset.nav) { ui.screen = t.dataset.nav; render(); return; }
+  if (t.dataset.nav) { statsLoader.clear(); ui.screen = t.dataset.nav; render(); return; }
+  if (t.hasAttribute('data-stats-retry')) { statsLoader.clear();render();return; }
   if (t.dataset.statsPeriod) {
     const p=t.dataset.statsPeriod;
     if (['today','week','month'].includes(p)|| (hasAdvancedStats(state.business.plan)&&['quarter','custom'].includes(p))) { ui.statsPeriod=p; render(); }
@@ -824,9 +830,11 @@ document.getElementById('app').addEventListener('click', (e) => {
   }
   if (t.hasAttribute('data-stats-export')||t.hasAttribute('data-stats-print')) {
     if (!hasAdvancedStats(state.business.plan)||ui.screen!=='resumen') return;
-    if ((state.appointments||[]).length>=1000) { toast('El historial cargado puede estar incompleto. No se exportará.'); return; }
+    if (!onlineStats()&&(state.appointments||[]).length>=1000) { toast('El historial cargado puede estar incompleto. No se exportará.'); return; }
+    const report=onlineStats()?statsEntry()?.report:reportFor(state,ui,todayISO());
+    if(!report){toast('Espera a que se cargue el reporte.');return;}
     if(t.hasAttribute('data-stats-print')) { const closed=[...document.querySelectorAll('.stats-detail:not([open])')]; closed.forEach(x=>x.open=true); window.print(); closed.forEach(x=>x.open=false); return; }
-    const csv=statsCsv(reportFor(state,ui,todayISO()),state.business.plan);
+    const csv=statsCsv(report,state.business.plan);
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='Temporu-estadisticas.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
   }

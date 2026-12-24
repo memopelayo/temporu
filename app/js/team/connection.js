@@ -32,6 +32,7 @@ export function createTeamAccess(ensure,baseUrl=null) {
     permissions:(bid,user)=>rpc('team_read_permissions',{p_bid:bid,p_admin:user}),
     agenda:(bid,date)=>rpc('team_admin_agenda',{p_bid:bid,p_from:date,p_to:date}),
     clients:(bid,after=null,limit=50)=>rpc('team_admin_clients',{p_bid:bid,p_after:after,p_limit:limit}),
+    bookingStatistics:({bid,period,from=null,to=null,staff=null,service=null})=>rpc('team_booking_statistics',{p_bid:bid,p_period:period,p_from:from,p_to:to,p_staff:staff,p_service:service}),
     settings:bid=>rpc('team_admin_settings',{p_bid:bid}),
     saveProfile:({bid,expected,name,address,lat,lng,phone})=>rpc('team_admin_save_profile',{p_bid:bid,p_expected:expected,p_name:name,p_address:address,p_lat:lat,p_lng:lng,p_phone:phone}),
     saveBrand:({bid,expected,color,action,path=null})=>rpc('team_admin_save_brand',{p_bid:bid,p_expected:expected,p_color:color,p_logo_action:action,p_path:path}),
