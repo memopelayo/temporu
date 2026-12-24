@@ -66,5 +66,11 @@ export function statsCsv(report,plan) {
   const rows=[['Periodo',report.range.from,report.range.to],['Métrica','Valor MXN / cantidad'],['Valor de citas confirmadas',report.value],['Citas confirmadas',report.count],['Canceladas',report.cancelled],['Importe promedio',Math.round(report.average)],['Valor de citas próximas 7 días',report.nextValue],['Valor periodo anterior',report.previousValue],['Clientes sin reserva anterior en historial',report.newClients],['Clientes con reserva anterior',report.returningClients],['Grupo','Nombre','Citas','Valor MXN','Minutos','Valor MXN/hora reservada']];
   for(const [k,label] of [['staff','Profesional'],['services','Servicio'],['days','Día'],['hours','Hora'],['channels','Canal de agenda'],['origins','Origen detectado (reservas en línea)']])
     for(const g of report[k]) rows.push([label,g.label,g.count,g.value,g.minutes,g.perHour===null?'':Math.round(g.perHour)]);
-  return '\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
+  if(report.occupancy){
+    const o=report.occupancy;
+    rows.push(['Capacidad programada',o.from,o.to],['Grupo','Nombre','Minutos disponibles','Minutos reservados','Minutos sin reservar']);
+    for(const [group,items] of [['Total',[{...o,label:'Capacidad programada'}]],['Día',o.byDay],['Profesional',o.byStaff]])
+      for(const r of items)rows.push([group,r.label,r.availableMinutes,r.reservedMinutes,r.freeMinutes]);
+  }
+  return '\ufeff' +rows.map(row=>row.map(cell).join(',')).join('\r\n');
 }

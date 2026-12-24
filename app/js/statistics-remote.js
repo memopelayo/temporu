@@ -1,3 +1,4 @@
+import {addDays} from './util.js';
 import {hasAdvancedStats} from './statistics.js';
 export function statisticsRequest(state, ui, screen) {
   const plan=state.business.plan, advanced=hasAdvancedStats(plan), biz=screen==='negocio';
@@ -26,6 +27,25 @@ export function projectStatistics(raw,request) {
       if(!g||typeof g.id!=='string'||typeof g.label!=='string'||!numeric(g.count)||!numeric(g.value)||!numeric(g.minutes)||(g.perHour!==null&&!numeric(g.perHour)))throw Error('Reporte no válido');
       return {id:g.id,label:g.label,count:g.count,value:g.value,minutes:g.minutes,perHour:g.perHour};
     });
+  }
+  if(request.args.service){
+    if(raw.occupancy!==null)throw Error('Capacidad no válida');
+    report.occupancy=null;
+  }else{
+    const o=raw.occupancy;
+    const keys=['availableMinutes','reservedMinutes','freeMinutes'];
+    function totals(x){
+      if(!x||keys.some(k=>!numeric(x[k])||!Number.isInteger(x[k]))||x.reservedMinutes+x.freeMinutes!==x.availableMinutes)throw Error('Capacidad no válida');
+      return Object.fromEntries(keys.map(k=>[k,x[k]]));
+    }
+    if(!o||o.from!==addDays(raw.today,1)||o.to!==addDays(raw.today,7)||!Array.isArray(o.byDay)||!Array.isArray(o.byStaff)||o.byDay.length!==7)throw Error('Capacidad no válida');
+    const rows=items=>items.map(x=>{
+      if(!x||typeof x.id!=='string'||typeof x.label!=='string')throw Error('Capacidad no válida');
+      return {id:x.id,label:x.label,...totals(x)};
+    });
+    const byDay=rows(o.byDay),byStaff=rows(o.byStaff),t=totals(o);
+    if(byDay.some((x,i)=>x.id!==addDays(o.from,i))||new Set(byStaff.map(x=>x.id)).size!==byStaff.length||byStaff.some(x=>request.args.staff&&x.id!==request.args.staff)||[byDay,byStaff].some(list=>keys.some(k=>list.reduce((sum,x)=>sum+x[k],0)!==t[k])))throw Error('Capacidad no válida');
+    report.occupancy={from:o.from,to:o.to,...t,byDay,byStaff};
   }
   return report;
 }

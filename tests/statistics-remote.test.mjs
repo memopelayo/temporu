@@ -7,7 +7,7 @@ const day='2026-12-24', state={business:{id:'business-a',name:'Salón',plan:'bar
 const ui={statsPeriod:'custom',statsFrom:'2026-12-01',statsTo:day,statsStaff:'staff-a',statsService:'service-a'};
 const request=statisticsRequest(state,ui,'resumen');
 function reply(req=request) {
- return {businessId:req.args.bid,plan:req.plan,period:req.args.period,today:day,metric:'booking_value_not_payment',currency:'MXN',range:{from:req.args.from||day,to:req.args.to||day},count:1005,value:87435,average:87,cancelled:1,nextCount:1,nextValue:120,previous:{from:'2026-11-07',to:'2026-11-30'},previousValue:60,previousCount:1,newClients:0,returningClients:1,unidentified:0,staff:[],services:[],days:[],hours:[],channels:[],origins:[],private:'UNEXPECTED'};
+ return {businessId:req.args.bid,plan:req.plan,period:req.args.period,today:day,metric:'booking_value_not_payment',currency:'MXN',range:{from:req.args.from||day,to:req.args.to||day},count:1005,value:87435,average:87,cancelled:1,nextCount:1,nextValue:120,previous:{from:'2026-11-07',to:'2026-11-30'},previousValue:60,previousCount:1,newClients:0,returningClients:1,unidentified:0,staff:[],services:[],days:[],hours:[],channels:[],origins:[],occupancy:null,private:'UNEXPECTED'};
 }
 test('requests bind to business, filter and screen; dashboard not filtered',()=>{
  assert.equal(request.args.staff,'staff-a'); assert.equal(request.args.from,'2026-12-01');
