@@ -53,9 +53,10 @@ export function createMediaHandler({db,authenticate,workerUrl,secret,fetcher=fet
    const mime=req.headers.get('content-type');if(!types.has(mime))stop(415,'invalid_image');
    const length=req.headers.get('content-length');if(length!==null&&(!/^\d+$/.test(length)||Number(length)>2*1024*1024))stop(413,'too_large');
    const bytes=await bounded(req.body,2*1024*1024);
+   const issued=String(Date.now()); // capture BEFORE reserving, so a delayed call cannot refresh an old attempt
    const version=await rpc(db,'business_media_begin',input);
    if(!isUuid(version))stop(502,'media_not_confirmed');
-   const result=await fetcher(endpoint(workerUrl,bid,kind,version),{method:'PUT',headers:{authorization:'Bearer '+secret,'content-type':mime},body:bytes,redirect:'error'});
+   const result=await fetcher(endpoint(workerUrl,bid,kind,version),{method:'PUT',headers:{authorization:'Bearer '+secret,'content-type':mime,'x-media-issued-at':issued},body:bytes,redirect:'error',signal:AbortSignal.timeout(30000)});
    if(result.status!==201)stop(502,'media_not_confirmed');
    const raw=await result.json();if(!responseMetadata(raw,bid,kind,version))stop(502,'media_not_confirmed');
    return reply(200,await rpc(db,'business_media_finish',{...args,p_kind:kind,p_version:version,p_sha:raw.sha256,p_bytes:raw.bytes,p_width:raw.width,p_height:raw.height}));

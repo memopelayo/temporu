@@ -17,19 +17,20 @@ function fake(outputs=[tiny]){
   input:()=>({transform:opts=>({output:async o=>{calls.push([opts,o]);const bytes=outputs[Math.min(calls.length-1,outputs.length-1)];return {response:()=>new Response(bytes)};}})})
  },MEDIA:{
   head:async key=>objects.get(key)??null,
+  delete:async key=>{objects.delete(key);},
   get:async key=>objects.has(key)?{...objects.get(key),body:new Blob([tiny]).stream()}:null,
   put:async(key,bytes,opts)=>{writes.push({key,bytes,opts});assert.equal(opts.onlyIf.get('if-none-match'),'*');if(objects.has(key))return null;const obj={size:bytes.length,httpMetadata:opts.httpMetadata,customMetadata:opts.customMetadata};objects.set(key,obj);return obj;}
  }};
  return {env,calls,writes,objects};
 }
 function req(p=path('logo'),{auth=secret,method='PUT',type='image/jpeg',body=jpeg,headers={}}={}){
- const options={method,headers:{authorization:'Bearer '+auth,'content-type':type,...headers}};
+ const options={method,headers:{authorization:'Bearer '+auth,'content-type':type,'x-media-issued-at':String(Date.now()),...headers}};
  if(method==='PUT'){options.body=body;if(body instanceof ReadableStream)options.duplex='half';}
  return new Request('https://internal.example'+p,options);
 }
 test('no unauthorized processing or public route, no profile media, no list or delete',async()=>{
  const {env,calls,writes}=fake();
- for(const [request,code] of [[req(path('logo'),{auth:'wrong'}),401],[req(path('professional')),404],[req(path('logo')+'?x=1'),404],[req(path('logo'),{method:'GET'}),404],[req(path('logo'),{method:'DELETE'}),405],[req('/'),404]])assert.equal((await worker.fetch(request,env)).status,code);
+ for(const [request,code] of [[req(path('logo'),{auth:'wrong'}),401],[req(path('professional')),404],[req(path('logo')+'?x=1'),404],[req(path('logo'),{method:'GET'}),404],[req(path('logo'),{method:'DELETE'}),401],[req('/'),404]])assert.equal((await worker.fetch(request,env)).status,code);
  assert.equal(calls.length,0);assert.equal(writes.length,0);
 });
 test('rejects unsupported MIME, magic, dimensions and length before transformation',async()=>{
@@ -74,4 +75,19 @@ test('local photo preprocessor takes a 10MB source, scales and sends only small 
  try{const source=new Blob([new Uint8Array(10*1024*1024)],{type:'image/jpeg'}),out=await prepareLocalPhoto(source);
  assert.notEqual(out,source);assert(out.size<=MAX_LOCAL_PHOTO_BYTES);assert.deepEqual(attempts,[[1200,900,'image/webp',0.90]]);}
  finally{globalThis.document=oldDoc;globalThis.Image=oldImage;}
+});
+
+test('expired writes never transform; separate GC secret and switch, exact path and claim required',async()=>{
+ const {env,calls,objects}=fake();
+ assert.equal((await worker.fetch(req(path('logo'),{headers:{'x-media-issued-at':String(Date.now()-700000)}}),env)).status,409);assert.equal(calls.length,0);
+ assert.equal((await worker.fetch(req(),env)).status,201);
+ const gcSecret='separate-test-gc-secret-not-a-real-secret';
+ const remove=(auth=gcSecret,token=id(9))=>req(path('logo'),{method:'DELETE',auth,headers:{'x-media-gc-token':token}});
+ env.MEDIA_GC_SECRET=gcSecret;
+ assert.equal((await worker.fetch(remove(),env)).status,401);
+ env.MEDIA_GC_ENABLED='true';
+ assert.equal((await worker.fetch(remove(secret),env)).status,401);
+ assert.equal((await worker.fetch(remove(gcSecret,'invalid'),env)).status,400);assert.equal(objects.size,1);
+ assert.equal((await worker.fetch(remove(),env)).status,204);assert.equal(objects.size,0);
+ assert.equal((await worker.fetch(remove(),env)).status,204);
 });

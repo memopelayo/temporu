@@ -79,13 +79,25 @@ async function optimize(binding,bytes,type,kind){
  }
  fail(422,'cannot_optimize');
 }
+const freshUpload=request=>{const stamp=request.headers.get('x-media-issued-at')??'';const now=Date.now();return /^\d{13}$/.test(stamp)&&Number(stamp)<=now+60000&&now-Number(stamp)<600000;};
 export default {async fetch(request,env){
  try{
-  if(!await authorized(request,env?.MEDIA_INTERNAL_SECRET))return json(401,{error:'unauthorized'});
+  const deleting=request.method==='DELETE';
+  if(deleting){
+   if(env?.MEDIA_GC_ENABLED!=='true'||!env.MEDIA_GC_SECRET||env.MEDIA_GC_SECRET===env.MEDIA_INTERNAL_SECRET||!await authorized(request,env.MEDIA_GC_SECRET))return json(401,{error:'unauthorized'});
+  }else if(!await authorized(request,env?.MEDIA_INTERNAL_SECRET))return json(401,{error:'unauthorized'});
   const url=new URL(request.url),match=PATH.exec(url.pathname);
   if(!match||url.search)return json(404,{error:'not_found'});
   const [,bid,kind,id]=match,key=bid+'/'+kind+'/'+id+'.webp';
-  if(!env.MEDIA||!env.IMAGES)return json(503,{error:'unavailable'});
+  if(!env.MEDIA)return json(503,{error:'unavailable'});
+  if(deleting){
+   const token=request.headers.get('x-media-gc-token')??'';
+   if(!new RegExp('^'+UUID+'$').test(token))return json(400,{error:'invalid_claim'});
+   await env.MEDIA.delete(key);
+   if(await env.MEDIA.head(key))return json(502,{error:'deletion_not_confirmed'});
+   return new Response(null,{status:204,headers:{'cache-control':'no-store'}});
+  }
+  if(!env.IMAGES)return json(503,{error:'unavailable'});
   if(request.method==='HEAD'||request.method==='GET'){
    const object=request.method==='HEAD'?await env.MEDIA.head(key):await env.MEDIA.get(key);
    if(!object)return new Response(null,{status:404,headers:{'cache-control':'no-store'}});
@@ -94,6 +106,7 @@ export default {async fetch(request,env){
    return new Response(request.method==='GET'?object.body:null,{headers:{'cache-control':'no-store','content-type':'image/webp','content-length':String(object.size),'x-media-sha256':m.sha256,'x-media-width':String(w),'x-media-height':String(h)}});
   }
   if(request.method!=='PUT')return json(405,{error:'method_not_allowed'});
+  if(!freshUpload(request))return json(409,{error:'upload_expired'});
   const type=request.headers.get('content-type');
   if(!TYPES.has(type))fail(415,'invalid_media_type');
   const length=request.headers.get('content-length');
@@ -101,6 +114,7 @@ export default {async fetch(request,env){
   const bytes=await readBounded(request.body,MAX_INPUT);
   if(length!==null&&Number(length)!==bytes.length)fail(400,'invalid_length');
   const result=await optimize(env.IMAGES,bytes,type,kind);
+  if(!freshUpload(request))return json(409,{error:'upload_expired'});
   const written=await env.MEDIA.put(key,result.bytes,{
    onlyIf:new Headers({'If-None-Match':'*'}),
    httpMetadata:{contentType:'image/webp',cacheControl:'private, no-store'},

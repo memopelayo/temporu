@@ -24,3 +24,7 @@ verify_jwt = false
 
 [functions.business-media-public]
 verify_jwt = false
+
+# Candidate: distinct scheduler secret; no schedule or automatic activation.
+[functions.business-media-maintenance]
+verify_jwt = false
