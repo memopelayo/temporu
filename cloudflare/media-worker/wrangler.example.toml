@@ -1,0 +1,13 @@
+# Example only. No real bucket, public route, or automatic deployment.
+name = "temporu-media-test"
+main = "src/index.mjs"
+compatibility_date = "2026-12-24"
+workers_dev = false
+preview_urls = false
+
+[images]
+binding = "IMAGES"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "temporu-media-test"
