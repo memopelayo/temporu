@@ -16,6 +16,8 @@ export function createTeamAccess(ensure) {
       if(!Array.isArray(data)) throw new Error('No se pudo consultar el equipo.');
       return data;
     },
+    onboardingDraft:bid=>rpc('team_onboarding_draft',{p_bid:bid}),
+    resolveOnboardingDraft:(bid,confirm)=>rpc('team_resolve_onboarding_draft',{p_bid:bid,p_confirm:confirm}),
     listInvites:bid=>rpc('team_list_invites',{p_bid:bid}),
     createInvite:(bid,email,name)=>rpc('team_create_invite',{p_bid:bid,p_email:email,p_name:name}),
     revokeInvite:(bid,id)=>rpc('team_revoke_invite',{p_bid:bid,p_id:id}),

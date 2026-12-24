@@ -227,7 +227,9 @@ export function createPayload(state) {
     brandColor: b.brandColor || null,
     exampleLoaded: !!state.exampleLoaded,
     ownerId: isUuid(b.ownerId) ? b.ownerId : undefined,
+    ...(state.teamOnboarding ? { adminDraft: state.teamOnboarding.adminDraft || null } : {}),
     staff: (state.staff || []).map((s) => ({
+      ...(state.teamOnboarding && s.ownerProfile === true ? { ownerProfile: true } : {}),
       name: s.name,
       role: s.role || '',
       color: s.color || null,

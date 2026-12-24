@@ -45,7 +45,7 @@ function textPermission(p){
   if(p.effective)return p.expires_at?'Autorizado hasta '+p.expires_at.slice(0,10):'Autorizado';
   return p.expires_at?'Otorgado · no efectivo · vence '+p.expires_at.slice(0,10):'Otorgado · no efectivo';
 }
-export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=null,allowNew=false,readOnly=false,confirmation=null,busy=false,message='',error=false,draftName='',draftEmail=''}){
+export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=null,allowNew=false,readOnly=false,confirmation=null,busy=false,message='',error=false,draftName='',draftEmail='',onboardingDraft=null}){
   const admin=roster.find(a=>a.id===selected);
   const intro='<div class="eyebrow">Accesos</div><h1 class="h1" style="font-size:28px;margin-top:6px">Administradores y permisos</h1>';
   const feedback=message?'<p class="'+(error?'err':'sub')+'" role="status">'+esc(message)+'</p>':'';
@@ -55,9 +55,10 @@ export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=
   const list=roster.length?roster.map(a=>'<button type="button" class="setr" data-ot-select="'+esc(a.id)+'"><span class="t"><b>'+esc(adminName(a))+'</b><small>'+esc(a.suspended?'Suspendido':'Activo')+(a.email?' · '+esc(a.email):'')+'</small></span></button>').join(''):'<div class="empty">No hay administradores.</div>';
   const inv=invites.length?invites.map(i=>'<div class="row"><span class="t"><span class="n">'+esc(i.name)+'</span><span class="d">'+esc(i.email)+' · '+esc(statusNames[i.status]||'Desconocida')+'</span></span>'+(i.status==='pending'?button('data-ot-revoke="'+esc(i.id)+'"','Revocar'):'')+'</div>').join(''):'<div class="empty">Sin invitaciones.</div>';
   const form=allowNew?'<div class="hcard"><div class="hh">Invitar administrador</div><div class="f"><label for="ot-name">Nombre</label><div class="inp"><input id="ot-name" maxlength="120" autocomplete="name" value="'+esc(draftName)+'"></div></div><div class="f"><label for="ot-email">Correo electrónico</label><div class="inp"><input id="ot-email" type="email" maxlength="254" autocomplete="email" value="'+esc(draftEmail)+'"></div></div>'+button('data-ot-create','Crear invitación','primary')+'<p class="helper">Registra la invitación. El envío de correo aún no está habilitado.</p></div>':'<p class="helper">Tu plan no permite crear invitaciones en este momento.</p>';
+  const proposal=onboardingDraft?'<div class="hcard"><div class="hh">Propuesta del alta</div><p class="sub">'+esc(onboardingDraft.name)+' · '+esc(onboardingDraft.email)+'</p><p class="helper">Todavía no tiene acceso. Confirma para registrar una invitación o descarta la propuesta. No se enviará correo todavía.</p><div class="btn-row">'+button('data-ot-draft-confirm','Crear invitación','primary',!allowNew)+button('data-ot-draft-discard','Descartar')+'</div></div>':'';
   const panel=admin&&permissions?'<div class="hcard"><div class="hh">'+esc(adminName(admin))+'</div><p class="sub">'+(permissions.suspended?'Acceso suspendido':'Acceso activo')+'</p><div class="list">'+permissions.permissions.map(p=>'<div class="row"><span class="t"><span class="n">'+esc(permissionLabels[p.key])+'</span><span class="d">'+esc(textPermission(p))+(finance(p.key)&&!p.enabled?' · Requiere verificación de identidad':'')+'</span></span>'+button('data-ot-permission="'+esc(p.key)+'"',p.enabled?'Revocar':'Otorgar',p.enabled?'outline':'primary',!permittedChange(p,readOnly))+'</div>').join('')+'</div><div class="btn-row">'+button('data-ot-suspend',permissions.suspended?'Reactivar acceso':'Suspender acceso','outline',readOnly&&permissions.suspended)+button('data-ot-remove','Quitar administrador','danger')+'</div></div>':'';
   if(confirmation)return intro+'<div class="hcard"><div class="hh">Confirmar cambio</div><p class="sub">'+esc(confirmation.text)+'</p><div class="btn-row">'+button('data-ot-confirm','Confirmar','primary')+button('data-ot-cancel','Volver')+'</div></div>';
-  return intro+feedback+'<div class="setl">'+list+'</div>'+panel+form+'<div class="sec"><h3>Invitaciones</h3></div><div class="list">'+inv+'</div>'+refresh;
+  return intro+feedback+'<div class="setl">'+list+'</div>' +panel+proposal+form+'<div class="sec"><h3>Invitaciones</h3></div><div class="list">'+inv+'</div>'+refresh;
 }
 
 export function mountOwnerTeam(root,data,bid,options){
@@ -65,17 +66,19 @@ export function mountOwnerTeam(root,data,bid,options){
   let model={...options,roster:[],invites:[],selected:null,permissions:null,confirmation:null,busy:true,message:'',error:false};
   const show=()=>{if(root.isConnected)root.innerHTML=renderOwnerTeam(model);};
   async function reload(selected=model.selected,message=''){
-    Object.assign(model,{busy:true,error:false,message,confirmation:null,roster:[],invites:[],permissions:null});show();
+    Object.assign(model,{busy:true,error:false,message,confirmation:null,roster:[],invites:[],permissions:null,onboardingDraft:null});show();
     try{
       const access=chooseMembership(await data.team.businesses(),bid);
       if(access.kind!=='owner')throw Error('Acceso');
-      const [rows,invites]=await Promise.all([data.team.administrators(bid),data.team.listInvites(bid)]);
+      const [rows,invites,draft]=await Promise.all([data.team.administrators(bid),data.team.listInvites(bid),data.team.onboardingDraft(bid)]);
+      if(draft!==null&&(!draft||typeof draft.name!=='string'||typeof draft.email!=='string'))throw Error('Propuesta inválida');
+      model.onboardingDraft=draft;
       if(!Array.isArray(invites)||invites.some(i=>!i||!UUID.test(i.id)||!Object.hasOwn(statusNames,i.status)))throw Error('Invitaciones inválidas');
       model.roster=rosterProjection(rows,invites);model.invites=invites;
       model.selected=model.roster.some(a=>a.id===selected)?selected:null;
       if(model.selected)model.permissions=permissionProjection(await data.team.permissions(bid,model.selected));
     }catch{
-      Object.assign(model,{roster:[],invites:[],selected:null,permissions:null,error:true,message:'No se pudo consultar el equipo o cambió tu acceso.'});
+      Object.assign(model,{roster:[],invites:[],selected:null,permissions:null,onboardingDraft:null,error:true,message:'No se pudo consultar el equipo o cambió tu acceso.'});
     }finally{model.busy=false;show();}
   }
   function ask(text,execute){model.confirmation={text,execute};show();}
@@ -110,6 +113,10 @@ export function mountOwnerTeam(root,data,bid,options){
     }
     const invite=model.invites.find(i=>i.id===t.dataset.otRevoke&&i.status==='pending');
     if(invite){ask('Revocar la invitación de '+invite.name+'?',()=>data.team.revokeInvite(bid,invite.id));return;}
+    if(model.onboardingDraft && (t.hasAttribute('data-ot-draft-discard') || (model.allowNew&&t.hasAttribute('data-ot-draft-confirm')))){
+      const confirm=t.hasAttribute('data-ot-draft-confirm');
+      ask((confirm?'Crear invitación para ':'Descartar propuesta de ')+model.onboardingDraft.name+'?',()=>data.team.resolveOnboardingDraft(bid,confirm));return;
+    }
     if(t.hasAttribute('data-ot-create')&&model.allowNew){
       const name=root.querySelector('#ot-name').value.trim(),email=root.querySelector('#ot-email').value.trim().toLowerCase();
       model.draftName=name;model.draftEmail=email;

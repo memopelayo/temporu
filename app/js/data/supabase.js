@@ -260,10 +260,11 @@ export function createSupabaseAdapter(config) {
     const client = await ensure();
     if (!isUuid(state.business.id)) {
       if (!isUuid(state.business.ownerId)) throw new Error('Falta la cuenta del cliente.');
-      const { data: id, error } = await client.rpc('create_business', { p: createPayload(state) });
+      const { data: id, error } = await client.rpc(state.teamOnboarding ? 'team_create_business' : 'create_business', { p: createPayload(state) });
       if (error) throw fail(error);
       if (!isUuid(id)) throw new Error('No se pudo crear el negocio.');
       state.business.id = id;
+      delete state.teamOnboarding;
       if (state.business.logoDataUrl && String(state.business.logoDataUrl).startsWith('data:')) {
         try {
           const path = await uploadLogo(client, id, state.business.logoDataUrl);

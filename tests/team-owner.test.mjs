@@ -63,7 +63,7 @@ function fakeRoot(){
 const flush=()=>new Promise(r=>setImmediate(r));
 test('owner controller confirms changes, reloads and never grants financial permission',async()=>{
  const root=fakeRoot();let rpcCount=0;
- const data={team:{businesses:async()=>[member],administrators:async()=>rows,listInvites:async()=>invites,
+ const data={team:{businesses:async()=>[member],administrators:async()=>rows,listInvites:async()=>invites,onboardingDraft:async()=>null,
   permissions:async()=>raw(),setPermission:async(...args)=>{rpcCount++;assert.deepEqual(args,[bid,admin,'agenda.manage',true,null]);}}};
  mountOwnerTeam(root,data,bid,opts);await flush();
  await root.click({otSelect:admin});await flush();
@@ -76,4 +76,13 @@ test('owner controller fails closed on loss of membership without reading roster
  mountOwnerTeam(root,{team:{businesses:async()=>[{...member,role:'admin'}],administrators:async()=>assert.fail('Unauthorized read')}},bid,opts);
  await flush();
  assert(root.innerHTML.includes('cambió tu acceso'));assert(!root.innerHTML.includes('data-ot-create'));
+});
+test('owner explicitly confirms draft, does not create a second account or invite from master',async()=>{
+ const root=fakeRoot();let calls=0,draft={name:'Encargada',email:'qa@example.invalid'};
+ const data={team:{businesses:async()=>[member],administrators:async()=>[],listInvites:async()=>[],
+ onboardingDraft:async()=>draft,resolveOnboardingDraft:async(...args)=>{assert.deepEqual(args,[bid,true]);calls++;draft=null;}}};
+ mountOwnerTeam(root,data,bid,opts);await flush();
+ assert(root.innerHTML.includes('Propuesta del alta'));
+ await root.click({},['data-ot-draft-confirm']);assert.equal(calls,0);assert(root.innerHTML.includes('Confirmar cambio'));
+ await root.click({},['data-ot-confirm']);assert.equal(calls,1);assert(!root.innerHTML.includes('Propuesta del alta'));
 });

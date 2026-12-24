@@ -17,6 +17,7 @@ import { msgShareClient, msgShareOwner, waHref } from './messages.js';
 import { getPlan, planNameHtml, planPriceLine, PLANS, staffRoom } from './plans.js';
 import { clientBookUrl, ownerAgendaUrl } from './paths.js';
 import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
+import { onboardingDefaults, buildTeam, planFits, renderTeamFields } from './team/onboarding.js';
 
 const data = createData();
 const STEPS = 5;
@@ -52,6 +53,7 @@ function blank() {
     hours: hoursFromGiro(giro),
     services: giro.defaultServices.map((s) => Object.assign({}, s)),
     staff: [{ name: '' }],
+    onboarding: onboardingDefaults(),
     address: '',
     lat: null,
     lng: null,
@@ -64,11 +66,8 @@ function blank() {
 
 function giro() { return getGiro(alta.giroId); }
 
-function suggestPlan() {
-  const n = Math.max(1, alta.staff.filter((s) => String(s.name || '').trim()).length);
-  if (n <= 1) return 'solo';
-  if (n <= 4) return 'barberia';
-  return 'pro';
+function teamSelection() {
+  return buildTeam(alta.onboarding, alta.staff, clientAccount?.email || '');
 }
 
 function capture() {
@@ -97,9 +96,12 @@ function capture() {
   }
   if (alta.step === 3) {
     const rows = Array.from(document.querySelectorAll('[data-person]'));
-    if (rows.length) {
-      alta.staff = rows.map((row) => ({ name: row.querySelector('input').value }));
+    alta.staff = rows.map((row) => ({ name: row.querySelector('input').value }));
+    for (const [id,key] of [['team-owner-name','ownerName'],['team-admin-name','adminName'],['team-admin-email','adminEmail']]) {
+      const input=document.getElementById(id); if(input) alta.onboarding[key]=input.value;
     }
+    const attends=document.getElementById('team-owner-attends');
+    if(attends) alta.onboarding.ownerAttends=attends.checked;
   }
 }
 
@@ -180,8 +182,8 @@ function renderEquipo() {
   const g = giro();
   const rows = alta.staff.map((s) => personRow(s.name, g.defaultStaffRole)).join('');
   return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 4 de ' + STEPS + '</div>'
-    + '<h1 class="h1" style="margin-top:8px">' + esc(g.vocab.teamTitle) + '</h1>'
-    + '<p class="sub">Quién atiende. El plan del siguiente paso tiene que alcanzar para todas estas personas.</p>'
+    + '<h1 class="h1" style="margin-top:8px">' + 'Configura tu equipo</h1>'
+    + renderTeamFields(alta.onboarding, g.defaultStaffRole, data.kind === 'supabase')
     + '<div class="list" style="margin-top:14px">' + rows + '</div>'
     + '<button type="button" class="btn outline" data-add-person style="margin-top:10px">' + ic('plus', 18) + 'Agregar persona</button>'
     + '<p class="err" id="err" hidden></p></div></div>'
@@ -189,16 +191,16 @@ function renderEquipo() {
 }
 
 function renderPlan() {
-  const n = alta.staff.filter((s) => String(s.name || '').trim()).length;
+  const n = teamSelection().people.length;
   const g = giro();
   const cards = PLANS.map((p) => {
     const on = alta.plan === p.id;
-    const fits = n <= p.maxStaff;
+    const fits = planFits(p.id, n, alta.onboarding.management);
     const points = p.points.map((x) => '<small>' + esc(x).replace('próximamente', '<i>próximamente</i>') + '</small>').join('');
     return '<button type="button" class="choice' + (on ? ' on' : '') + '" data-plan="' + p.id + '" data-testid="plan-' + p.id + '"' + (fits ? '' : ' disabled') + '>'
       + '<span class="t"><b>' + planNameHtml(p) + '</b>' + points
       + '<small>' + esc(planPriceLine(p)) + '</small>'
-      + (fits ? '' : '<small>Tienes ' + n + ' personas y este plan cubre ' + p.maxStaff + '. Quita a alguien o elige otro.</small>')
+      + (fits ? '' : '<small>' + (p.id==='solo' && alta.onboarding.management==='help' ? 'El administrador adicional requiere Equipo o Pro.' : 'Tienes ' + n + ' profesionales y este plan cubre ' + p.maxStaff + '. Quita a alguien o elige otro.') + '</small>')
       + '</span><span class="radio">' + (on ? ic('check', 13, '#fff') : '') + '</span></button>';
   }).join('');
   const swatches = g.accentChoices.map((c) => {
@@ -210,7 +212,7 @@ function renderPlan() {
     : '<div class="mark" id="logo-preview" style="width:64px;height:64px;font-size:20px">' + esc(initials(alta.name || 'N')) + '</div>';
   return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 5 de ' + STEPS + '</div>'
     + '<h1 class="h1" style="margin-top:8px">Plan y marca</h1>'
-    + '<p class="sub">Un solo pago, sin suscripciones. El plan solo decide cuántas personas caben. '
+    + '<p class="sub">Un solo pago, sin suscripciones. Elige el plan según cuántas personas atienden y si necesitas acceso administrativo adicional. '
     + (data.kind === 'supabase'
       ? 'El color se guarda en la cuenta. El logo, si lo subes, queda en el almacén del proyecto.'
       : 'El color y el logo se quedan en este aparato.')
@@ -248,6 +250,7 @@ function renderListo() {
       : 'Mándale al dueño su liga. La de clientes es la que se comparte para agendar. Esta pantalla de alta no aparece en la app del dueño.')
     + '</p>'
     + (client ? mailNoteHtml(alta.mail, client) : '')
+    + (client && alta.onboarding.management==='help' ? '<p class="note">La propuesta de administrador quedó guardada. El dueño puede confirmarla o descartarla en Ajustes → Administradores y permisos. Todavía no tiene acceso.</p>' : '')
     + linkCard('Liga del administrador', owner, 'copy-owner', shareO, 'share-owner')
     + linkCard('Liga para clientes', book, 'copy-booking', shareB, 'share-booking')
     + '<div class="btn-row">'
@@ -349,27 +352,32 @@ async function goNext() {
       if (!alta.services[i].durationMin) alta.services[i].durationMin = 45;
     }
   }
-  if (alta.step === 3) {
-    alta.staff = alta.staff.filter((s) => String(s.name || '').trim());
-    if (!alta.staff.length) { showErr('Anota al menos a una persona.'); return; }
-    alta.staff.forEach((s) => { s.name = s.name.trim(); });
-    if (staffRoom(alta.plan, alta.staff.length) < 0 || alta.staff.length > getPlan(alta.plan).maxStaff) {
-      alta.plan = suggestPlan();
-    }
-  }
-  if (alta.step === 4) {
-    if (alta.staff.length > getPlan(alta.plan).maxStaff) {
-      showErr('Ese plan no alcanza para todas las personas. Elige otro o quita a alguien.');
+  if (alta.step === 3 || alta.step === 4) {
+    let team;
+    try { team=teamSelection(); } catch(err) { showErr(err.message); return; }
+    if (alta.step===3) {
+      if(!planFits(alta.plan,team.people.length,alta.onboarding.management)) alta.plan=null;
+    } else {
+      if (!planFits(alta.plan,team.people.length,alta.onboarding.management)) {
+        showErr('Elige un plan compatible con tu equipo y el acceso administrativo.'); return;
+      }
+      await finish(team);
       return;
     }
-    await finish();
-    return;
   }
   alta.step += 1;
   render();
 }
 
-async function finish() {
+let creating=false;
+async function finish(team) {
+  if(creating)return;
+  creating=true;
+  const next=document.querySelector("[data-next]"); if(next) next.disabled=true;
+  try { await createTeamBusiness(team); } finally { creating=false; if(next) next.disabled=false; }
+}
+
+async function createTeamBusiness(team) {
   const g = giro();
   const colors = [g.palette.acc, '#E07A5F', '#1B4332', '#D4AF6A', '#2F6F62'];
   const state = {
@@ -402,7 +410,8 @@ async function finish() {
       note: s.note || '',
       active: true,
     })),
-    staff: alta.staff.map((s, i) => ({
+    staff: team.people.map((s, i) => ({
+      ...(s.ownerProfile && data.kind==='supabase' ? { ownerProfile: true } : {}),
       id: uid('stf'),
       name: s.name,
       role: g.defaultStaffRole,
@@ -420,6 +429,7 @@ async function finish() {
       return;
     }
     state.business.ownerId = clientAccount.userId;
+    state.teamOnboarding = { adminDraft: team.adminDraft };
   }
   try {
     alta.saved = await data.save(state);
@@ -532,7 +542,7 @@ document.getElementById('app').addEventListener('click', (e) => {
       alta.giroId = id;
       alta.hours = hoursFromGiro(g);
       alta.services = g.defaultServices.map((s) => Object.assign({}, s));
-      alta.staff = [{ name: alta.staff[0] ? alta.staff[0].name : '' }];
+      // Preserve people and independent management choices on giro changes.
       alta.brandColor = g.palette.acc;
       alta.logoDataUrl = null;
       if (!getPlan(alta.plan)) alta.plan = 'solo';
@@ -540,6 +550,12 @@ document.getElementById('app').addEventListener('click', (e) => {
     }
     render();
     return;
+  }
+  if (creating) return;
+  if (t.dataset.management && alta && alta.step===3) {
+    capture(); alta.onboarding.management=t.dataset.management;
+    if(t.dataset.management==='self'){alta.onboarding.adminName='';alta.onboarding.adminEmail='';}
+    render();return;
   }
   if (t.dataset.plan && alta && alta.step === 4) {
     alta.plan = t.dataset.plan;
@@ -594,7 +610,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     capture();
     const rows = Array.from(document.querySelectorAll('[data-person]'));
     const idx = rows.indexOf(t.closest('[data-person]'));
-    if (rows.length <= 1) { showErr('Tiene que quedar al menos una persona.'); return; }
+    if (rows.length <= 1 && !alta.onboarding.ownerAttends) { showErr('Tiene que quedar al menos una persona.'); return; }
     if (idx >= 0) alta.staff.splice(idx, 1);
     render();
     return;
@@ -629,6 +645,7 @@ document.getElementById('app').addEventListener('submit', (e) => {
 });
 
 document.getElementById('app').addEventListener('change', async (e) => {
+  if (e.target.id === 'team-owner-attends' && alta && alta.step===3) { capture(); if(!alta.onboarding.ownerAttends) alta.onboarding.ownerName=''; render(); return; }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
   if (e.target.id === 'logo-file' && e.target.files && e.target.files[0]) {
     alta.logoDataUrl = await fileToLogo(e.target.files[0]);
@@ -683,10 +700,11 @@ function showPreview(vista) {
     render();
     return;
   }
-  if (vista === 'giro' || vista === 'negocio' || vista === 'listo') {
+  if (vista === 'giro' || vista === 'negocio' || vista === 'equipo' || vista === 'listo') {
     mode = 'wizard';
     alta = blank();
     clientAccount = { email: 'cliente@ejemplo.com', userId: '00000000-0000-4000-8000-000000000001' };
+    if (vista === 'equipo') { alta.step=3; alta.name='Salón de muestra'; }
     if (vista === 'negocio') {
       alta.step = 1;
       alta.name = 'Navaja Norte';
