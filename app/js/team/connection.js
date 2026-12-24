@@ -29,7 +29,9 @@ export function createTeamAccess(ensure) {
     accept:id=>rpc('team_accept_invite',{p_id:id}),
     permissions:(bid,user)=>rpc('team_read_permissions',{p_bid:bid,p_admin:user}),
     agenda:(bid,date)=>rpc('team_admin_agenda',{p_bid:bid,p_from:date,p_to:date}),
-    book:({bid,requestId,name,phone,serviceId,staffId,date,startMin,source='local'})=>rpc('team_admin_book',{p_bid:bid,p_request:requestId,p_client:null,p_name:name,p_phone:phone,p_service:serviceId,p_staff:staffId,p_date:date,p_start:startMin,p_source:source}),
+    clients:(bid,after=null,limit=50)=>rpc('team_admin_clients',{p_bid:bid,p_after:after,p_limit:limit}),
+    saveClient:({bid,id=null,expected=null,name,phone='',freq=null})=>rpc('team_admin_save_client',{p_bid:bid,p_id:id,p_expected:expected,p_name:name,p_phone:phone,p_freq:freq}),
+    book:({bid,requestId,clientId=null,name,phone,serviceId,staffId,date,startMin,source='local'})=>rpc('team_admin_book',{p_bid:bid,p_request:requestId,p_client:clientId,p_name:name,p_phone:phone,p_service:serviceId,p_staff:staffId,p_date:date,p_start:startMin,p_source:source}),
     reschedule:({bid,id,expected,staffId,date,startMin})=>rpc('team_admin_reschedule',{p_bid:bid,p_id:id,p_expected:expected,p_staff:staffId,p_date:date,p_start:startMin}),
     cancel:(bid,id,expected)=>rpc('team_admin_cancel',{p_bid:bid,p_appointment:id,p_expected_updated_at:expected})
   });

@@ -3,7 +3,8 @@ import { ic } from '../icons.js';
 import { applyTheme } from '../dom.js';
 import { getGiro } from '../giros/index.js';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js';
-import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback } from './agenda-editor.js';
+import { mountClientManager } from './clients-panel.js';
+import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js';
 
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
@@ -91,20 +92,25 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
     +'<div class="filters">'+filterButton('all','Todos')+people.map(s=>filterButton(s.id,s.name)).join('')+'</div>'
     +(message?'<p class="sub" role="status">'+esc(message)+'</p>':'')
     +(rows.length?'<div class="tl">'+rows.map(x=>x.html).join('')+'</div>':'<div class="empty"><p>Sin citas este día.</p></div>')
-    +'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
+    +(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
 }
 export function mountAdmin(data,member,userId) {
   const root=app();
-  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,busy=false,request=0,disposed=false,note='';
-  function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;
+  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='';
+  function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;clientPage=null;clientCursors=[];
     root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
-  function render(){if(agenda)root.innerHTML=editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note});}
-  async function readDay(wanted,id) {
+  function render(){if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note});}
+  async function readAccess(id) {
     const access=chooseMembership(await data.team.businesses(),member.id);
     if(id!==request||disposed)return null;
     if(access.kind!=='admin')throw new Error('access');
     const p=effectivePermissions(await data.team.permissions(member.id,userId));
     if(id!==request||disposed)return null;
+    return p;
+  }
+  async function readDay(wanted,id) {
+    const p=await readAccess(id);
+    if(!p)return null;
     if(!p.has('agenda.view'))throw new Error('view');
     const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
     return id!==request||disposed?null:{a,p};
@@ -114,8 +120,15 @@ export function mountAdmin(data,member,userId) {
     const id=++request,wanted=date;
     clear('Cargando agenda…');
     try {
-      const read=await readDay(wanted,id);
-      if(!read)return;
+      const p=await readAccess(id);
+      if(!p)return;
+      if(!p.has('agenda.view')){
+        if(!p.has('clients.manage'))throw Error('view');
+        perms=p;root.innerHTML=frame('<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p><button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);return;
+      }
+      const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
+      if(id!==request||disposed)return;
+      const read={a,p};
       agenda=read.a;perms=read.p;
       if(filter!=='all'&&!agenda.staff.some(s=>s.active&&s.id===filter))filter='all';
       applyTheme(getGiro(agenda.business.giro_id),null);
@@ -149,6 +162,20 @@ export function mountAdmin(data,member,userId) {
     }catch{if(!disposed&&id===request)clear('No se pudo abrir la agenda o tu acceso cambió.');}
     finally{busy=false;}
   }
+  async function loadClients(cursors=[null]){
+    const after=cursors.at(-1);
+    if(!editor||editor.kind!=='book'||busy||!mayBook(perms,agenda))return;
+    captureEditor();const draft={...editor};const id=++request;
+    busy=true;clear('Consultando clientes…');
+    try{
+      const read=await readDay(draft.date,id);
+      if(!read||!mayBook(read.p,read.a))throw Error('access');
+      const rows=clientPageProjection(await data.team.clients(member.id,after,50));
+      if(id!==request||disposed)return;
+      agenda=read.a;perms=read.p;editor=draft;clientPage=rows;clientCursors=cursors;note='';render();
+    }catch{if(id===request&&!disposed)clear('No se pudo consultar clientes o tu acceso cambió.');}
+    finally{busy=false;}
+  }
   async function saveEditor(){
     if(busy||!editor||!agenda)return;
     captureEditor();let payload;
@@ -164,13 +191,27 @@ export function mountAdmin(data,member,userId) {
     }finally{busy=false;if(!disposed)await refresh();}
   }
   root.addEventListener('click',async e=>{
-    const t=e.target.closest('button');if(!t||busy||disposed)return;
+    const t=e.target.closest('button');if(!t||busy||disposed||clientMode)return;
     if(t.hasAttribute('data-team-quit')){disposed=true;++request;clear('Cerrando sesión…');await signOut(data);return;}
     if(t.hasAttribute('data-team-select')){disposed=true;++request;clear('Cargando…');choosePage();return;}
     if(t.hasAttribute('data-team-refresh')){note='';refresh();return;}
     if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}
+    if(t.hasAttribute('data-team-manage-clients')&&perms.has('clients.manage')){
+      const ro=agenda?.business.read_only??null;clientMode=true;++request;clear('Cargando clientes…');
+      mountClientManager({root,data,member,userId,readOnly:ro,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
     if(!agenda)return;
     if(editor){
+      if(clientPage){
+        if(t.hasAttribute('data-team-clients-back')){clientPage=null;clientCursors=[];render();return;}
+        if(t.hasAttribute('data-team-clients-next')&&clientPage.length===50){await loadClients([...clientCursors,clientPage.at(-1).id]);return;}
+        if(t.hasAttribute('data-team-clients-prev')&&clientCursors.length>1){await loadClients(clientCursors.slice(0,-1));return;}
+        const c=clientPage.find(x=>x.id===t.dataset.teamClientId);
+        if(c){editor.clientId=c.id;editor.clientLabel=c.name;editor.clientHasPhone=c.hasPhone;editor.name='';editor.phone='';clientPage=null;clientCursors=[];note='';render();}
+        return;
+      }
+      if(t.hasAttribute('data-team-clients')){await loadClients();return;}
+      if(t.hasAttribute('data-team-client-clear')){delete editor.clientId;delete editor.clientLabel;delete editor.clientHasPhone;note='';render();return;}
       if(t.hasAttribute('data-team-editor-back')){note='';refresh();return;}
       if(t.hasAttribute('data-team-editor-save'))await saveEditor();
       return;
@@ -198,7 +239,7 @@ export function mountAdmin(data,member,userId) {
     if(['team-ed-service','team-ed-staff'].includes(e.target.id)){captureEditor();editor.startMin='';note='';render();}
     else if(e.target.id==='team-ed-start')captureEditor();
   });
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!disposed)refresh();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!disposed&&!clientMode)refresh();});
   // Refresh on return; no owner datasets or browser storage of agenda.
   refresh();
 }

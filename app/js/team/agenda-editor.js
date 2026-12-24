@@ -50,14 +50,16 @@ export function validateEditor(editor,agenda,perms,now=cityClock()){
   if(!mayBook(perms,agenda)||!UUID.test(editor.requestId))throw new Error('No tienes permiso para crear citas.');
   if(!['local','sincita'].includes(editor.source)||editor.source==='sincita'&&editor.date!==now.date)throw new Error('Sin cita solo se registra para hoy.');
   const name=editor.name.trim(),phone=editor.phone.trim();
-  if(!name||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||phone&&!/^\d{10}$/.test(phone)||editor.source==='sincita'&&!phone)throw new Error('Revisa el nombre y el WhatsApp de diez dígitos.');
+  if(editor.clientId){
+   if(!UUID.test(editor.clientId)||editor.source==='sincita'&&!editor.clientHasPhone)throw new Error('Selecciona un cliente con WhatsApp válido para sin cita.');
+  }else if(!name||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||phone&&!/^\d{10}$/.test(phone)||editor.source==='sincita'&&!phone)throw new Error('Revisa el nombre y el WhatsApp de diez dígitos.');
  }else if(editor.kind==='move'){
   if(!mayReschedule(perms,agenda,editor.original)||editor.staffId==='any')throw new Error('No tienes permiso para cambiar esta cita.');
  }else throw new Error('Acción no disponible.');
  const start=editor.startMin===''?-1:Number(editor.startMin);
  if(!availableStarts(agenda,editor.date,editor.staffId,editorDuration(editor,agenda),editor.kind==='move'?editor.original.id:null,now).includes(start))throw new Error('Selecciona un horario disponible.');
  const common={bid:agenda.business.id,staffId:editor.staffId==='any'?null:editor.staffId,date:editor.date,startMin:start};
- return editor.kind==='book'?{...common,requestId:editor.requestId,name:editor.name.trim(),phone:editor.phone.trim(),serviceId:editor.serviceId,source:editor.source}:{...common,id:editor.original.id,expected:editor.original.updated_at};
+ return editor.kind==='book'?{...common,requestId:editor.requestId,...(editor.clientId?{clientId:editor.clientId,name:null,phone:null}:{name:editor.name.trim(),phone:editor.phone.trim()}),serviceId:editor.serviceId,source:editor.source}:{...common,id:editor.original.id,expected:editor.original.updated_at};
 }
 const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
 function select(id,label,options){return '<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><select id="'+id+'">'+options+'</select></div></div>';}
@@ -74,7 +76,7 @@ export function renderEditor(editor,agenda,message='',now=cityClock()){
   +'<div class="f"><label for="team-ed-date">Fecha</label><div class="inp"><input type="date" id="team-ed-date" min="'+now.date+'" value="'+esc(editor.date)+'"'+(editor.source==='sincita'?' disabled':'')+'></div></div>'
   +select('team-ed-start','Horario',option('','Selecciona',editor.startMin)+slots.map(t=>option(t,t12(hhmm(t))+' a '+t12(hhmm(t+duration)),editor.startMin)).join(''))
   +(!slots.length?'<p class="helper">No hay horarios libres para esta selección.</p>':'')
-  +(!move?'<div class="f"><label for="team-ed-name">Nombre del cliente</label><div class="inp"><input id="team-ed-name" maxlength="80" autocomplete="off" value="'+esc(editor.name)+'"></div></div><div class="f"><label for="team-ed-phone">WhatsApp'+(editor.source==='sincita'?'':' (opcional)')+'</label><div class="inp"><span class="pre">+52</span><input id="team-ed-phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="off" value="'+esc(editor.phone)+'"></div></div><p class="helper">Si el número ya pertenece a un contacto, se usa ese contacto sin modificarlo. No se envía correo ni WhatsApp automático.</p>':'')
+  +(!move?(editor.clientId?'<div class="hcard"><div class="hh">'+esc(editor.clientLabel)+'</div><button type="button" class="btn outline sm" data-team-client-clear>Usar otro cliente</button></div>':'<button type="button" class="btn outline" data-team-clients>Elegir cliente existente</button><div class="f"><label for="team-ed-name">Nombre del cliente</label><div class="inp"><input id="team-ed-name" maxlength="80" autocomplete="off" value="'+esc(editor.name)+'"></div></div><div class="f"><label for="team-ed-phone">WhatsApp'+(editor.source==='sincita'?'':' (opcional)')+'</label><div class="inp"><span class="pre">+52</span><input id="team-ed-phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="off" value="'+esc(editor.phone)+'"></div></div><p class="helper">Si el número ya pertenece a un contacto, se usa ese contacto sin modificarlo. No se envía correo ni WhatsApp automático.</p>'):'')
   +'</div>'+(message?'<p class="err" role="status">'+esc(message)+'</p>':'')+'<button type="button" class="btn outline" data-team-editor-back>Volver</button></div></div>'
   +'<div class="actionbar"><button type="button" class="btn primary" data-team-editor-save'+(!slots.length?' disabled':'')+'>'+ (move?'Guardar horario':'Anotar en agenda')+'</button></div>';
 }
@@ -89,4 +91,22 @@ export function mutationFeedback(err,kind){
  const known=new Set(['Ese horario ya no está libre.','Ya no se puede cambiar dentro del plazo vigente.','La cita cambió o no está disponible.','El servicio no está disponible.','El negocio está en modo consulta.','No tienes permiso para esta acción.','Se requiere WhatsApp para sin cita.']);
  if(known.has(err?.message))return err.message+' Se actualizó la agenda.';
  return kind==='book'?'No se confirmó la cita. Revisa esta agenda antes de volver a registrarla.':'No se confirmó el cambio. Revisa este día y el día original antes de repetir.';
+}
+
+export function clientPageProjection(raw){
+ if(!Array.isArray(raw)||raw.length>50)throw Error('No se pudo consultar clientes.');
+ const seen=new Set();
+ return raw.map(c=>{
+  if(!c||!UUID.test(c.id)||seen.has(c.id)||typeof c.name!=='string'||typeof c.whatsapp!=='string')throw Error('No se pudo consultar clientes.');
+  seen.add(c.id);const hasPhone=/^\d{10}$/.test(c.whatsapp);
+  return {id:c.id,name:c.name,hasPhone,last4:hasPhone?c.whatsapp.slice(-4):''};
+ });
+}
+export function renderClientPicker(rows,message='',hasPrevious=false){
+ return '<div class="scroll"><div class="pad"><h1 class="h1">Elegir cliente</h1>'
+ +(message?'<p class="sub">'+esc(message)+'</p>':'')
+ +(rows.length?rows.map(c=>'<button class="row" type="button" data-team-client-id="'+esc(c.id)+'"><span class="t"><span class="n">'+esc(c.name)+'</span><span class="d">'+(c.last4?'WhatsApp · '+esc(c.last4):'Sin número')+'</span></span></button>').join(''):'<div class="empty">No hay clientes en esta página.</div>')
+ +(hasPrevious?'<button class="btn outline" data-team-clients-prev>Página anterior</button>':'')
+ +(rows.length===50?'<button class="btn outline" data-team-clients-next>Siguiente página</button>':'')
+ +'<button class="btn outline" data-team-clients-back>Volver</button></div></div>';
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {agendaProjection,mayBook,mayReschedule} from '../app/js/team/access.js';
-import {availableStarts,cityClock,newEditor,moveEditor,renderEditor,validateEditor,validateSavedAppointment,mutationFeedback} from '../app/js/team/agenda-editor.js';
+import {availableStarts,cityClock,newEditor,moveEditor,renderEditor,validateEditor,validateSavedAppointment,mutationFeedback,clientPageProjection,renderClientPicker} from '../app/js/team/agenda-editor.js';
 import {renderAdminAgenda,mountAdmin} from '../app/js/team/panel.js';
 import {createTeamAccess} from '../app/js/team/connection.js';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -116,4 +116,45 @@ test('success requires a matching server response; known conflict explains witho
  assert.throws(()=>validateSavedAppointment(null,p,'book'));
  assert.match(mutationFeedback(Error('Ese horario ya no está libre.'),'book'),/ya no está libre/);
  assert(!mutationFeedback(Error('secret details'),'book').includes('secret details'));
+});
+
+test('existing client is selected by ID, not duplicate name or phone; no private fields projected',()=>{
+ const rows=clientPageProjection([{id:id(9),name:'<Persona>',whatsapp:'1234567890',notes:'PRIVATE',freq_weeks:2}]);
+ assert.deepEqual(rows,[{id:id(9),name:'<Persona>',hasPhone:true,last4:'7890'}]);
+ assert(!renderClientPicker(rows).includes('1234567890'));assert(!renderClientPicker(rows).includes('<Persona>'));
+ const d={...newEditor(a(),date,'local',id(8)),clientId:id(9),clientLabel:'Persona',clientHasPhone:true,startMin:'565'};
+ const payload=validateEditor(d,a(),all,now);
+ assert.equal(payload.clientId,id(9));assert.equal(payload.name,null);assert.equal(payload.phone,null);
+ assert.throws(()=>validateEditor({...d,source:'sincita',clientHasPhone:false},a(),all,now));
+ assert.throws(()=>validateEditor(d,a(),manage,now));
+ assert.throws(()=>clientPageProjection([{id:'invalid',name:'x',whatsapp:''}]));
+});
+test('client list pagination and book RPC scoped to business and selected ID',async()=>{
+ const calls=[],c=createTeamAccess(async()=>({rpc:async(name,args)=>{calls.push([name,args]);return {data:{},error:null}}}));
+ await c.clients(bid,id(6));await c.book({bid,requestId:id(8),clientId:id(9),name:null,phone:null,serviceId:svc,staffId:null,date,startMin:565});
+ assert.deepEqual(calls[0],['team_admin_clients',{p_bid:bid,p_after:id(6),p_limit:50}]);
+ assert.equal(calls[1][1].p_client,id(9));assert.equal(calls[1][1].p_name,null);
+});
+test('picker checks fresh permission, pages, selects exact ID, clears on revoke',async()=>{
+ const oldDoc=globalThis.document,handlers={},inputs={},reads=[];
+ const root={innerHTML:'',addEventListener:(k,f)=>{handlers[k]=f;},querySelector:k=>inputs[k]?{value:inputs[k]}:null};
+ globalThis.document={getElementById:()=>root,body:{dataset:{}},querySelector:()=>null,documentElement:{style:{setProperty(){}}},addEventListener(){}};
+ let granted=true;
+ const first=Array.from({length:50},(_,i)=>({id:id(100+i),name:'Cliente '+i,whatsapp:'1234567890'}));
+ const data={team:{businesses:async()=>[member],permissions:async()=>({suspended:false,permissions:[...all].map(key=>({key,effective:key!=='clients.manage'||granted}))}),
+ agenda:async(_,wanted)=>{const r=raw();r.appointments=[];r.blocks=[];return r;},
+ clients:async(b,after)=>{assert.equal(b,bid);reads.push(after);return after?[{id:id(150),name:'Cliente exacto',whatsapp:'9999999999'}]:first;}}};
+ const click=(attr,dataset={})=>handlers.click({target:{closest:()=>({dataset,hasAttribute:k=>k===attr})}});
+ const flush=()=>new Promise(r=>setImmediate(r));
+ try{
+  mountAdmin(data,member,id(9));await flush();
+  await click('data-team-new');await click('data-team-clients');assert.deepEqual(reads,[null]);assert(!root.innerHTML.includes('1234567890'));
+  await click('data-team-clients-next');assert.deepEqual(reads,[null,id(149)]);
+  await click('data-team-clients-prev');assert.deepEqual(reads,[null,id(149),null]);
+  await click('data-team-clients-next');await click('',{teamClientId:id(150)});
+  assert(root.innerHTML.includes('Cliente exacto'));assert(!root.innerHTML.includes('team-ed-name'));
+  await click('data-team-client-clear');assert(root.innerHTML.includes('team-ed-name'));
+  granted=false;await click('data-team-clients');
+  assert(root.innerHTML.includes('acceso cambió'));assert.equal(reads.length,4);
+ }finally{globalThis.document=oldDoc;}
 });
