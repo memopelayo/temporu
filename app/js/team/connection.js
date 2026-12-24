@@ -8,6 +8,21 @@ export function createTeamAccess(ensure) {
   }
   return Object.freeze({
     businesses:()=>rpc('team_my_businesses'),
+    async administrators(bid) {
+      const client=await ensure();
+      const {data,error}=await client.from('business_members').select('user_id,role,suspended_at')
+        .eq('business_id',bid).eq('role','admin');
+      if(error) throw Object.assign(new Error('No se pudo consultar el equipo.'),{code:error.code});
+      if(!Array.isArray(data)) throw new Error('No se pudo consultar el equipo.');
+      return data;
+    },
+    listInvites:bid=>rpc('team_list_invites',{p_bid:bid}),
+    createInvite:(bid,email,name)=>rpc('team_create_invite',{p_bid:bid,p_email:email,p_name:name}),
+    revokeInvite:(bid,id)=>rpc('team_revoke_invite',{p_bid:bid,p_id:id}),
+    setPermission:(bid,user,key,enabled,expires=null)=>rpc('team_set_permission',{p_bid:bid,p_admin:user,p_permission:key,p_enabled:enabled,p_expires_at:expires}),
+    suspend:(bid,user,suspended)=>rpc('team_set_suspension',{p_bid:bid,p_admin:user,p_suspended:suspended}),
+    removeAdmin:(bid,user)=>rpc('team_remove_admin',{p_bid:bid,p_admin:user}),
+
     invites:()=>rpc('team_my_invites'),
     accept:id=>rpc('team_accept_invite',{p_id:id}),
     permissions:(bid,user)=>rpc('team_read_permissions',{p_bid:bid,p_admin:user}),

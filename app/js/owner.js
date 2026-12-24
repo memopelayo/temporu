@@ -7,6 +7,7 @@ import { promptAuth, showBlocked } from './auth.js';
 import { createData } from './data/index.js';
 import { chooseMembership, memberships } from './team/access.js';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js';
+import { mountOwnerTeam } from './team/owner-panel.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml } from './brand.js';
@@ -582,6 +583,7 @@ function screenAjustes() {
     + '<div class="setl" style="margin-bottom:8px">'
     + '<button type="button" class="setr" data-go="servicios"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '<button type="button" class="setr" data-go="equipo"><span class="si">' + ic('users', 18) + '</span><span class="t"><b>' + esc(v().teamTitle) + '</b><small>' + activeStaff(state).length + ' ' + esc(v().staffMany.toLowerCase()) + '</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
+    + (data.kind === 'supabase' ? '<button type="button" class="setr" data-go="administradores"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Administradores y permisos</b><small>Gestiona quién puede administrar tu negocio</small></span>' + ic('caret-right',16,'var(--muted2)') + '</button>' : '')
     + '<button type="button" class="setr" data-go="bloqueos"><span class="si">' + ic('lock', 18) + '</span><span class="t"><b>Bloqueos y descansos</b><small>' + (state.blocks || []).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">' + esc(bookUrl()) + '</div>'
@@ -628,10 +630,17 @@ function render() {
     equipo: screenEquipo,
     bloqueos: screenBloqueos,
     ajustes: screenAjustes,
+    administradores: () => shell('<div class="pad" id="team-owner-root"></div>', {sub:'Administradores',tab:'ajustes'}),
   };
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
   document.getElementById('app').innerHTML = fn();
+  if (ui.screen === 'administradores' && data.kind === 'supabase') {
+    mountOwnerTeam(document.getElementById('team-owner-root'),data,state.business.id, {
+      allowNew: !ro() && ['barberia','pro'].includes(state.business.plan),
+      readOnly: ro(),
+    });
+  }
   if (ui.screen === 'ajustes') {
     if (ro()) mountPlaceView();
     else mountPlaceEditor(ui.place);
