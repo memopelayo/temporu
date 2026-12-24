@@ -17,6 +17,7 @@ function fake(outputs=[tiny]){
   input:()=>({transform:opts=>({output:async o=>{calls.push([opts,o]);const bytes=outputs[Math.min(calls.length-1,outputs.length-1)];return {response:()=>new Response(bytes)};}})})
  },MEDIA:{
   head:async key=>objects.get(key)??null,
+  get:async key=>objects.has(key)?{...objects.get(key),body:new Blob([tiny]).stream()}:null,
   put:async(key,bytes,opts)=>{writes.push({key,bytes,opts});assert.equal(opts.onlyIf.get('if-none-match'),'*');if(objects.has(key))return null;const obj={size:bytes.length,httpMetadata:opts.httpMetadata,customMetadata:opts.customMetadata};objects.set(key,obj);return obj;}
  }};
  return {env,calls,writes,objects};
@@ -26,9 +27,9 @@ function req(p=path('logo'),{auth=secret,method='PUT',type='image/jpeg',body=jpe
  if(method==='PUT'){options.body=body;if(body instanceof ReadableStream)options.duplex='half';}
  return new Request('https://internal.example'+p,options);
 }
-test('no unauthorized processing or public route, no profile media, no list, read or delete',async()=>{
+test('no unauthorized processing or public route, no profile media, no list or delete',async()=>{
  const {env,calls,writes}=fake();
- for(const [request,code] of [[req(path('logo'),{auth:'wrong'}),401],[req(path('professional')),404],[req(path('logo')+'?x=1'),404],[req(path('logo'),{method:'GET'}),405],[req(path('logo'),{method:'DELETE'}),405],[req('/'),404]])assert.equal((await worker.fetch(request,env)).status,code);
+ for(const [request,code] of [[req(path('logo'),{auth:'wrong'}),401],[req(path('professional')),404],[req(path('logo')+'?x=1'),404],[req(path('logo'),{method:'GET'}),404],[req(path('logo'),{method:'DELETE'}),405],[req('/'),404]])assert.equal((await worker.fetch(request,env)).status,code);
  assert.equal(calls.length,0);assert.equal(writes.length,0);
 });
 test('rejects unsupported MIME, magic, dimensions and length before transformation',async()=>{

@@ -4,6 +4,7 @@ import {colorPickerHtml,syncColorPicker} from '../bits.js';
 import {parseMapsLink} from '../place.js';
 import {chooseMembership,effectivePermissions} from './access.js';
 import {knownLogoPath,prepareLogo} from './brand-media.js';
+import {mountBusinessMedia} from './business-media.js';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hex=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
 const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
@@ -46,7 +47,7 @@ const wrap=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
 const btn=(label,attrs,kind='outline')=>'<button type="button" class="btn '+kind+'" '+attrs+'>'+esc(label)+'</button>';
 const field=(id,label,value,max,extra='')=>'<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><input id="'+id+'" value="'+esc(value??'')+'" maxlength="'+max+'" '+extra+'></div></div>';
 const mark=(record,url)=>'<div class="mark" style="width:64px;height:64px">'+(url?'<img src="'+esc(url)+'" alt="Logo del negocio">':esc(initials(record.name)))+'</div>';
-export function renderSettings({record,perms=new Set(),mode=null,draft=null,logoUrl=null,note=''}){
+export function renderSettings({record,perms=new Set(),mode=null,draft=null,logoUrl=null,note='',mediaEnabled=false}){
  if(!record)return wrap('<h1 class="h1">Perfil y marca</h1>');
  const title=perms.has('business.profile')&&perms.has('business.brand')?'Perfil y marca':perms.has('business.profile')?'Perfil comercial':'Identidad visual';
  const head='<div class="eyebrow">Ajustes</div><h1 class="h1">'+title+'</h1>',msg=note?'<p class="sub" role="status">'+esc(note)+'</p>':'';
@@ -58,24 +59,24 @@ export function renderSettings({record,perms=new Set(),mode=null,draft=null,logo
   const giro=getGiro(record.giroId),use=draft.color!==null,preview=draft.preview|| (draft.action==='detach'?null:logoUrl);
   const color=draft.color||giro.palette.acc;
   return wrap(head+msg+'<div class="sec"><h3>Color y logo</h3></div><div class="logo-row">'+mark(record,preview)+colorPickerHtml('tb-color',color,giro.accentChoices,false)+'</div><label><input id="tb-use-color" type="checkbox" '+(use?'checked':'')+'> Usar color personalizado</label>'+
-   '<p class="helper">El color se aplica a la página pública de reservaciones.</p><label class="btn outline filebtn">Elegir logo<input id="tb-file" type="file" accept="image/*"></label>'+
+   '<p class="helper">El color se aplica a la página pública de reservaciones.</p>'+(mediaEnabled?'':'<label class="btn outline filebtn">Elegir logo<input id="tb-file" type="file" accept="image/*"></label>')+
    (draft.action==='attach'?'<p class="sub">Nuevo logo seleccionado. Se sube únicamente al guardar.</p>':'')+(draft.action==='detach'?'<p class="sub">Se quitará el logo de la página al guardar.</p>':'')+
-   (record.brand.hasLogo||draft.action==='attach'?btn('Quitar logo','data-tb-detach','outline'):'')+
-   (draft.action!=='keep'?btn('Conservar logo original','data-tb-keep','ghost'):'')+
+   (!mediaEnabled&&(record.brand.hasLogo||draft.action==='attach')?btn('Quitar logo','data-tb-detach','outline'):'')+
+   (!mediaEnabled&&draft.action!=='keep'?btn('Conservar logo original','data-tb-keep','ghost'):'')+
    '<p class="helper">La imagen se optimiza automáticamente en el teléfono antes de subirla. El logo es público; no subas imágenes privadas.</p>'+
    btn('Guardar marca','data-tb-brand-save','primary')+btn('Cancelar','data-tb-list'));
  }
  return wrap(head+msg+(record.readOnly?'<p class="note">Modo consulta: no se permiten cambios.</p>':'')+'<div class="hcard"><div class="hh">'+esc(record.name)+'</div></div>'+
   (record.profile&&perms.has('business.profile')?'<div class="sec"><h3>Perfil comercial</h3></div><div class="hcard"><p class="sub">'+esc(record.profile.address||'Sin dirección')+'</p><p class="sub">'+esc(record.profile.phone?'WhatsApp: +52 '+record.profile.phone:'Sin WhatsApp')+'</p><p class="sub">'+(record.profile.lat!==null?'Ubicación configurada':'Sin punto en el mapa')+'</p></div>'+(can(perms,'business.profile',record.readOnly)?btn('Editar perfil','data-tb-profile'):''):'')+
-  (record.brand&&perms.has('business.brand')?'<div class="sec"><h3>Color y logo</h3></div><div class="logo-row">'+mark(record,logoUrl)+ '<span class="t">'+(record.brand.color?'<span class="swatch" style="background:'+esc(record.brand.color)+'"></span> Color personalizado':'Color del giro')+'</span></div>'+(!logoUrl&&record.brand.hasLogo?'<p class="helper">Hay un logo registrado. Puedes conservarlo aunque no se muestre aquí.</p>':'')+(can(perms,'business.brand',record.readOnly)?btn('Editar marca','data-tb-brand'):''):'')+
+  (record.brand&&perms.has('business.brand')?'<div class="sec"><h3>Color y logo</h3></div><div class="logo-row">'+mark(record,logoUrl)+ '<span class="t">'+(record.brand.color?'<span class="swatch" style="background:'+esc(record.brand.color)+'"></span> Color personalizado':'Color del giro')+'</span></div>'+(!mediaEnabled&&!logoUrl&&record.brand.hasLogo?'<p class="helper">Hay un logo registrado. Puedes conservarlo aunque no se muestre aquí.</p>':'')+(can(perms,'business.brand',record.readOnly)?btn('Editar marca','data-tb-brand'):'')+(mediaEnabled?btn('Logo y foto del local','data-tb-media'):''):'')+
   btn('Actualizar','data-tb-refresh')+btn('Volver','data-tb-back','ghost'));
 }
 export function mountSettingsManager({root,data,member,userId,onBack,encodeLogo=prepareLogo,newId=()=>globalThis.crypto.randomUUID(),createPreview=blob=>URL.createObjectURL(blob),revokePreview=url=>URL.revokeObjectURL(url),geo=()=>globalThis.navigator?.geolocation}){
  const controller=new AbortController(),signal=controller.signal;
- let record=null,perms=new Set(),mode=null,draft=null,logoUrl=null,note='',busy=false,closed=false,epoch=0;
+ let record=null,perms=new Set(),mode=null,draft=null,logoUrl=null,note='',busy=false,closed=false,epoch=0,mediaMode=false;
  const dropPreview=()=>{if(draft?.preview)revokePreview(draft.preview);};
  const clear=()=>{epoch++;dropPreview();record=null;perms=new Set();mode=null;draft=null;logoUrl=null;};
- const show=()=>{if(!closed)root.innerHTML=renderSettings({record,perms,mode,draft,logoUrl,note});};
+ const show=()=>{if(!closed)root.innerHTML=renderSettings({record,perms,mode,draft,logoUrl,note,mediaEnabled:!!data.media});};
  const leave=()=>{closed=true;clear();controller.abort();onBack();};
  async function authorize(key=null){
   if(chooseMembership(await data.team.businesses(),member.id).kind!=='admin')throw Error('access');
@@ -87,7 +88,9 @@ export function mountSettingsManager({root,data,member,userId,onBack,encodeLogo=
   try{
    const p=await authorize(),r=projectSettings(await data.team.settings(member.id),member.id,p);
    if(closed)return;
-   record=r;perms=p;logoUrl=r.brand?.path?data.team.logoPublicUrl(member.id,r.brand.path):null;note=message;show();
+   record=r;perms=p;logoUrl=r.brand?.path?data.team.logoPublicUrl(member.id,r.brand.path):null;
+   if(data.media&&r.brand){try{const slots=await data.media.publicState(member.id);if(slots.logo)logoUrl=slots.logo.version?data.media.publicUrl(member.id,'logo',slots.logo.version):null;}catch{logoUrl=null;}}
+   note=message;show();
   }catch{clear();if(!closed)root.innerHTML=wrap('<h1 class="h1">No se pudieron consultar los ajustes o tu acceso cambió.</h1>'+btn('Volver','data-tb-back','ghost'));}
   finally{busy=false;}
  }
@@ -135,7 +138,7 @@ export function mountSettingsManager({root,data,member,userId,onBack,encodeLogo=
   }
  },{signal});
  root.addEventListener('change',async e=>{
-  if(closed||busy||mode!=='brand'||e.target.id!=='tb-file'||!can(perms,'business.brand',record.readOnly))return;
+  if(data.media||closed||busy||mode!=='brand'||e.target.id!=='tb-file'||!can(perms,'business.brand',record.readOnly))return;
   const file=e.target.files?.[0];if(!file)return;
   readColor();busy=true;note='';show();
   try{
@@ -146,10 +149,11 @@ export function mountSettingsManager({root,data,member,userId,onBack,encodeLogo=
   finally{busy=false;show();}
  },{signal});
  root.addEventListener('click',async e=>{
-  if(closed||busy)return;const t=e.target.closest('button');if(!t||t.disabled)return;
+  if(closed||busy||mediaMode)return;const t=e.target.closest('button');if(!t||t.disabled)return;
   if(t.hasAttribute('data-tb-back')){leave();return;}
   if(t.hasAttribute('data-tb-refresh')||t.hasAttribute('data-tb-list')){await load();return;}
   if(!record)return;
+  if(t.hasAttribute('data-tb-media')&&data.media&&perms.has('business.brand')){mediaMode=true;mountBusinessMedia({root,media:data.media,bid:member.id,legacyLogo:logoUrl,onBack:()=>{mediaMode=false;load();}});return;}
   if(t.hasAttribute('data-tb-profile')&&can(perms,'business.profile',record.readOnly)){mode='profile';draft={...record.profile,name:record.name};note='';show();return;}
   if(t.hasAttribute('data-tb-brand')&&can(perms,'business.brand',record.readOnly)){mode='brand';draft={color:record.brand.color,action:'keep',blob:null,preview:null};note='';show();return;}
   if(mode==='profile'&&can(perms,'business.profile',record.readOnly)){
@@ -171,7 +175,7 @@ export function mountSettingsManager({root,data,member,userId,onBack,encodeLogo=
    if(t.hasAttribute('data-tb-profile-save')){epoch++;readProfile();let p;try{p=validateProfile(draft,member.id,record.version);}catch(err){note=err.message;show();return;}await write('profile',p);return;}
   }
   if(mode==='brand'&&can(perms,'business.brand',record.readOnly)){
-   if(t.hasAttribute('data-tb-detach')||t.hasAttribute('data-tb-keep')){
+   if(!data.media&&(t.hasAttribute('data-tb-detach')||t.hasAttribute('data-tb-keep'))){
     readColor();dropPreview();draft.preview=null;draft.blob=null;draft.action=t.hasAttribute('data-tb-detach')?'detach':'keep';note='';show();return;
    }
    if(t.hasAttribute('data-tb-brand-save')){
@@ -180,6 +184,6 @@ export function mountSettingsManager({root,data,member,userId,onBack,encodeLogo=
    }
   }
  },{signal});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!closed)load();},{signal});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!closed&&!mediaMode)load();},{signal});
  load();
 }

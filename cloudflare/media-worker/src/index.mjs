@@ -86,12 +86,12 @@ export default {async fetch(request,env){
   if(!match||url.search)return json(404,{error:'not_found'});
   const [,bid,kind,id]=match,key=bid+'/'+kind+'/'+id+'.webp';
   if(!env.MEDIA||!env.IMAGES)return json(503,{error:'unavailable'});
-  if(request.method==='HEAD'){
-   const object=await env.MEDIA.head(key);
+  if(request.method==='HEAD'||request.method==='GET'){
+   const object=request.method==='HEAD'?await env.MEDIA.head(key):await env.MEDIA.get(key);
    if(!object)return new Response(null,{status:404,headers:{'cache-control':'no-store'}});
    const m=object.customMetadata??{},w=Number(m.width),h=Number(m.height);
    if(m.kind!==kind||!(/^[0-9a-f]{64}$/).test(m.sha256??'')||!dimensions({width:w,height:h},LIMITS[kind].edge,LIMITS[kind].edge**2)||!Number.isSafeInteger(object.size)||object.size<1||object.size>LIMITS[kind].bytes||object.httpMetadata?.contentType!=='image/webp')return new Response(null,{status:502,headers:{'cache-control':'no-store'}});
-   return new Response(null,{headers:{'cache-control':'no-store','content-type':'image/webp','content-length':String(object.size),'x-media-sha256':m.sha256,'x-media-width':String(w),'x-media-height':String(h)}});
+   return new Response(request.method==='GET'?object.body:null,{headers:{'cache-control':'no-store','content-type':'image/webp','content-length':String(object.size),'x-media-sha256':m.sha256,'x-media-width':String(w),'x-media-height':String(h)}});
   }
   if(request.method!=='PUT')return json(405,{error:'method_not_allowed'});
   const type=request.headers.get('content-type');

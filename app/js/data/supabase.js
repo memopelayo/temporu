@@ -11,6 +11,7 @@ import {
 import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js';
 import { normalizeBookingOrigin } from '../booking-origin.js';
 import { createTeamAccess } from '../team/connection.js';
+import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
 const ACTIVE_KEY = 'agenda-citas-v1:supabase-active';
@@ -48,6 +49,8 @@ export function createSupabaseAdapter(config) {
     }
     return clientPromise;
   }
+
+  const media=config?.businessMediaEnabled===true?createMediaAccess({base:url,anonKey,ensure}):null;
 
   function userOf(session) {
     const user = session && session.user;
@@ -126,6 +129,7 @@ export function createSupabaseAdapter(config) {
     }
     const logo = logoUrl(url, business.logo_path);
     const state = stateFromRows(business, staff.data, services.data, clients.data, appointments.data, blocks.data, logo);
+    await applyBusinessMedia(state,media);
     snapshots.set(state, saveSnapshot(state, {
       businesses: [business], staff: staff.data || [], services: services.data || [],
       clients: clients.data || [], appointments: appointments.data || [], blocks: blocks.data || [],
@@ -149,7 +153,7 @@ export function createSupabaseAdapter(config) {
     const { data, error } = await client.rpc('public_business', { p_slug: slug });
     if (error) throw fail(error);
     if (!data) return null;
-    return withLogo(data, url);
+    return applyBusinessMedia(withLogo(data, url),media);
   }
 
   async function findPublic(code) {
@@ -159,7 +163,7 @@ export function createSupabaseAdapter(config) {
     });
     if (error) throw fail(error);
     if (!data || !data.state || !data.appt) return null;
-    return { state: withLogo(data.state, url), appt: data.appt };
+    return { state: await applyBusinessMedia(withLogo(data.state, url),media), appt: data.appt };
   }
 
   async function bookPublic(input) {
@@ -381,6 +385,7 @@ export function createSupabaseAdapter(config) {
     kind: 'supabase',
     connected: true,
     team: createTeamAccess(ensure,url),
+    media,
     session,
     signIn,
     signUp,

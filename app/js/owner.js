@@ -12,6 +12,7 @@ import { statisticsRequest, createStatisticsLoader } from './statistics-remote.j
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
 import { mountOwnerTeam } from './team/owner-panel.js';
+import {mountBusinessMedia} from './team/business-media.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml } from './brand.js';
@@ -37,6 +38,7 @@ let accountEmail = '';
 let canSelectBusiness = false;
 let saving = false;
 let reloadRequired = false;
+let mediaDispose=null;
 
 function v() { return giro.vocab; }
 function ro() { return isReadOnly(state.business, todayISO()); }
@@ -576,7 +578,7 @@ function screenAjustes() {
     + hoursEditor(b.hours)
     + '<div class="sec"><h3>Color y logo</h3></div>'
     + '<div class="logo-row">' + logoMark(64)
-    + '<label class="btn outline sm filebtn" style="width:auto;padding:0 14px">Cambiar logo<input id="set-logo" type="file" accept="image/*"' + (ro() ? ' disabled' : '') + '></label>'
+    + (data.media?'<button type="button" class="btn outline sm" data-go="imagenes">Logo y foto del local</button>':'<label class="btn outline sm filebtn" style="width:auto;padding:0 14px">Cambiar logo<input id="set-logo" type="file" accept="image/*"' + (ro() ? ' disabled' : '') + '></label>')
     + colorPickerHtml('set-color', b.brandColor || giro.palette.acc, giro.accentChoices, ro()) + '</div>'
     + '<p class="err" id="err" hidden></p>'
     + '<div class="btn-row"><button type="button" class="btn primary" data-save-settings data-testid="save-settings"' + (ro() ? ' disabled' : '') + '>Guardar ajustes</button>'
@@ -591,6 +593,7 @@ function screenAjustes() {
 }
 
 function render() {
+  if(mediaDispose){mediaDispose();mediaDispose=null;}
   if(onlineStats()&&['resumen','negocio'].includes(ui.screen))statsLoader.load(statisticsRequest(state,ui,ui.screen));else statsLoader.clear();
   const map = {
     agenda: screenAgenda,
@@ -609,11 +612,16 @@ function render() {
     cuenta: screenCuenta,
     ayuda: screenAyuda,
     ajustes: screenAjustes,
+    imagenes: () => shell('<div id="business-media-root"></div>', {sub:'Imágenes',tab:'ajustes'}),
     administradores: () => shell('<div class="pad" id="team-owner-root"></div>', {sub:'Administradores',tab:'ajustes'}),
   };
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
   document.getElementById('app').innerHTML = fn();
+  if(ui.screen==='imagenes'&&data.media){
+    const bid=state.business.id;
+    mediaDispose=mountBusinessMedia({root:document.getElementById('business-media-root'),media:data.media,bid,legacyLogo:state.business.logoDataUrl,onBack:()=>{ui.screen='ajustes';render();},onChanged:async()=>{const fresh=await data.load(bid);if(fresh&&state.business.id===bid&&ui.screen==='imagenes')state=fresh;}});
+  }
   if (ui.screen === 'administradores' && data.kind === 'supabase') {
     mountOwnerTeam(document.getElementById('team-owner-root'),data,state.business.id, {
       allowNew: !ro() && ['barberia','pro'].includes(state.business.plan),
@@ -942,7 +950,7 @@ document.getElementById('app').addEventListener('change', async (e) => {
     if (c) { ui.draft.clientName = c.name; ui.draft.whatsapp = c.whatsapp || ''; }
     render();
   }
-  if (e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
+  if (!data.media && e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
     if (!writeOk()) return;
     const target=state,selection=++logoSelection;
     try {

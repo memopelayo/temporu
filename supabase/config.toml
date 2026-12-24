@@ -17,3 +17,10 @@ verify_jwt = true
 # y las llaves de Brevo. No prende el resumen del alta.
 [functions.cita-confirmacion]
 verify_jwt = false
+
+# Candidate only: own explicit getUser verification; public endpoint reads active images only.
+[functions.business-media]
+verify_jwt = false
+
+[functions.business-media-public]
+verify_jwt = false

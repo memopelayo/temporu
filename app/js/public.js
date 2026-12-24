@@ -79,6 +79,7 @@ function renderServices() {
   const s = (state.services || []).find((x) => x.id === book.serviceId) || activeServices(state)[0];
   return head(1) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">' + esc(giro.kicker) + '</div>'
     + '<h1 class="h1" style="margin-top:8px">' + esc(v().serviceQuestion) + '</h1>'
+    + (state.business.localPhotoUrl?'<img src="'+esc(state.business.localPhotoUrl)+'" alt="Foto del local" style="width:100%;max-height:200px;object-fit:cover;border-radius:14px;margin-top:12px" loading="lazy">':'')
     + placeViewHtml(state.business)
     + '<div class="list" style="margin-top:16px">' + rows + '</div></div></div>'
     + '<div class="actionbar"><div class="sum"><span>' + esc(s ? s.name : '') + '</span><b>' + (s ? money(s.price) : '') + '</b></div>'
