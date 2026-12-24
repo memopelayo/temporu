@@ -5,6 +5,8 @@ import {
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
 import { promptAuth, showBlocked } from './auth.js';
 import { createData } from './data/index.js';
+import { chooseMembership, memberships } from './team/access.js';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml } from './brand.js';
@@ -24,24 +26,56 @@ let state = null;
 let giro = null;
 let ui = null;
 let accountEmail = '';
+let canSelectBusiness = false;
+let saving = false;
+let reloadRequired = false;
 
 function v() { return giro.vocab; }
 function ro() { return isReadOnly(state.business, todayISO()); }
 function mod(key) { return hasModule(giro, key); }
 function writeOk() {
+  if (saving) { toast('Espera a que termine el guardado.'); return false; }
+  if (reloadRequired) { toast('Recarga la página antes de guardar de nuevo.'); return false; }
   if (!ro()) return true;
   toast('Estás en modo consulta. Puedes ver todo, pero no hacer cambios.');
   return false;
 }
 
-async function persist() {
+async function persist(options) {
+  if (!writeOk()) return false;
+  saving = true;
   try {
-    state = await data.save(state);
+    state = await data.save(state, options);
     return true;
   } catch (err) {
-    toast(esc(err.message || 'No se pudo guardar.'));
+    const message = err.message || 'No se pudo guardar.';
+    if (data.kind === 'supabase') {
+      // El commit de datos es atómico; una respuesta perdida no distingue un commit de un fallo.
+      // Recargar siempre antes de repetir. Storage de logos es un flujo aparte.
+      try {
+        const fresh = await data.load(state.business.id);
+        if (!fresh) throw new Error('No se pudo volver a abrir la agenda.');
+        state = fresh;
+        giro = getGiro(state.business.giroId);
+        applyTheme(giro, state.business.brandColor);
+        ui = freshUi();
+        render();
+        toast(esc(message + ' Se actualizó la agenda; revisa antes de repetir.'));
+      } catch (reloadErr) {
+        reloadRequired = true;
+        toast(esc(message + ' Recarga la página antes de volver a guardar.'));
+      }
+    } else {
+      toast(esc(message));
+    }
     return false;
+  } finally {
+    saving = false;
   }
+}
+
+function hasExamples() {
+  return [state.clients, state.appointments, state.blocks].some((items) => items.some((item) => item.example));
 }
 
 function freshUi() {
@@ -566,13 +600,16 @@ function screenAjustes() {
     + '<p class="err" id="err" hidden></p>'
     + '<div class="btn-row"><button type="button" class="btn primary" data-save-settings data-testid="save-settings"' + (ro() ? ' disabled' : '') + '>Guardar ajustes</button>'
     + '<button type="button" class="btn outline" data-seed data-testid="seed"' + (ro() ? ' disabled' : '') + '>' + ic('sparkle', 18) + 'Cargar datos de ejemplo</button>'
-    + '<button type="button" class="btn danger" data-wipe data-testid="wipe"' + (ro() ? ' disabled' : '') + '>' + ic('trash', 18) + 'Borrar todo</button>'
+    + '<button type="button" class="btn danger" data-wipe data-testid="wipe"' + (ro() || data.kind === 'supabase' ? ' disabled' : '') + '>' + ic('trash', 18) + 'Borrar todo</button>'
+    + (canSelectBusiness ? '<button type="button" class="btn ghost" data-team-switch-owner>Cambiar negocio</button>' : '')
     + (data.kind === 'supabase'
       ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>'
       : '')
     + '</div>'
     + (accountEmail ? '<p class="helper">Entraste como ' + esc(accountEmail) + '. Los clientes siguen agendando sin cuenta.</p>' : '')
-    + '<p class="helper">Los datos de ejemplo son ficticios. Borrar todo quita citas, clientes y bloqueos. El negocio, los servicios y el equipo se quedan.</p>'
+    + '<p class="helper">Los datos de ejemplo son ficticios. ' + (data.kind === 'supabase'
+      ? 'Por seguridad, el borrado masivo de datos en línea está deshabilitado.'
+      : 'Borrar todo quita citas, clientes y bloqueos. El negocio, los servicios y el equipo se quedan.') + '</p>'
     + '</div>', { tab: 'ajustes' });
 }
 
@@ -749,6 +786,7 @@ async function saveSettings() {
     showErr(data.kind === 'supabase' ? 'Esa liga ya la usa otro negocio.' : 'Esa liga ya la usa otro negocio en este aparato.');
     return;
   }
+  if (!writeOk()) return;
   const wa = document.getElementById('set-wa').value;
   if (wa && !phoneOk(wa)) { showErr('El WhatsApp del negocio lleva 10 dígitos.'); return; }
   const hours = readHours(state.business.hours);
@@ -777,6 +815,14 @@ document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
   if (!ui) return;
+  if (saving) { e.preventDefault(); toast('Espera a que termine el guardado.'); return; }
+  if (t.hasAttribute('data-team-switch-owner')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('n');
+    url.searchParams.set('team','select');
+    location.assign(url.href);
+    return;
+  }
   if (t.hasAttribute('data-sign-out')) {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
@@ -852,23 +898,28 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.dataset.delBlock) {
     if (!writeOk()) return;
     state.blocks = state.blocks.filter((b) => b.id !== t.dataset.delBlock);
-    persist().then((ok) => { if (ok) { toast('Bloqueo quitado'); render(); } });
+    persist({ deleteBlockId: t.dataset.delBlock }).then((ok) => { if (ok) { toast('Bloqueo quitado'); render(); } });
     return;
   }
   if (t.hasAttribute('data-save-settings')) { saveSettings(); return; }
   if (t.dataset.copy) { copyText(t.dataset.copy).then((ok) => toast(ok ? 'Liga copiada' : 'No se pudo copiar')); return; }
   if (t.hasAttribute('data-seed')) {
     if (!writeOk()) return;
+    if (data.kind === 'supabase' && hasExamples()) {
+      toast('Ya hay datos de ejemplo. No se reemplazan mientras la agenda está en línea.');
+      return;
+    }
     openSheet('<h3>¿Cargar datos de ejemplo?</h3><p>Se agregan clientes, citas y un bloqueo de comida con nombres claramente ficticios. No sustituye lo que ya capturaste de verdad.</p><div class="btn-row"><button type="button" class="btn primary" data-seed-yes>Sí, cargar ejemplo</button><button type="button" class="btn outline" data-sheet-no>Cancelar</button></div>');
     return;
   }
   if (t.hasAttribute('data-wipe')) {
-    if (!writeOk()) return;
+    if (!writeOk() || data.kind === 'supabase') return;
     openSheet('<h3>¿Borrar todo?</h3><p>Se van las citas, los clientes y los bloqueos de este negocio. Los servicios, el equipo y los datos del negocio se quedan.</p><div class="btn-row"><button type="button" class="btn danger" data-wipe-yes data-testid="confirm-wipe">Sí, borrar</button><button type="button" class="btn outline" data-sheet-no>Cancelar</button></div>');
   }
 });
 
 document.getElementById('app').addEventListener('change', async (e) => {
+  if (!ui || saving) return;
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
   if (e.target.id === 'c-pick' && ui.draft) {
     readForm();
@@ -879,7 +930,9 @@ document.getElementById('app').addEventListener('change', async (e) => {
   }
   if (e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
     if (!writeOk()) return;
-    state.business.logoDataUrl = await fileToLogo(e.target.files[0]);
+    const logo = await fileToLogo(e.target.files[0]);
+    if (!writeOk()) return;
+    state.business.logoDataUrl = logo;
     if (!await persist()) return;
     toast(data.kind === 'supabase' ? 'Logo guardado' : 'Logo guardado en este aparato');
     render();
@@ -892,7 +945,7 @@ document.getElementById('app').addEventListener('change', async (e) => {
 });
 
 document.getElementById('app').addEventListener('input', (e) => {
-  if (e.target.id === 'cq') {
+  if (ui && e.target.id === 'cq') {
     ui.query = e.target.value;
     const pos = e.target.selectionStart;
     render();
@@ -1002,6 +1055,11 @@ bindSheet(async (btn) => {
   }
   if (btn.hasAttribute('data-seed-yes')) {
     closeSheet();
+    if (!writeOk()) return;
+    if (data.kind === 'supabase' && hasExamples()) {
+      toast('Ya hay datos de ejemplo. No se reemplazan mientras la agenda está en línea.');
+      return;
+    }
     const res = loadExample(state, giro);
     if (!res.ok) { toast(res.reason); return; }
     if (!await persist()) return;
@@ -1012,6 +1070,7 @@ bindSheet(async (btn) => {
   }
   if (btn.hasAttribute('data-wipe-yes')) {
     closeSheet();
+    if (!writeOk() || data.kind === 'supabase') return;
     wipeOperations(state);
     if (!await persist()) return;
     toast('Listo, borramos citas, clientes y bloqueos');
@@ -1036,16 +1095,25 @@ async function main() {
   try {
     if (data.kind === 'supabase') {
       const session = await data.session();
-      if (!session.user) {
-        const user = await promptAuth(data);
-        if (!user) return;
-        accountEmail = user.email || '';
-      } else {
-        accountEmail = session.user.email || '';
-      }
+      const user = session.user || await promptAuth(data,{eyebrow:'Tu negocio',subtitle:'Entra con la cuenta autorizada para tu negocio.'});
+      if (!user) return;
+      accountEmail = user.email || '';
+      const raw = await data.team.businesses();
+      const invites = await data.team.invites();
+      if (!Array.isArray(invites)) throw new Error('No se pudieron verificar las invitaciones.');
+      canSelectBusiness = raw.length > 1 || invites.length > 0;
+      const slug = qs('n');
+      const route = qs('team') === 'select' && !slug
+        ? {kind:'select',list:memberships(raw),unavailable:false}
+        : chooseMembership(raw,slug,invites.length>0);
+      if (route.kind === 'select') { mountMembershipPicker(data,route,invites); return; }
+      if (route.kind === 'admin') { mountAdmin(data,route.member,user.id); return; }
+      // Full owner data only after the server returned owner for this exact business.
+      state = await data.load(route.member.id);
+    } else {
+      const slug = qs('n');
+      state = slug ? await data.load(slug) : await data.loadActive();
     }
-    const slug = qs('n');
-    state = slug ? await data.load(slug) : await data.loadActive();
   } catch (err) {
     showBlocked(err.message || 'No se pudo abrir la agenda.');
     return;

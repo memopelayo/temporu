@@ -4,12 +4,12 @@
  * El alta del cliente y el correo de resumen pasan por funciones: la llave
  * service_role no entra al navegador. La contraseña no se guarda aquí.
  */
-import { makeCode } from '../util.js';
 import {
-  appointmentToRow, authErrorMessage, blockToRow, businessPatch, classifyKey, clientToRow,
-  createPayload, isUuid, logoUrl, publicErrorMessage, serviceToRow, staffToRow, stateFromRows,
+  authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
 } from './map.js';
+import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js';
+import { createTeamAccess } from '../team/connection.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
 const ACTIVE_KEY = 'agenda-citas-v1:supabase-active';
@@ -29,6 +29,7 @@ export function createSupabaseAdapter(config) {
   }
 
   let clientPromise = null;
+  const snapshots = new WeakMap();
 
   function ensure() {
     if (!clientPromise) {
@@ -123,7 +124,12 @@ export function createSupabaseAdapter(config) {
       if (part.error) throw fail(part.error);
     }
     const logo = logoUrl(url, business.logo_path);
-    return stateFromRows(business, staff.data, services.data, clients.data, appointments.data, blocks.data, logo);
+    const state = stateFromRows(business, staff.data, services.data, clients.data, appointments.data, blocks.data, logo);
+    snapshots.set(state, saveSnapshot(state, {
+      businesses: [business], staff: staff.data || [], services: services.data || [],
+      clients: clients.data || [], appointments: appointments.data || [], blocks: blocks.data || [],
+    }));
+    return state;
   }
 
   async function loadActive() {
@@ -248,7 +254,7 @@ export function createSupabaseAdapter(config) {
     return business.logoPath || null;
   }
 
-  async function save(state) {
+  async function save(state, options) {
     if (!state || !state.business) throw new Error('El negocio no tiene id');
     await requireUser();
     const client = await ensure();
@@ -273,27 +279,14 @@ export function createSupabaseAdapter(config) {
     }
 
     const businessId = state.business.id;
-    const logoPath = await resolveLogo(client, state.business);
-    const { data: updated, error: updateError } = await client.from('businesses')
-      .update(businessPatch(state, logoPath))
-      .eq('id', businessId)
-      .select('id');
-    if (updateError) throw fail(updateError);
-    if (!updated || !updated.length) throw new Error('No se pudo guardar este negocio.');
-
-    const idMap = new Map();
-    const staffIds = await syncRows(client, 'staff', businessId, state.staff || [], (row) => staffToRow(row, businessId), idMap);
-    const serviceIds = await syncRows(client, 'services', businessId, state.services || [], (row) => serviceToRow(row, businessId), idMap);
-    const clientIds = await syncRows(client, 'clients', businessId, state.clients || [], (row) => clientToRow(row, businessId), idMap);
-    const apptIds = await syncAppointments(client, businessId, state.appointments || [], idMap);
-    const blockIds = await syncRows(client, 'blocks', businessId, state.blocks || [], (row) => blockToRow(row, businessId, idMap), idMap);
-    await removeMissing(client, 'appointments', businessId, apptIds);
-    await removeMissing(client, 'blocks', businessId, blockIds);
-    await removeMissing(client, 'clients', businessId, clientIds);
-    await removeMissing(client, 'staff', businessId, staffIds);
-    await removeMissing(client, 'services', businessId, serviceIds);
+    const snapshot = snapshots.get(state);
+    // Una copia ya usada no se reintenta a ciegas: la respuesta puede perderse después del commit.
+    snapshots.delete(state);
+    await saveExistingBusinessAtomic(client, state, snapshot, resolveLogo, options);
     await setActive(businessId);
-    return load(businessId);
+    const fresh = await load(businessId);
+    if (!fresh) throw new Error('No se pudo volver a abrir la agenda.');
+    return fresh;
   }
 
   async function remove(id) {
@@ -374,6 +367,7 @@ export function createSupabaseAdapter(config) {
   return {
     kind: 'supabase',
     connected: true,
+    team: createTeamAccess(ensure),
     session,
     signIn,
     signUp,
@@ -429,61 +423,4 @@ function parseLogo(dataUrl) {
   const type = match[1].toLowerCase();
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   return { bytes, type, ext };
-}
-
-async function syncRows(client, table, businessId, items, toRow, idMap) {
-  const kept = [];
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const row = toRow(item);
-    const id = await writeRow(client, table, item.id, row, businessId);
-    if (item.id) idMap.set(item.id, id);
-    kept.push(id);
-  }
-  return kept;
-}
-
-async function syncAppointments(client, businessId, items, idMap) {
-  const kept = [];
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const row = appointmentToRow(item, businessId, idMap);
-    let id = null;
-    let error = null;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const written = await writeRow(client, 'appointments', attempt === 0 ? item.id : null, row, businessId, true);
-      id = written.id;
-      error = written.error;
-      if (!error) break;
-      if (attempt === 0 && isUuid(item.id)) break;
-      if (!/appointments_code_key|duplicate key/i.test(String(error.message || '')) || !/code/i.test(String(error.message || ''))) break;
-      row.code = makeCode();
-    }
-    if (error) throw fail(error);
-    if (item.id) idMap.set(item.id, id);
-    kept.push(id);
-  }
-  return kept;
-}
-
-async function writeRow(client, table, itemId, row, businessId, soft) {
-  if (isUuid(itemId)) {
-    const { error } = await client.from(table).update(row).eq('id', itemId).eq('business_id', businessId);
-    if (soft) return { id: itemId, error };
-    if (error) throw fail(error);
-    return itemId;
-  }
-  const { data, error } = await client.from(table).insert(row).select('id').single();
-  if (soft) return { id: data ? data.id : null, error };
-  if (error) throw fail(error);
-  return data.id;
-}
-
-async function removeMissing(client, table, businessId, kept) {
-  const { data, error } = await client.from(table).select('id').eq('business_id', businessId);
-  if (error) throw fail(error);
-  const drop = (data || []).map((row) => row.id).filter((id) => kept.indexOf(id) < 0);
-  if (!drop.length) return;
-  const { error: delError } = await client.from(table).delete().in('id', drop).eq('business_id', businessId);
-  if (delError) throw fail(delError);
 }

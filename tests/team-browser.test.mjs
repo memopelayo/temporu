@@ -1,0 +1,66 @@
+// Local browser smoke test, SDK entirely mocked. Never reaches Supabase.
+import { createRequire } from 'node:module';
+const {chromium}=createRequire(import.meta.url)('playwright');
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.woff2':'font/woff2','.png':'image/png'};
+const server=createServer(async(req,res)=>{
+ try{
+  const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
+  if(!path.startsWith(root+'/'))throw Error();
+  const bytes=await readFile(path);res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream'});res.end(bytes);
+ }catch{res.writeHead(404);res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true});
+const fakeSdk=`
+export function createClient() {
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ const s=window.qa;
+ const biz={id:id(2),slug:'qa-admin',name:'Negocio ficticio',role:'admin',suspended:false};
+ return {
+   auth:{getSession:async()=>({data:{session:{user:{id:id(9),email:'qa@example.invalid'}}},error:null}),signOut:async()=>({error:null})},
+   from:()=>{s.ownerReads++;throw Error('Unexpected full table query')},
+   rpc:async(name,args)=>{
+     s.calls.push(name);
+     if(name==='team_my_businesses')return {data:s.revoked?[]:[biz],error:null};
+     if(name==='team_my_invites')return {data:[],error:null};
+     if(name==='team_read_permissions')return {data:{suspended:false,permissions:[{key:'agenda.view',effective:true},{key:'agenda.manage',effective:s.manage}]},error:null};
+     if(name==='team_admin_agenda')return {data:{business:{id:biz.id,name:biz.name,giro_id:s.giro,read_only:false},appointments:[{id:id(4),client_name:'Cliente ficticio',staff_name:'Persona ficticia',staff_id:id(3),service_name:'Servicio ficticio',date:args.p_from,start_min:600,end_min:630,status:s.cancelled?'cancelada':'confirmada',updated_at:'2026-12-24T12:00:00Z',price_mxn:987654,code:'PRIVATE-CODE'}],staff:[{id:id(3),name:'Persona ficticia',active:true,color:'#1B4332'}],blocks:[]},error:null};
+     if(name==='team_admin_cancel'){if(args.p_bid!==biz.id||args.p_appointment!==id(4))throw Error('Wrong arguments');if(!s.manage)return {error:{message:'No autorizado',code:'42501'}};s.cancelled=true;return {data:{status:'cancelada'},error:null};}
+     throw Error('Unexpected RPC '+name);
+   }
+ };
+}`;
+try{
+ for(const [giro,label] of [['barberia','Barberos'],['salon','Estilistas'],['unas','Manicuristas']]) {
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.addInitScript(g=>{window.qa={giro:g,manage:true,revoked:false,cancelled:false,calls:[],ownerReads:0}},giro);
+  await page.route('**/*',route=>{
+   const url=route.request().url();
+   if(url.startsWith(base+'/'))return route.continue();
+   if(url.startsWith('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm'))return route.fulfill({status:200,headers:{'content-type':'text/javascript','access-control-allow-origin':'*'},body:fakeSdk});
+   return route.abort();
+  });
+  await page.goto(base+'/app/index.html?n=qa-admin');
+  await page.getByText('Cliente ficticio',{exact:true}).waitFor();
+  assert(await page.getByText(label,{exact:true}).isVisible());
+  assert(!(await page.locator('#app').innerText()).includes('987654'));
+  assert(!(await page.locator('#app').innerHTML()).includes('PRIVATE-CODE'));
+  await page.getByRole('button',{name:'Cancelar cita',exact:true}).click();
+  await page.getByRole('button',{name:'Confirmar cancelación',exact:true}).click();
+  await page.getByText('Cancelada',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.qa.ownerReads),0);
+  await page.evaluate(()=>{window.qa.revoked=true});
+  await page.getByRole('button',{name:'Actualizar agenda',exact:true}).click();
+  await page.getByText('No se pudo abrir la agenda o tu acceso cambió.',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Cliente ficticio',{exact:true}).count(),0);
+  console.log('PASS browser: '+giro+' role route, existing styles, cancel, revoke/clear, no owner table reads');
+  await page.close();
+ }
+}finally{await browser.close();await new Promise(r=>server.close(r));}
