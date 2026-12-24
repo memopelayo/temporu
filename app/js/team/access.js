@@ -35,18 +35,27 @@ export function agendaProjection(raw,bid,date) {
   const arrays=['appointments','staff','blocks'];
   if (arrays.some(k=>!Array.isArray(raw[k]))) throw new Error('No se pudo abrir esta agenda.');
   return {
-    business:{id:b.id,name:b.name,giro_id:b.giro_id,read_only:b.read_only},
+    business:{id:b.id,name:b.name,giro_id:b.giro_id,read_only:b.read_only,hours:Array.isArray(b.hours)?b.hours.map(h=>({dow:h.dow,closed:h.closed===true,open:h.open,close:h.close})):[]},
     appointments:raw.appointments.filter(a=>a.date===date).map(a=>({
       id:a.id,client_name:a.client_name,staff_id:a.staff_id,staff_name:a.staff_name,service_name:a.service_name,
-      date:a.date,start_min:a.start_min,end_min:a.end_min,status:a.status,source:a.source,
+      date:a.date,start_min:a.start_min,end_min:a.end_min,duration_min:a.duration_min,status:a.status,source:a.source,
       example:a.example===true,updated_at:a.updated_at,
     })),
+    services:Array.isArray(raw.services)?raw.services.map(s=>({id:s.id,name:s.name,duration_min:s.duration_min,active:s.active===true})):[],
     staff:raw.staff.map(s=>({id:s.id,name:s.name,active:s.active===true,color:s.color})),
-    blocks:raw.blocks.filter(b=>b.date===date || b.date==null).map(b=>({id:b.id,staff_id:b.staff_id,kind:b.kind,start_min:b.start_min,end_min:b.end_min})),
+    blocks:raw.blocks.filter(b=>b.date===date || b.date==null).map(b=>({id:b.id,staff_id:b.staff_id,kind:b.kind,date:b.date,start_min:b.start_min,end_min:b.end_min})),
   };
 }
 export function mayCancel(permissionSet,agenda,appointment) {
   return Boolean(permissionSet.has('agenda.view') && permissionSet.has('agenda.manage') &&
     agenda && agenda.business.read_only===false && appointment && appointment.status==='confirmada' &&
     UUID.test(appointment.id) && typeof appointment.updated_at==='string' && appointment.updated_at);
+}
+
+export function mayBook(perms,agenda) {
+  return Boolean(agenda && !agenda.business.read_only &&
+    ['agenda.view','agenda.manage','clients.manage'].every(k=>perms.has(k)));
+}
+export function mayReschedule(perms,agenda,appointment) {
+  return mayCancel(perms,agenda,appointment) && Number.isInteger(appointment.duration_min) && appointment.duration_min>0;
 }
