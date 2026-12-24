@@ -10,6 +10,7 @@ import { ic } from './icons.js';
 import {roleAvatar} from './team/role-avatar.js';
 import { isReadOnly } from './plans.js';
 import { clientCitaUrl } from './paths.js';
+import {bookingSlugFromLocation} from './booking-routes.js';
 import { destroyMap, mountPlaceView, placeViewHtml } from './place.js';
 import {
   addDays, addMinutes, cap, digits, DOW_S, dow, durTxt, esc, longDate, money, phoneOk, qs, t12, todayISO, uid, uniqueCode,
@@ -504,7 +505,7 @@ async function openPage() {
     render(renderCita());
     return;
   }
-  const slug = qs('n');
+  const slug = bookingSlugFromLocation(location.pathname,location.search);
   state = slug ? await (data.kind === 'supabase' ? data.loadPublic(slug) : data.load(slug)) : null;
   if (!state) { missing('Revisa la liga que te compartieron. Cada negocio tiene la suya.'); return; }
   giro = getGiro(state.business.giroId);

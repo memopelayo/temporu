@@ -164,7 +164,7 @@ async function loadBusiness(admin, businessId, masterId) {
         price: row.price_mxn,
       })),
       ownerUrl: PUBLIC_ORIGIN + '/app/?n=' + slug,
-      bookUrl: PUBLIC_ORIGIN + '/reservar.html?n=' + slug,
+      bookUrl: PUBLIC_ORIGIN + (Deno.env.get('BOOKING_CLEAN_URLS_ENABLED')==='true' ? '/negocios/' + slug : '/reservar.html?n=' + slug),
     },
   };
 }
