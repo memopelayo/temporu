@@ -3,6 +3,7 @@ import { ic } from '../icons.js';
 import { applyTheme } from '../dom.js';
 import { getGiro } from '../giros/index.js';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js';
+import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js';
 import { mountServiceManager, mayViewServices } from './services-panel.js';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js';
 import { mountClientManager } from './clients-panel.js';
@@ -94,7 +95,7 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
     +'<div class="filters">'+filterButton('all','Todos')+people.map(s=>filterButton(s.id,s.name)).join('')+'</div>'
     +(message?'<p class="sub" role="status">'+esc(message)+'</p>':'')
     +(rows.length?'<div class="tl">'+rows.map(x=>x.html).join('')+'</div>':'<div class="empty"><p>Sin citas este día.</p></div>')
-    +(mayViewServices(perms)?'<button type="button" class="btn outline" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
+    +(mayViewAvailability(perms)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(perms)?'<button type="button" class="btn outline" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
 }
 export function mountAdmin(data,member,userId) {
   const root=app();
@@ -125,8 +126,8 @@ export function mountAdmin(data,member,userId) {
       const p=await readAccess(id);
       if(!p)return;
       if(!p.has('agenda.view')){
-        if(!p.has('clients.manage')&&!mayViewStaff(p)&&!mayViewServices(p))throw Error('view');
-        perms=p;root.innerHTML=frame('<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);return;
+        if(!p.has('clients.manage')&&!mayViewStaff(p)&&!mayViewServices(p)&&!mayViewAvailability(p))throw Error('view');
+        perms=p;root.innerHTML=frame('<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);return;
       }
       const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
       if(id!==request||disposed)return;
@@ -198,6 +199,11 @@ export function mountAdmin(data,member,userId) {
     if(t.hasAttribute('data-team-select')){disposed=true;++request;clear('Cargando…');choosePage();return;}
     if(t.hasAttribute('data-team-refresh')){note='';refresh();return;}
     if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}
+    if(t.hasAttribute('data-team-manage-availability')&&mayViewAvailability(perms)){
+      const ro=agenda?.business.read_only??null,giro=agenda?.business.giro_id||null;
+      clientMode=true;++request;clear('Cargando disponibilidad…');
+      mountAvailabilityManager({root,data,member,userId,readOnly:ro,giroId:giro,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
     if(t.hasAttribute('data-team-manage-services')&&mayViewServices(perms)){
       const ro=agenda?.business.read_only??null,giro=agenda?.business.giro_id||null;
       clientMode=true;++request;clear('Cargando servicios…');

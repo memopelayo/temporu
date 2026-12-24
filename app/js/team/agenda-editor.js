@@ -13,7 +13,7 @@ function validDate(date){
 }
 function mins(s){
  if(typeof s!=='string'||!/^\d{2}:\d{2}$/.test(s))return -1;
- const [h,m]=s.split(':').map(Number);return h<=23&&m<=59?h*60+m:-1;
+ const [h,m]=s.split(':').map(Number);return (h<=23&&m<=59||h===24&&m===0)?h*60+m:-1;
 }
 const overlap=(a,b,c,d)=>[a,b,c,d].every(Number.isInteger)&&a<d&&c<b;
 export function availableStarts(agenda,date,staffId,duration,ignoreId=null,now=cityClock()){
