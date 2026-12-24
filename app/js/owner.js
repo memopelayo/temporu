@@ -7,6 +7,8 @@ import { promptAuth, showBlocked } from './auth.js';
 import { createData } from './data/index.js';
 import { chooseMembership, memberships } from './team/access.js';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js';
+import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
+import { reportFor, renderStatistics, statCards } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
 import { mountOwnerTeam } from './team/owner-panel.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
@@ -83,6 +85,7 @@ function hasExamples() {
 function freshUi() {
   return {
     screen: 'agenda',
+    statsPeriod: 'month', statsFrom: todayISO().slice(0,7)+'-01', statsTo: todayISO(), statsStaff: '', statsService: '',
     date: todayISO(),
     mode: 'day',
     staff: 'all',
@@ -120,17 +123,17 @@ function logoMark(size) {
 }
 
 function topbar() {
-  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div></div>';
+  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div><button type="button" class="stats-account" data-go="cuenta" aria-label="Mi cuenta">' + roleAvatar('owner',null,36) + '</button></div>';
 }
 
 function nav(active) {
   const items = [['agenda', 'calendar-dots', 'Agenda']];
-  if (mod('resumen')) items.push(['resumen', 'chart-bar', 'Semana']);
+  if (mod('resumen')) items.push(['resumen', 'chart-bar', 'Estadísticas']);
   if (mod('recordatorios') || mod('yaTeToca')) items.push(['avisos', 'bell', 'Avisos']);
   if (mod('clientes')) items.push(['clientes', 'users', v().clientMany]);
-  items.push(['ajustes', 'sliders-horizontal', 'Ajustes']);
+  items.push(['negocio', 'storefront', 'Mi negocio']);
   return '<nav class="ownernav" style="grid-template-columns:repeat(' + items.length + ',1fr)" data-testid="owner-nav">'
-    + items.map((it) => '<button type="button" data-nav="' + it[0] + '" data-testid="nav-' + it[0] + '" class="' + (active === it[0] ? 'on' : '') + '">'
+    + items.map((it) => '<button type="button" data-nav="' + it[0] + '" data-testid="nav-' + it[0] + '" class="' + (active === it[0] || (active === 'ajustes' && it[0] === 'negocio') ? 'on' : '') + '">'
       + ic(it[1], 22) + '<span>' + esc(it[2]) + '</span></button>').join('') + '</nav>';
 }
 
@@ -350,57 +353,29 @@ function screenWalk() {
     + '<p class="err" id="err" hidden></p></div>', { sub: v().walkInTitle, action, tab: 'agenda' });
 }
 
-function weekCounts(start) {
-  const end = addDays(start, 6);
-  const all = (state.appointments || []).filter((a) => a.date >= start && a.date <= end);
-  const live = all.filter((a) => a.status !== 'cancelada');
-  const byDay = [0, 0, 0, 0, 0, 0, 0];
-  live.forEach((a) => {
-    const idx = (dow(a.date) + 6) % 7;
-    byDay[idx] += 1;
-  });
-  const services = {};
-  live.forEach((a) => { services[a.serviceName] = (services[a.serviceName] || 0) + 1; });
-  return {
-    citas: live.length,
-    ingreso: live.reduce((t, a) => t + Number(a.price || 0), 0),
-    cancel: all.filter((a) => a.status === 'cancelada').length,
-    walk: live.filter((a) => a.source === 'sincita').length,
-    byDay,
-    services,
-  };
-}
-
 function screenResumen() {
-  const start = weekStart(todayISO());
-  const prev = addDays(start, -7);
-  const now = weekCounts(start);
-  const before = weekCounts(prev);
-  const max = Math.max(1, ...now.byDay);
-  const names = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-  const bars = now.byDay.map((n, i) => '<div class="bc"><i style="height:' + Math.round(n / max * 90) + 'px"></i><span>' + names[i] + '</span></div>').join('');
-  const top = Object.keys(now.services).map((k) => ({ k, n: now.services[k] })).sort((a, b) => b.n - a.n).slice(0, 4);
-  const delta = (a, b) => {
-    const d = a - b;
-    if (!b && !a) return 'Igual que la pasada';
-    return (d > 0 ? '+' : '') + d + ' vs. la pasada';
-  };
-  const vacia = now.citas ? '' : '<div class="empty with-mascot" data-testid="empty-week">' + mascotHtml(72, 'mascot-week', 'poses/general-libro.webp') + '<p>Todavía no hay citas esta semana.</p></div>';
-  return shell('<div class="pad"><div class="eyebrow">Semana</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().summaryTitle) + '</h1>'
-    + '<p class="sub">Del ' + start.slice(8) + ' al ' + addDays(start, 6).slice(8) + '. '
-    + (data.kind === 'supabase' ? 'Números de esta cuenta, no de ejemplo inventado.' : 'Números de este aparato, no de ejemplo inventado.')
-    + '</p>'
-    + vacia
-    + '<div class="kgrid"><div class="kc dark"><div class="kl">Ingreso estimado</div><div class="v">' + money(now.ingreso) + '</div><div class="kl">' + delta(now.ingreso, before.ingreso) + '</div></div>'
-    + '<div class="kc"><div class="kl">Citas</div><div class="v">' + now.citas + '</div><div class="kl">' + delta(now.citas, before.citas) + '</div></div>'
-    + '<div class="kc"><div class="kl">Sin cita</div><div class="v">' + now.walk + '</div></div>'
-    + '<div class="kc"><div class="kl">Cancelaciones</div><div class="v">' + now.cancel + '</div></div></div>'
-    + '<div class="chart"><h3>Citas por día</h3><div class="bars">' + bars + '</div></div>'
-    + '<div class="chart"><h3>Servicios de esta semana</h3>'
-    + (top.length ? top.map((s) => '<div class="sr"><span>' + esc(s.k) + '</span><b>' + s.n + '</b></div>').join('') : '<p class="sub">Cuando haya citas, aquí ves cuáles se piden más.</p>')
-    + '</div></div>', { tab: 'resumen' });
+  return shell('<div class="pad stats-page">'+renderStatistics(state,ui,todayISO())+'</div>', {tab:'resumen'});
 }
 
+function businessRow(icon,title,desc,screen) {
+  return '<button type="button" class="setr" data-go="'+screen+'"><span class="si">'+ic(icon,18)+'</span><span class="t"><b>'+esc(title)+'</b><small>'+esc(desc)+'</small></span>'+ic('caret-right',16,'var(--muted2)')+'</button>';
+}
+function screenNegocio() {
+  const s=reportFor(state,{statsPeriod:'month'},todayISO());
+  return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
+    + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+statCards(s)+((state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
+    + '<div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
+    + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
+}
+function screenCuenta() {
+  const plan=getPlan(state.business.plan);
+  return shell('<div class="pad"><div class="row">'+roleAvatar('owner',null,48)+'<div><b>Dueño</b><p class="sub">'+esc(accountEmail||'Cuenta local')+'</p></div></div><div class="hcard"><div class="hh">Plan '+planNameHtml(plan)+'</div><p class="sub">'+esc(plan.summary)+'</p></div>'
+    +(canSelectBusiness?'<button type="button" class="btn outline" data-team-switch-owner>Cambiar negocio</button>':'')
+    +(data.kind==='supabase'?'<button type="button" class="btn outline" data-sign-out data-testid="sign-out">Cerrar sesión</button>':'')+'</div>',{sub:'Mi cuenta',tab:'negocio'});
+}
+function screenAyuda() {
+  return shell('<div class="pad"><h1 class="h1" style="font-size:28px">Ayuda</h1><div class="chart"><h3>Comparte tu agenda</h3><p class="sub">Copia la liga de tu negocio para que tus clientes reserven desde su teléfono.</p></div><div class="chart"><h3>Configura servicios y horarios</h3><p class="sub">En Configuración puedes editar precios, duración, equipo y disponibilidad.</p></div><div class="chart"><h3>Consulta tus estadísticas</h3><p class="sub">El valor de citas confirmadas es el importe reservado, no el dinero cobrado.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
+}
 function dueClients() {
   const today = todayISO();
   return (state.clients || []).filter((c) => {
@@ -579,7 +554,7 @@ function screenAjustes() {
     ? '<p class="note">' + ic('storefront', 16) + '<span>Sucursales: <i>próximamente</i>. Por ahora todo vive en un solo local.</span></p>'
     : '';
   return shell('<div class="pad"><div class="hello">' + mascotHtml(46, 'mascot-settings', 'poses/general-maletin.webp')
-    + '<div class="copy"><div class="eyebrow">Ajustes</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(b.name) + '</h1></div></div>'
+    + '<div class="copy"><div class="eyebrow">Configuración</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(b.name) + '</h1></div></div>'
     + '<div class="setl" style="margin-bottom:8px">'
     + '<button type="button" class="setr" data-go="servicios"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '<button type="button" class="setr" data-go="equipo"><span class="si">' + ic('users', 18) + '</span><span class="t"><b>' + esc(v().teamTitle) + '</b><small>' + activeStaff(state).length + ' ' + esc(v().staffMany.toLowerCase()) + '</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
@@ -603,16 +578,12 @@ function screenAjustes() {
     + '<div class="btn-row"><button type="button" class="btn primary" data-save-settings data-testid="save-settings"' + (ro() ? ' disabled' : '') + '>Guardar ajustes</button>'
     + '<button type="button" class="btn outline" data-seed data-testid="seed"' + (ro() ? ' disabled' : '') + '>' + ic('sparkle', 18) + 'Cargar datos de ejemplo</button>'
     + '<button type="button" class="btn danger" data-wipe data-testid="wipe"' + (ro() || data.kind === 'supabase' ? ' disabled' : '') + '>' + ic('trash', 18) + 'Borrar todo</button>'
-    + (canSelectBusiness ? '<button type="button" class="btn ghost" data-team-switch-owner>Cambiar negocio</button>' : '')
-    + (data.kind === 'supabase'
-      ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>'
-      : '')
     + '</div>'
     + (accountEmail ? '<div class="row">'+roleAvatar('owner',null,40)+'<span class="t"><span class="n">Dueño</span><span class="d">'+esc(accountEmail)+'</span></span></div><p class="helper">Los clientes siguen agendando sin cuenta.</p>' : '')
     + '<p class="helper">Los datos de ejemplo son ficticios. ' + (data.kind === 'supabase'
       ? 'Por seguridad, el borrado masivo de datos en línea está deshabilitado.'
       : 'Borrar todo quita citas, clientes y bloqueos. El negocio, los servicios y el equipo se quedan.') + '</p>'
-    + '</div>', { tab: 'ajustes' });
+    + '</div>', { sub:'Configuración', tab: 'ajustes' });
 }
 
 function render() {
@@ -629,6 +600,9 @@ function render() {
     servicio: screenServicio,
     equipo: screenEquipo,
     bloqueos: screenBloqueos,
+    negocio: screenNegocio,
+    cuenta: screenCuenta,
+    ayuda: screenAyuda,
     ajustes: screenAjustes,
     administradores: () => shell('<div class="pad" id="team-owner-root"></div>', {sub:'Administradores',tab:'ajustes'}),
   };
@@ -837,9 +811,28 @@ document.getElementById('app').addEventListener('click', (e) => {
     return;
   }
   if (t.dataset.nav) { ui.screen = t.dataset.nav; render(); return; }
+  if (t.dataset.statsPeriod) {
+    const p=t.dataset.statsPeriod;
+    if (['today','week','month'].includes(p)|| (hasAdvancedStats(state.business.plan)&&['quarter','custom'].includes(p))) { ui.statsPeriod=p; render(); }
+    return;
+  }
+  if (t.hasAttribute('data-stats-apply')) {
+    if (!hasAdvancedStats(state.business.plan)) return;
+    const from=document.getElementById('stats-from').value,to=document.getElementById('stats-to').value;
+    try { statsRange(state.business.plan,'custom',todayISO(),from,to); ui.statsFrom=from;ui.statsTo=to;render(); } catch (err) { toast(esc(err.message)); }
+    return;
+  }
+  if (t.hasAttribute('data-stats-export')||t.hasAttribute('data-stats-print')) {
+    if (!hasAdvancedStats(state.business.plan)||ui.screen!=='resumen') return;
+    if ((state.appointments||[]).length>=1000) { toast('El historial cargado puede estar incompleto. No se exportará.'); return; }
+    if(t.hasAttribute('data-stats-print')) { const closed=[...document.querySelectorAll('.stats-detail:not([open])')]; closed.forEach(x=>x.open=true); window.print(); closed.forEach(x=>x.open=false); return; }
+    const csv=statsCsv(reportFor(state,ui,todayISO()),state.business.plan);
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='Temporu-estadisticas.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
+  }
   if (t.dataset.go) { ui.back = ui.screen; ui.screen = t.dataset.go; render(); return; }
   if (t.hasAttribute('data-back')) {
-    ui.screen = ui.back || 'agenda';
+    ui.screen = ['ajustes','ayuda'].includes(ui.screen) ? 'negocio' : ui.back || 'agenda';
     if (ui.screen === 'form') ui.screen = 'agenda';
     render();
     return;
@@ -930,6 +923,9 @@ document.getElementById('app').addEventListener('click', (e) => {
 let logoSelection=0;
 document.getElementById('app').addEventListener('change', async (e) => {
   if (!ui || saving) return;
+  if (ui.screen==='resumen'&&hasAdvancedStats(state.business.plan)&&['stats-staff','stats-service'].includes(e.target.id)) {
+    if(e.target.id==='stats-staff')ui.statsStaff=e.target.value;else ui.statsService=e.target.value;render();return;
+  }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
   if (e.target.id === 'c-pick' && ui.draft) {
     readForm();

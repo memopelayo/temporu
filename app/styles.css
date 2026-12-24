@@ -707,3 +707,26 @@ body.owner .toast { bottom: calc(var(--nav-h) + 8px); }
   border-radius: 50%; display: grid; place-items: center;
   background: var(--temporu-forest); color: #fff; border: 0;
 }
+
+/* V25: estadísticas del dueño, conserva los tokens de color del giro. */
+.stats-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.stats-account{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:50%;min-width:44px;min-height:44px;padding:4px;color:var(--ink);flex-shrink:0}
+.stats-period{flex-wrap:wrap;margin-top:14px}
+.stats-period button{min-width:0}
+.stats-kgrid .kc:first-child{grid-column:1/-1}
+.stats-kgrid .kc .v{overflow-wrap:anywhere}
+.stats-filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.stats-filters label{flex:1 1 120px;min-width:0;color:var(--muted);font-size:12px}
+.stats-filters input,.stats-filters select{display:block;width:100%;min-height:42px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;color:var(--ink);font:inherit}
+.stats-detail summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;list-style:none;gap:8px;min-height:32px}
+.stats-detail summary::-webkit-details-marker{display:none}
+.stats-detail[open] summary .ic{transform:rotate(90deg)}
+.stats-ranking .sr span{overflow-wrap:anywhere}
+.stats-track{height:7px;border-radius:8px;background:var(--line);overflow:hidden}
+.stats-track i{display:block;height:100%;background:var(--forest);border-radius:8px}
+.stats-page > .btn{margin-top:8px}
+@media print{
+  body.owner:has(.stats-page) .ownernav,body.owner:has(.stats-page) .topbar,body.owner:has(.stats-page) .banner,.stats-page .stats-period,.stats-page .stats-filters,.stats-page>.btn{display:none!important}
+  body.owner:has(.stats-page),body.owner:has(.stats-page) #app,body.owner:has(.stats-page) .scroll{height:auto!important;max-height:none!important;overflow:visible!important;position:static!important;padding:0!important;background:white!important}
+  .stats-page .chart,.stats-page .kc{break-inside:avoid}
+}
