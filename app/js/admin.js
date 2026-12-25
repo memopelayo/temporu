@@ -17,10 +17,11 @@ import { msgShareClient, msgShareOwner, waHref } from './messages.js';
 import { getPlan, planNameHtml, planPriceLine, PLANS, staffRoom } from './plans.js';
 import { clientBookUrl, ownerAgendaUrl } from './paths.js';
 import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
-import { onboardingDefaults, buildTeam, planFits, renderTeamFields } from './team/onboarding.js';
+import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js';
+import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js';
 
 const data = createData();
-const STEPS = 5;
+const STEPS = 6;
 let list = [];
 let mode = 'home';
 let alta = null;
@@ -60,6 +61,7 @@ function blank() {
     plan: 'solo',
     brandColor: giro.palette.acc,
     logoDataUrl: null,
+    mediaDrafts: {}, mediaBusy: false, mediaErrors: [],
     saved: null,
   };
 }
@@ -67,12 +69,12 @@ function blank() {
 function giro() { return getGiro(alta.giroId); }
 
 function teamSelection() {
-  return buildTeam(alta.onboarding, alta.staff, clientAccount?.email || '');
+  return alta.plan==='solo'?buildTeam({...alta.onboarding,management:'self',ownerAttends:true},[],clientAccount?.email||''):buildTeam(alta.onboarding, alta.staff, clientAccount?.email || '');
 }
 
 function capture() {
-  if (!alta || alta.step === 5) return;
-  if (alta.step === 1) {
+  if (!alta || alta.step === 6) return;
+  if (alta.step === 2) {
     const name = document.getElementById('biz-name');
     const slug = document.getElementById('biz-slug');
     if (name) alta.name = name.value;
@@ -81,7 +83,7 @@ function capture() {
     if (addr) alta.address = addr.value.trim();
     alta.hours = readHours(alta.hours);
   }
-  if (alta.step === 2) {
+  if (alta.step === 3) {
     const rows = Array.from(document.querySelectorAll('[data-svc]'));
     if (rows.length) {
       alta.services = rows.map((row) => ({
@@ -94,9 +96,10 @@ function capture() {
       }));
     }
   }
-  if (alta.step === 3) {
+  if (alta.step === 4) {
     const rows = Array.from(document.querySelectorAll('[data-person]'));
-    alta.staff = rows.map((row) => ({ name: row.querySelector('input').value }));
+    if(alta.plan!=='solo') alta.staff = rows.map((row) => ({ name: row.querySelector('[data-f=name]').value,role:readSpecialty(row) }));
+    if(document.querySelector('#owner-specialty [data-specialty-select]')) alta.onboarding.ownerRole=readSpecialty(document.getElementById('owner-specialty'));
     for (const [id,key] of [['team-owner-name','ownerName'],['team-admin-name','adminName'],['team-admin-email','adminEmail']]) {
       const input=document.getElementById(id); if(input) alta.onboarding[key]=input.value;
     }
@@ -140,7 +143,7 @@ function renderGiro() {
 function renderNegocio() {
   const g = giro();
   return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="hello">' + mascotHtml(48, 'mascot-negocio', 'poses/general-maletin.webp')
-    + '<div class="copy"><div class="eyebrow">Paso 2 de ' + STEPS + '</div>'
+    + '<div class="copy"><div class="eyebrow">Paso 3 de ' + STEPS + '</div>'
     + '<h1 class="h1" style="margin-top:8px">Nombre, liga y horario</h1></div></div>'
     + '<p class="sub">La liga es la dirección que van a compartir. ' + esc(g.kicker) + '.</p>'
     + '<div class="form">'
@@ -169,7 +172,7 @@ function renderServicios() {
       + '<div class="f"><label>Nota</label><div class="inp"><input data-f="note" value="' + esc(s.note || '') + '" maxlength="32" placeholder="Opcional"></div></div></div>'
       + '</div></div>';
   }).join('');
-  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 3 de ' + STEPS + '</div>'
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 4 de ' + STEPS + '</div>'
     + '<h1 class="h1" style="margin-top:8px">Servicios de inicio</h1>'
     + '<p class="sub">Ya vienen los de una ' + esc(g.label.toLowerCase()) + '. Cámbiales precio, duración o quita los que no usen.</p>'
     + rows
@@ -180,29 +183,24 @@ function renderServicios() {
 
 function renderEquipo() {
   const g = giro();
-  const rows = alta.staff.map((s) => personRow(s.name, g.defaultStaffRole)).join('');
-  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 4 de ' + STEPS + '</div>'
+  const solo=alta.plan==='solo';
+  const rows = solo?'':alta.staff.map(s=>'<div class="hcard" data-person><div class="row"><div class="ibox">'+ic('user',18)+'</div><div class="t"><input data-f="name" aria-label="Nombre" maxlength="40" value="'+esc(s.name)+'" placeholder="Nombre" style="width:100%;border:0;background:transparent"></div><button type="button" class="xbtn" data-rm-person aria-label="Quitar">'+ic('x',16)+'</button></div>'+specialtyPicker(s.role,g.defaultStaffRole)+'</div>').join('');
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 5 de ' + STEPS + '</div>'
     + '<h1 class="h1" style="margin-top:8px">' + 'Configura tu equipo</h1>'
-    + renderTeamFields(alta.onboarding, g.defaultStaffRole, data.kind === 'supabase')
+    + renderTeamFields(alta.onboarding, g.defaultStaffRole, data.kind === 'supabase',solo)
     + '<div class="list" style="margin-top:14px">' + rows + '</div>'
-    + '<button type="button" class="btn outline" data-add-person style="margin-top:10px">' + ic('plus', 18) + 'Agregar persona</button>'
+    + (solo?'':'<button type="button" class="btn outline" data-add-person style="margin-top:10px">' + ic('plus', 18) + 'Agregar persona</button>')
     + '<p class="err" id="err" hidden></p></div></div>'
     + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
 }
 
 function renderPlan() {
-  const n = teamSelection().people.length;
-  const g = giro();
-  const cards = PLANS.map((p) => {
-    const on = alta.plan === p.id;
-    const fits = planFits(p.id, n, alta.onboarding.management);
-    const points = p.points.map((x) => '<small>' + esc(x).replace('próximamente', '<i>próximamente</i>') + '</small>').join('');
-    return '<button type="button" class="choice' + (on ? ' on' : '') + '" data-plan="' + p.id + '" data-testid="plan-' + p.id + '"' + (fits ? '' : ' disabled') + '>'
-      + '<span class="t"><b>' + planNameHtml(p) + '</b>' + points
-      + '<small>' + esc(planPriceLine(p)) + '</small>'
-      + (fits ? '' : '<small>' + (p.id==='solo' && alta.onboarding.management==='help' ? 'El administrador adicional requiere Equipo o Pro.' : 'Tienes ' + n + ' profesionales y este plan cubre ' + p.maxStaff + '. Quita a alguien o elige otro.') + '</small>')
-      + '</span><span class="radio">' + (on ? ic('check', 13, '#fff') : '') + '</span></button>';
-  }).join('');
+  const cards=PLANS.map(p=>'<button type="button" class="choice'+(alta.plan===p.id?' on':'')+'" data-plan="'+p.id+'" data-testid="plan-'+p.id+'"><span class="t"><b>'+(p.id==='barberia'?'Team':planNameHtml(p))+'</b><small>'+esc(p.points[0])+'</small></span><span class="radio">'+(alta.plan===p.id?ic('check',13,'#fff'):'')+'</span></button>').join('');
+  return flowTop()+'<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 2 de '+STEPS+'</div><h1 class="h1" style="margin-top:8px">Elige el plan</h1><div class="plan-list">'+cards+'</div></div></div><div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next">Continuar '+ic('arrow-right',18)+'</button></div>';
+}
+
+function renderMarca() {
+  const g=giro();
   const swatches = g.accentChoices.map((c) => {
     const on = normColor(alta.brandColor) === normColor(c);
     return '<button type="button" class="swatch' + (on ? ' on' : '') + '" data-color="' + c + '" style="background:' + c + '" aria-label="Color ' + c + '"></button>';
@@ -210,28 +208,25 @@ function renderPlan() {
   const logo = alta.logoDataUrl
     ? '<img id="logo-preview" alt="" src="' + alta.logoDataUrl + '" style="width:64px;height:64px;border-radius:50%;object-fit:cover">'
     : '<div class="mark" id="logo-preview" style="width:64px;height:64px;font-size:20px">' + esc(initials(alta.name || 'N')) + '</div>';
-  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 5 de ' + STEPS + '</div>'
-    + '<h1 class="h1" style="margin-top:8px">Plan y marca</h1>'
-    + '<p class="sub">Un solo pago, sin suscripciones. Elige el plan según cuántas personas atienden y si necesitas acceso administrativo adicional. '
-    + (data.kind === 'supabase'
-      ? (data.media ? 'El color se guarda en la cuenta. El logo y la foto del local se añaden desde la agenda del dueño.' : 'El color se guarda en la cuenta. El logo, si lo subes, queda en el almacén del proyecto.')
-      : 'El color y el logo se quedan en este aparato.')
-    + '</p>'
-    + '<div class="plan-list">' + cards + '</div>'
+  return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 6 de ' + STEPS + '</div>'
+    + '<h1 class="h1" style="margin-top:8px">Marca</h1>'
     + '<div class="sec"><h3>Color de acento</h3></div>'
     + '<div class="swatches">' + swatches
     + colorPickerHtml('color-free', alta.brandColor, g.accentChoices) + '</div>'
     + (data.media
-      ? '<div class="sec"><h3>Imágenes opcionales</h3></div><p class="helper">Después del alta, entra como dueño a Mi negocio → Configuración → Logo y foto del local. Se optimizan automáticamente.</p>'
+      ? '<div class="sec"><h3>Imágenes opcionales</h3></div>'+['logo','local'].map(kind=>{
+        const label=kind==='logo'?'Logo':'Foto del local',draft=alta.mediaDrafts[kind];
+        return '<div class="hcard"><b>'+label+'</b>'+(draft?'<img src="'+esc(draft.preview)+'" alt="'+label+'" style="display:block;max-width:100%;max-height:160px;object-fit:contain;border-radius:12px;margin:8px 0">':'')+'<label class="btn outline sm filebtn">Elegir imagen<input type="file" data-alta-media="'+kind+'" accept="image/*" '+(alta.mediaBusy?'disabled':'')+'></label>'+(draft?'<button type="button" class="btn ghost sm" data-clear-media="'+kind+'">Quitar</button>':'')+'</div>';
+      }).join('')+'<p class="helper">Se optimizan automáticamente.</p>'
       : '<div class="sec"><h3>Logo <span class="m2">opcional</span></h3></div><div class="logo-row">' + logo
         + '<label class="btn outline sm filebtn" style="width:auto;padding:0 16px">Subir logo<input id="logo-file" type="file" accept="image/*"></label></div>')
     + '<p class="err" id="err" hidden></p></div></div>'
-    + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Crear negocio ' + ic('check', 18) + '</button></div>';
+    + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1" '+(alta.mediaBusy?'disabled':'')+'>Crear negocio ' + ic('check', 18) + '</button></div>';
 }
 
 function linkCard(kicker, url, copyId, shareHref, shareId) {
   return '<div class="linkbox"><div class="k">' + kicker + '</div><div class="u" data-testid="' + (copyId === 'copy-owner' ? 'owner-link' : 'booking-link') + '">'
-    + esc(url) + '</div><div class="btns">'
+    + '<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url)+'</a></div><div class="btns">'
     + '<button type="button" class="btn outline sm" data-copy="' + esc(url) + '" data-testid="' + copyId + '">' + ic('link', 16) + 'Copiar</button>'
     + '<a class="btn outline sm" data-testid="' + shareId + '" href="' + esc(shareHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 16) + 'WhatsApp</a>'
     + '</div></div>';
@@ -251,13 +246,13 @@ function renderListo() {
       : 'Mándale al dueño su liga. La de clientes es la que se comparte para agendar. Esta pantalla de alta no aparece en la app del dueño.')
     + '</p>'
     + (client ? mailNoteHtml(alta.mail, client) : '')
-    + (data.media ? '<p class="note">El dueño puede añadir el logo y la foto del local en Configuración. No hace falta volver a dar de alta el negocio.</p>' : '')
+    + (alta.mediaErrors?.length ? '<p class="note">El negocio se creó, pero no se pudo guardar: '+esc(alta.mediaErrors.join(', '))+'. El dueño puede subir estas imágenes en Configuración; no repitas el alta.</p>' : '')
     + (client && alta.onboarding.management==='help' ? '<p class="note">La propuesta de administrador quedó guardada. El dueño puede confirmarla o descartarla en Ajustes → Administradores y permisos. Todavía no tiene acceso.</p>' : '')
     + linkCard('Liga del administrador', owner, 'copy-owner', shareO, 'share-owner')
     + linkCard('Liga para clientes', book, 'copy-booking', shareB, 'share-booking')
     + '<div class="btn-row">'
     + (client
-      ? '<p class="helper" data-testid="owner-session-note">Para abrirla, cierra esta sesión y entra con el correo del cliente. Con la cuenta master esa liga no muestra el negocio.</p>'
+      ? '<p class="helper" data-testid="owner-session-note">La liga de clientes es pública. Para administrar, el dueño entra con su cuenta; la sesión master no abre su agenda.</p>'
       : '<a class="btn primary" data-testid="open-agenda" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + 'Abrir la agenda</a>')
     + '<button type="button" class="btn outline" data-home>' + ic('storefront', 18) + 'Ver negocios</button>'
     + '<button type="button" class="btn ghost" data-new>Dar de alta otro</button>'
@@ -311,9 +306,9 @@ function render() {
   }
   if (mode === 'wizard' && alta) {
     applyTheme(giro(), alta.brandColor);
-    const views = [renderGiro, renderNegocio, renderServicios, renderEquipo, renderPlan, renderListo];
+    const views = [renderGiro, renderPlan, renderNegocio, renderServicios, renderEquipo, renderMarca, renderListo];
     app.innerHTML = views[alta.step]();
-    if (alta.step === 1) mountPlaceEditor(alta);
+    if (alta.step === 2) mountPlaceEditor(alta);
   } else {
     applyTheme(GIROS[0], null);
     app.innerHTML = renderHome();
@@ -330,7 +325,7 @@ async function goNext() {
   capture();
   const errEl = document.getElementById('err');
   if (errEl) errEl.hidden = true;
-  if (alta.step === 1) {
+  if (alta.step === 2) {
     alta.name = alta.name.trim();
     if (!alta.name) { showErr('Escribe el nombre del negocio.'); return; }
     const slug = slugify(alta.slug || alta.name);
@@ -343,7 +338,7 @@ async function goNext() {
     if (hErr) { showErr(hErr); return; }
     alta.slug = slug;
   }
-  if (alta.step === 2) {
+  if (alta.step === 3) {
     alta.services = alta.services.filter((s) => String(s.name || '').trim());
     if (!alta.services.length) { showErr('Deja al menos un servicio.'); return; }
     for (let i = 0; i < alta.services.length; i++) {
@@ -354,18 +349,13 @@ async function goNext() {
       if (!alta.services[i].durationMin) alta.services[i].durationMin = 45;
     }
   }
-  if (alta.step === 3 || alta.step === 4) {
+  if (alta.step === 4 || alta.step === 5) {
     let team;
     try { team=teamSelection(); } catch(err) { showErr(err.message); return; }
-    if (alta.step===3) {
-      if(!planFits(alta.plan,team.people.length,alta.onboarding.management)) alta.plan=null;
-    } else {
-      if (!planFits(alta.plan,team.people.length,alta.onboarding.management)) {
-        showErr('Elige un plan compatible con tu equipo y el acceso administrativo.'); return;
-      }
-      await finish(team);
-      return;
+    if (!planFits(alta.plan,team.people.length,alta.plan==='solo'?'self':alta.onboarding.management)) {
+      showErr('El plan elegido no admite tantas personas. Ajusta el equipo o vuelve al plan.'); return;
     }
+    if(alta.step===5) { await finish(team); return; }
   }
   alta.step += 1;
   render();
@@ -373,7 +363,7 @@ async function goNext() {
 
 let creating=false;
 async function finish(team) {
-  if(creating)return;
+  if(creating||alta.mediaBusy)return;
   creating=true;
   const next=document.querySelector("[data-next]"); if(next) next.disabled=true;
   try { await createTeamBusiness(team); } finally { creating=false; if(next) next.disabled=false; }
@@ -416,7 +406,7 @@ async function createTeamBusiness(team) {
       ...(s.ownerProfile && data.kind==='supabase' ? { ownerProfile: true } : {}),
       id: uid('stf'),
       name: s.name,
-      role: g.defaultStaffRole,
+      role: s.role || '',
       color: colors[i % colors.length],
       active: true,
     })),
@@ -439,6 +429,14 @@ async function createTeamBusiness(team) {
     showErr(err.message || 'No se pudo crear el negocio.');
     return;
   }
+  if(data.media){
+    for(const kind of ['logo','local']){
+      const draft=alta.mediaDrafts[kind]; if(!draft)continue;
+      try{await data.media.put(alta.saved.business.id,kind,null,draft.blob);}
+      catch(err){alta.mediaErrors.push(kind==='logo'?'logo':'foto del local');}
+      finally{URL.revokeObjectURL(draft.preview);delete alta.mediaDrafts[kind];}
+    }
+  }
   if (alta.saved && alta.saved.logoWarning) toast(esc(alta.saved.logoWarning));
   alta.mail = null;
   if (data.kind === 'supabase' && clientAccount) {
@@ -448,7 +446,7 @@ async function createTeamBusiness(team) {
       alta.mail = { sent: false, reason: 'unavailable' };
     }
   }
-  alta.step = 5;
+  alta.step = 6;
   try { list = await data.list(); } catch (err) { list = list || []; }
   render();
   toast(data.kind === 'supabase' ? 'Negocio creado' : 'Negocio creado en este aparato');
@@ -456,7 +454,8 @@ async function createTeamBusiness(team) {
 
 function back() {
   capture();
-  if (!alta || alta.step <= 0 || alta.step === 5) {
+  if (!alta || alta.step <= 0 || alta.step === 6) {
+    for(const d of Object.values(alta?.mediaDrafts||{})) URL.revokeObjectURL(d.preview);
     mode = 'home';
     alta = null;
     refresh();
@@ -553,14 +552,19 @@ document.getElementById('app').addEventListener('click', (e) => {
     render();
     return;
   }
-  if (creating) return;
-  if (t.dataset.management && alta && alta.step===3) {
+  if (creating||alta?.mediaBusy) return;
+  if(t.dataset.clearMedia&&alta?.mediaDrafts[t.dataset.clearMedia]){
+    URL.revokeObjectURL(alta.mediaDrafts[t.dataset.clearMedia].preview);
+    delete alta.mediaDrafts[t.dataset.clearMedia];render();return;
+  }
+  if (t.dataset.management && alta && alta.step===4) {
     capture(); alta.onboarding.management=t.dataset.management;
     if(t.dataset.management==='self'){alta.onboarding.adminName='';alta.onboarding.adminEmail='';}
     render();return;
   }
-  if (t.dataset.plan && alta && alta.step === 4) {
+  if (t.dataset.plan && alta && alta.step === 1) {
     alta.plan = t.dataset.plan;
+    if(alta.plan==='solo') alta.onboarding.management='self';
     render();
     return;
   }
@@ -587,7 +591,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     copyText(t.dataset.copy).then((ok) => toast(ok ? 'Liga copiada' : 'No se pudo copiar'));
     return;
   }
-  if (t.dataset.addSvc && alta) {
+  if (t.hasAttribute('data-add-svc') && alta) {
     capture();
     alta.services.push({ name: '', category: giro().categories[0], price: 200, durationMin: 45, note: '', icon: 'sparkle' });
     render();
@@ -648,8 +652,22 @@ document.getElementById('app').addEventListener('submit', (e) => {
 
 let logoSelection=0;
 document.getElementById('app').addEventListener('change', async (e) => {
-  if (e.target.id === 'team-owner-attends' && alta && alta.step===3) { capture(); if(!alta.onboarding.ownerAttends) alta.onboarding.ownerName=''; render(); return; }
+  if(e.target.hasAttribute('data-specialty-select')){const wrap=e.target.closest('[data-specialty]');wrap.querySelector('[data-specialty-custom]').hidden=e.target.value!=='__other';return;}
+  if (e.target.id === 'team-owner-attends' && alta && alta.step===4) { capture(); if(!alta.onboarding.ownerAttends) alta.onboarding.ownerName=''; render(); return; }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
+  if (data.media && e.target.dataset.altaMedia && e.target.files?.[0] && alta?.step===5 && !alta.mediaBusy) {
+    const target=alta,kind=e.target.dataset.altaMedia,file=e.target.files[0];target.mediaBusy=true;
+    try{
+      render();
+      const blob=await (kind==='logo'?prepareLogo:prepareLocalPhoto)(file);
+      if(alta!==target)return;
+      if(target.mediaDrafts[kind])URL.revokeObjectURL(target.mediaDrafts[kind].preview);
+      target.mediaDrafts[kind]={blob,preview:URL.createObjectURL(blob)};
+      target.mediaBusy=false;render();
+    }catch{target.mediaBusy=false;if(alta===target){render();showErr('No se pudo preparar la imagen. Prueba otra.');}}
+    finally{target.mediaBusy=false;}
+    return;
+  }
   if (!data.media && e.target.id === 'logo-file' && e.target.files && e.target.files[0]) {
     const target=alta,selection=++logoSelection;
     try {
@@ -714,15 +732,15 @@ function showPreview(vista) {
     mode = 'wizard';
     alta = blank();
     clientAccount = { email: 'cliente@ejemplo.com', userId: '00000000-0000-4000-8000-000000000001' };
-    if (vista === 'equipo') { alta.step=3; alta.name='Salón de muestra'; }
+    if (vista === 'equipo') { alta.step=4; alta.plan='barberia'; alta.name='Salón de muestra'; }
     if (vista === 'negocio') {
-      alta.step = 1;
+      alta.step = 2;
       alta.name = 'Navaja Norte';
       alta.slug = 'navaja-norte';
       alta.address = 'Calle Ejemplo 120, Centro, Puebla';
     }
     if (vista === 'listo') {
-      alta.step = 5;
+      alta.step = 6;
       alta.name = 'Navaja Norte';
       alta.slug = 'navaja-norte';
       alta.saved = { business: { name: 'Navaja Norte', slug: 'navaja-norte', giroId: 'barberia' } };

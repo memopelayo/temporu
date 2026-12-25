@@ -67,6 +67,7 @@ def build(target):
         paths = (stage / 'app/js/paths.js').read_text()
         if origin not in paths or not re.search(r'CLEAN_BOOKING_URLS_ENABLED\s*=\s*false\b', paths):
             raise ValueError('Unexpected public origin or canonical link flag')
+        (stage / 'app/js/paths.js').write_text(re.sub(r'CLEAN_BOOKING_URLS_ENABLED\s*=\s*false\b', 'CLEAN_BOOKING_URLS_ENABLED=true', paths))
         (stage / 'robots.txt').write_text('User-agent: *\nDisallow: /\n')
         stage.rename(target)
     print('QA static site built; no deployment performed.')

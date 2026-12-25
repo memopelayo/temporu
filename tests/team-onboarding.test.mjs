@@ -25,7 +25,7 @@ test('plan limits, Solo incompatible with help, explicit selection',()=>{
  assert(planFits('solo',1,'self'));assert(!planFits('solo',1,'help'));assert(planFits('barberia',1,'help'));assert(planFits('barberia',4,'self'));assert(!planFits('barberia',5,'self'));assert(planFits('pro',30,'help'));assert(!planFits('pro',31,'self'));assert(!planFits(null,1,'self'));
 });
 test('three giro labels, no professional credentials, safe escaping',()=>{
- for(const role of ['Barbero','Estilista','Manicurista'])assert(renderTeamFields({...help,ownerAttends:true,ownerName:'<img>'},role,true).includes('Agregarme como '+role.toLowerCase()));
+ for(const role of ['Barbero','Estilista','Manicurista'])assert(renderTeamFields({...help,ownerAttends:true,ownerName:'<img>'},role,true).includes('Yo también atiendo clientes'));
  const html=renderTeamFields({...help,ownerAttends:true,ownerName:'<img>'},'Estilista',true);assert(!html.includes('<img>'));assert(!html.includes('password'));
  assert(!renderTeamFields(base,'Estilista',false).includes('team-admin-email'));
 });
@@ -39,3 +39,5 @@ test('owner proposal explicit confirmation and discard, no confirm for inactive 
  const html=renderOwnerTeam({onboardingDraft:draft,allowNew:true});assert(!html.includes('<img>'));assert(html.includes('data-ot-draft-confirm'));assert(html.includes('data-ot-draft-discard'));
  assert.match(renderOwnerTeam({onboardingDraft:draft,allowNew:false}),/data-ot-draft-confirm disabled/);
 });
+
+test('optional custom specialties persist; blank does not invent a profession',()=>{assert.deepEqual(buildTeam({...base,ownerAttends:true,ownerName:'A',ownerRole:'Colorista'},[{name:'B',role:'Diseñadora de uñas'},{name:'C'}]).people,[{name:'A',ownerProfile:true,role:'Colorista'},{name:'B',role:'Diseñadora de uñas'},{name:'C'}]);});

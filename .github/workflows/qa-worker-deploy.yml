@@ -22,7 +22,7 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
           npx --no-install playwright install --with-deps chromium
-          node --test --test-concurrency=1 tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/temporu-runtime.test.mjs
+          node --test --test-concurrency=1 tests/team-onboarding.test.mjs tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/temporu-runtime.test.mjs
       - name: Build isolated static site and validate QA key
         env:
           QA_PUBLIC_ORIGIN: https://temporu-booking-router-test.memopelayo.workers.dev
@@ -123,12 +123,12 @@ jobs:
           if root==403 and config==403:
               print('::warning::QA deploy succeeded; external runner access blocked (403). Owner browser validation remains required.')
               raise SystemExit(0)
-          if root!=401 or config!=401: raise SystemExit('QA gate not verified')
+          if root!=401 or config!=200: raise SystemExit('QA gate not verified')
           for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/qa-fixture',302),('/salud/qa-fixture',404),('/app/',200),('/alta/confirmacion.html',200)]:
-              actual,body=get(path)
+              actual,body=get(path,path in ['/app/','/salud/qa-fixture'])
               assert actual==code, f'{path}: HTTP {actual}, expected {code}'
               if path.startswith('/negocios/'): assert b'/app/js/public.js' in body
           code,body=get('/app/js/data/config.js')
           assert code==200 and b'rtvtfhdwfemyjfqjpnrm' in body and b'akykvhposjgtfuferewp' not in body and b'"businessMediaEnabled": true' in body
-          print('PASS: authenticated QA shell, canonical path, legacy path, reserved Salud, and QA-only config')
+          print('PASS: private QA panel and public booking shell, canonical path, legacy path, reserved Salud, and QA-only config')
           PY

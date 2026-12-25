@@ -1,6 +1,6 @@
 // QA only. Never attach to temporu.com or deploy from main.
 import {createRouter} from './index.mjs';
-import {fallbackBookingPath} from '../../../app/js/booking-routes.js';
+import {fallbackBookingPath,parseBookingPath} from '../../../app/js/booking-routes.js';
 
 const HOST='temporu-booking-router-test.memopelayo.workers.dev';
 const dirs=new Set(['/app','/alta','/demo-barberia','/demo-salon','/demo-unas','/precios','/preguntas','/privacidad','/que-incluye','/app/admin']);
@@ -11,7 +11,13 @@ export default {
     if (url.protocol!=='https:' || url.hostname!==HOST || url.port) return new Response('Not found',{status:404});
     const pw=env.QA_ACCESS_PASSWORD;
     const expected=pw?'Basic '+btoa('qa:'+pw):'';
-    if (!pw || request.headers.get('authorization')!==expected) return new Response('Temporu QA privado',{status:401,headers:{'www-authenticate':'Basic realm="Temporu QA"','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
+    const path=url.pathname;
+    const publicRead=['GET','HEAD'].includes(request.method) && (
+      parseBookingPath(path)?.category==='negocios'||!!fallbackBookingPath(path)||
+      ['/reservar.html','/cita.html','/alta/confirmacion.html','/app/styles.css'].includes(path)||
+      /^\/app\/(?:js|assets)\/[A-Za-z0-9_./-]+\.(?:js|mjs|css|woff2|webp|png|svg|jpg|jpeg|ico)$/.test(path)
+    );
+    if (!publicRead && (!pw || request.headers.get('authorization')!==expected)) return new Response('Temporu QA privado',{status:401,headers:{'www-authenticate':'Basic realm="Temporu QA"','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
     if (!['GET','HEAD'].includes(request.method)) return new Response('Method not allowed',{status:405});
     let res;
     if (url.pathname==='/negocios'||url.pathname.startsWith('/negocios/')||url.pathname==='/salud'||url.pathname.startsWith('/salud/')) {

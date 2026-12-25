@@ -1,0 +1,10 @@
+# V52 — correcciones de la prueba móvil de Memo
+Alcance: desarrollo/team-test, proyecto QA rtvtfhdwfemyjfqjpnrm. No toca producción, DNS, precios ni forma de cobro.
+
+- Alta: giro → plan (Solo, Team, Pro, sin precio ni periodicidad) → nombre/horarios → servicios → equipo → marca. El identificador interno de Team sigue siendo barberia; Solo no solicita administrador adicional ni otros profesionales.
+- Especialidad opcional, elección y texto libre «Otra», también para el dueño; se persiste el valor elegido, no una profesión inventada. Sin fotos de personas.
+- Marca: logo y foto local opcionales durante el alta. Se redimensionan y recodifican antes de transferirlos (128 kB y 300 kB máximos respectivamente), conservando el pipeline R2 existente. Se guarda primero el negocio; si falla una imagen, se muestra un aviso para completar desde la configuración de dueño sin repetir el alta.
+- SQL candidato business_media_initial_v52.sql aplicado en QA: solo master confirmado que creó el negocio en los últimos 30 min, ranura nunca publicada y plan activo. Revalida al publicar; no amplía permisos de lectura, reemplazo ni borrado. El dueño y administradores autorizados conservan reglas de siempre. No cambia el gateway ni sus secretos.
+- Enlaces clicables; al compilar QA se activa la URL /negocios/slug. La reserva pública, gestión por código, confirmación Auth y recursos web necesarios no exigen la contraseña de QA; master y agenda privada conservan el acceso QA y su inicio de sesión real. No se cambia la política de producción.
+- **Pendiente manual**: Authentication > URL Configuration en Supabase QA: Site URL https://temporu-booking-router-test.memopelayo.workers.dev ; Redirect URL exacta https://temporu-booking-router-test.memopelayo.workers.dev/alta/confirmacion.html. El error localhost viene de redirección de Auth; la página de destino ya existía. No guardar ni compartir contraseñas en el chat.
+- Validar en móvil tras despliegue: nuevo negocio ficticio, ambas imágenes, liga de cliente en incógnito, agenda con propietario. Shamala ya creado no cambia de oficio ni necesita duplicarse.
