@@ -85,8 +85,8 @@ for (const [id, sample] of Object.entries(samples)) {
   expect(blob.includes(sample.code), id + ' no trae el código');
   expect(blob.includes(url), id + ' no trae la liga');
   expect(urlHits >= 2, id + ' no tiene las dos ligas');
-  expect(mail.html.includes('Cambiar horario') && mail.html.includes('Cancelar cita'), id + ' no ofrece cambiar y cancelar');
-  expect(mail.html.includes('#F9F9F7') && mail.html.includes('#1B4332') && mail.html.includes('#E07A5F') && mail.html.includes('#D4AF6A'), id + ' no trae los colores');
+  expect(mail.html.includes('Cambiar horario o cancelar'), id + ' no ofrece cambiar y cancelar');
+  expect(mail.html.includes('#F9F9F7') && mail.html.includes('#1B4332') && mail.html.includes('#B08948') && !mail.html.includes('.webp'), id + ' no trae los colores');
   expect(mail.html.includes('Plus Jakarta Sans'), id + ' no trae la tipografía');
   expect(mail.html.includes('<i>WhatsApp</i>'), id + ' no marca WhatsApp');
   expect(mail.html.includes('viewport'), id + ' no está pensado para el teléfono');
@@ -97,18 +97,18 @@ for (const [id, sample] of Object.entries(samples)) {
     expect(blob.includes('4:00 p.m.') && blob.includes('4:45 p.m.'), 'barbería no arma la hora');
     expect(blob.includes('Beto') && blob.includes('Calle Ejemplo 120'), 'barbería no trae persona ni dirección');
     expect(blob.includes('+52 222 123 4567'), 'barbería no trae el WhatsApp');
-    expect(mail.html.includes('poses/barberia-confirmada.webp'), 'barbería no cambia la mascota');
+    expect(mail.html.includes('mascota-avisos-email.png') && mail.html.includes('logo-temporu-email.png'), 'barbería no cambia la mascota');
     expect(blob.includes('2 horas antes'), 'barbería no dice el plazo');
   }
   if (id === 'salon') {
     expect(blob.includes('Estilista'), 'salón no nombra a la estilista');
     expect(blob.includes('1 hora antes'), 'salón no dice el plazo de una hora');
-    expect(mail.html.includes('poses/salon-confirmada.webp'), 'salón no cambia la mascota');
+    expect(mail.html.includes('mascota-avisos-email.png') && mail.html.includes('logo-temporu-email.png'), 'salón no cambia la mascota');
   }
   if (id === 'unas') {
     expect(blob.includes('Manicurista'), 'uñas no nombra a la manicurista');
     expect(!blob.includes('·  ·'), 'uñas inventa una dirección');
-    expect(mail.html.includes('poses/unas-confirmada.webp'), 'uñas no cambia la mascota');
+    expect(mail.html.includes('mascota-avisos-email.png') && mail.html.includes('logo-temporu-email.png'), 'uñas no cambia la mascota');
     expect(blob.includes('$350'), 'uñas no trae el precio');
   }
 }

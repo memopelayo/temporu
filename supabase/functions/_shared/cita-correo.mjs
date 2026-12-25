@@ -41,7 +41,7 @@ const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 's
 const MON = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const CODE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/;
 const SECRET_KEYS = ['password', 'pass', 'contrasena', 'contraseña', 'clave', 'api_key', 'apikey'];
-const FONT = '\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif';
+const FONT = '\'Plus Jakarta Sans\',\'Segoe UI\',Helvetica,Arial,sans-serif';
 
 function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({
@@ -115,23 +115,8 @@ function asset(base, file) {
   return String(base || 'https://temporu.com/app/assets/brand').replace(/\/$/, '') + '/' + file;
 }
 
-function img(src, alt, width) {
-  return '<img src="' + esc(src) + '" alt="' + esc(alt) + '" width="' + width + '" style="width:' + width + 'px;max-width:100%;height:auto;display:block;border:0;margin:0 auto;">';
-}
-
-function button(href, label, bg) {
-  return '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 10px;"><tr>'
-    + '<td bgcolor="' + bg + '" align="center" style="border-radius:14px;">'
-    + '<a href="' + esc(href) + '" style="display:block;padding:16px 18px;font-family:' + FONT + ';font-size:16px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;">'
-    + esc(label) + '</a></td></tr></table>';
-}
-
-function detail(label, value) {
-  if (!value) return '';
-  return '<tr>'
-    + '<td style="padding:9px 0;border-bottom:1px solid #E6E4DF;font-family:' + FONT + ';font-size:13px;line-height:1.35;color:#8A8378;width:42%;vertical-align:top;">' + label + '</td>'
-    + '<td style="padding:9px 0 9px 12px;border-bottom:1px solid #E6E4DF;font-family:' + FONT + ';font-size:15px;line-height:1.35;font-weight:600;color:#162A22;vertical-align:top;">' + value + '</td>'
-    + '</tr>';
+function img(src, alt, width, height) {
+  return '<img src="' + esc(src) + '" alt="' + esc(alt) + '" width="' + width + '" height="' + height + '" bgcolor="#FFFFFF" style="width:' + width + 'px;height:auto;display:block;border:0;margin:0 auto;background:#FFFFFF;">';
 }
 
 function changeLine(hours) {
@@ -192,75 +177,85 @@ export function renderCitaEmail(input, options) {
   const preheader = (dateLabel ? dateLabel + ', ' + start + '. ' : '') + (code ? 'Tu código es ' + code + '.' : 'Aquí están los datos de tu cita.');
   const lead = 'Ya quedó apartada tu cita en ' + giro.place + '.';
 
+  const item = (label, value, last) => {
+    if (!value) return '';
+    return '<tr><td style="padding:12px 0;' + (last ? '' : 'border-bottom:1px solid #EAE7E1;') + '">'
+      + '<p style="margin:0 0 2px;font-family:' + FONT + ';font-size:12px;line-height:1.4;color:#8A8478;">' + label + '</p>'
+      + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.45;font-weight:500;color:#162A22;">' + value + '</p>'
+      + '</td></tr>';
+  };
+  const serviceLine = [esc(service), esc(duration), esc(price)].filter(Boolean).join(' · ');
   const rows = [
-    detail('Servicio', esc(service)),
-    detail('Día', esc(dateLabel)),
-    detail('Hora', esc(when)),
-    detail('Duración', esc(duration)),
-    detail(esc(cap(giro.staffOne)), esc(staff)),
-    detail('Precio', esc(price)),
-    detail('Dónde', esc(where)),
-    detail('A nombre de', esc(client)),
-    detail('Tu <i>WhatsApp</i>', esc(phone)),
-    detail('Tu correo', esc(email)),
-    businessPhone ? detail('<i>WhatsApp</i> del negocio', esc(businessPhone)) : '',
+    item('Fecha', esc(dateLabel)),
+    item('Hora', esc(when)),
+    item('Servicio', serviceLine),
+    item(esc(cap(giro.staffOne)), esc(staff)),
+    item('Dirección', esc(where)),
+    item('A nombre de', esc(client)),
+    item('Tu <i>WhatsApp</i>', esc(phone)),
+    item('Tu correo', esc(email)),
+    item('<i>WhatsApp</i> del negocio', esc(businessPhone), true),
   ].join('');
 
   const actions = url
-    ? button(url, 'Cambiar horario', '#1B4332')
-      + button(url, 'Cancelar cita', '#E07A5F')
-      + '<p style="margin:4px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.45;color:#5A5E5B;">Las dos abren la misma liga de tu cita. ' + esc(hoursLine) + '</p>'
-      + '<p style="margin:8px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.45;color:#5A5E5B;word-break:break-word;">' + esc(url).replace('?codigo=', '?<wbr>codigo=') + '</p>'
-    : '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.45;color:#5A5E5B;">Guarda tu código para cambiar el horario o cancelar.</p>';
+    ? '<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;"><tr>'
+      + '<td align="center" bgcolor="#1B4332" style="background:#1B4332;border-radius:10px;">'
+      + '<a href="' + esc(url) + '" style="display:inline-block;padding:13px 24px;font-family:' + FONT + ';font-size:15px;line-height:1.2;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">Cambiar horario o cancelar</a>'
+      + '</td></tr></table>'
+      + '<p style="margin:14px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:#6E7470;">' + esc(hoursLine) + '</p>'
+    : '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.45;color:#6E7470;">Guarda tu código para cambiar el horario o cancelar.</p>';
+  const fallback = url
+    ? '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#6E7470;">Si el botón no abre, copia este enlace en tu teléfono:</p>'
+      + '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#5A6B63;word-break:normal;overflow-wrap:normal;"><a href="' + esc(url) + '" style="color:#5A6B63;text-decoration:underline;text-decoration-color:#D5D1C9;">' + esc(url).replace(/([/:?#=&])/g, '$1<wbr>') + '</a></p>'
+    : '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#6E7470;">Este correo no pide contraseña.</p>';
 
   const html = '<!doctype html><html lang="es-MX"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<meta name="color-scheme" content="light">'
+    + '<meta name="color-scheme" content="light only">'
+    + '<meta name="supported-color-schemes" content="light only">'
     + '<title>' + esc(subject) + '</title>'
-    + '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,500;1,700&display=swap" rel="stylesheet">'
-    + '<style>@media only screen and (max-width:480px){.shell{width:100%!important}.px{padding-left:16px!important;padding-right:16px!important}.h1{font-size:26px!important}}</style>'
+    + '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">'
+    + '<style>:root{color-scheme:light only}@media only screen and (max-width:480px){.shell{width:100%!important}.px{padding-left:24px!important;padding-right:24px!important}}a{color:#5A6B63}</style>'
     + (opts.extraHead || '')
-    + '</head><body style="margin:0;padding:0;background:#F9F9F7;">'
+    + '</head><body style="margin:0;padding:0;background:#F9F9F7;-webkit-text-size-adjust:100%;">'
     + '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F9F9F7;">' + esc(preheader) + '</div>'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F9F9F7;margin:0;padding:0;">'
-    + '<tr><td align="center" style="padding:20px 12px;">'
-    + '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:28px;overflow:hidden;border:1px solid #E6E4DF;">'
-    + '<tr><td class="px" style="background:#1B4332;padding:26px 24px 12px;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>'
-    + '<td style="vertical-align:middle;">'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#D4AF6A;">Temporu · ' + esc(giro.label) + '</p>'
-    + '<h1 class="h1" style="margin:8px 0 0;font-family:' + FONT + ';font-size:28px;line-height:1.15;font-weight:500;color:#ffffff;">' + esc(business) + '</h1>'
-    + '</td>'
-    + '<td width="52" style="vertical-align:top;text-align:right;">'
-    + img(asset(base, 'app-icon-temporu-192.png'), 'Temporu', 44)
-    + '</td></tr></table>'
-    + '<p style="margin:12px 0 0;font-family:' + FONT + ';font-size:16px;line-height:1.45;color:#E4EFE8;">' + esc(lead) + '</p>'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;margin:0;padding:0;">'
+    + '<tr><td align="center" style="padding:28px 14px 20px;">'
+    + '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="width:100%;max-width:520px;background:#FFFFFF;border:1px solid #EAE7E1;border-radius:16px;">'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:30px 32px 22px;background:#FFFFFF;border-radius:16px 16px 0 0;">'
+    + img(asset(base, 'logo-temporu-email.png'), 'Temporu', 132, 41)
     + '</td></tr>'
-    + '<tr><td style="background:#1B4332;padding:8px 24px 0;"><div style="height:4px;background:#D4AF6A;border-radius:99px;line-height:4px;font-size:0;">&nbsp;</div></td></tr>'
-    + '<tr><td align="center" style="background:#F9F9F7;padding:16px 24px 4px;">'
-    + img(asset(base, giro.hero), giro.heroAlt, 148)
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:0 32px;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div></td></tr>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:28px 32px 0;background:#FFFFFF;">'
+    + img(asset(base, 'mascota-avisos-email.png'), giro.heroAlt, 100, 102)
     + '</td></tr>'
-    + '<tr><td class="px" style="padding:8px 24px 6px;">'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:18px;line-height:1.4;font-weight:600;color:#1B4332;">Hola' + (hello ? ', ' + esc(hello) : '') + '.</p>'
-    + '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:15px;line-height:1.5;color:#162A22;">Esto fue lo que elegiste. Guarda tu código: con él cambias el horario o cancelas desde el teléfono.</p>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 32px 0;background:#FFFFFF;">'
+    + '<p style="margin:0 0 8px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Cita confirmada</p>'
+    + '<h1 style="margin:0;font-family:' + FONT + ';font-size:23px;line-height:1.28;font-weight:600;letter-spacing:-0.02em;color:#162A22;">' + esc(subject) + '</h1>'
     + '</td></tr>'
-    + '<tr><td class="px" style="padding:8px 24px 8px;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F9F9F7;border:1px solid #E6E4DF;border-radius:18px;">'
-    + '<tr><td style="padding:14px 16px 6px;">'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#D4AF6A;">Tu cita</p>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:12px 36px 0;background:#FFFFFF;">'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:#33413B;">Hola' + (hello ? ', ' + esc(hello) : '') + '. ' + esc(lead) + ' Esto fue lo que elegiste.</p>'
+    + '</td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:24px 32px 0;background:#FFFFFF;">'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FCFCFA" style="background:#FCFCFA;border:1px solid #EAE7E1;border-radius:12px;">'
+    + '<tr><td style="padding:6px 18px 4px;">'
     + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + rows + '</table>'
+    + '</td></tr>'
+    + '<tr><td align="center" style="padding:4px 18px 18px;">'
+    + '<div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;margin:0 0 14px;">&nbsp;</div>'
+    + '<p style="margin:0 0 4px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Tu código</p>'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:20px;line-height:1.3;font-weight:600;letter-spacing:0.16em;color:#1B4332;">' + esc(code) + '</p>'
+    + '</td></tr></table></td></tr>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:24px 32px 0;background:#FFFFFF;">' + actions + '</td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div></td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:16px 32px 28px;background:#FFFFFF;border-radius:0 0 16px 16px;">' + fallback + '</td></tr>'
+    + '</table>'
+    + '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:520px;">'
+    + '<tr><td align="center" style="padding:22px 16px 8px;">'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.5;letter-spacing:0.01em;color:#8A8F8B;">Temporu · Agenda para negocios</p>'
+    + '<p style="margin:3px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.5;color:#8A8F8B;"><a href="mailto:hola@temporu.com" style="color:#8A8F8B;text-decoration:none;">hola@temporu.com</a></p>'
     + '</td></tr></table>'
-    + '</td></tr>'
-    + '<tr><td class="px" style="padding:8px 24px 8px;">'
-    + '<p style="margin:0 0 4px;font-family:' + FONT + ';font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#D4AF6A;text-align:center;">Tu código</p>'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:22px;line-height:1.3;font-weight:700;letter-spacing:0.12em;color:#1B4332;text-align:center;">' + esc(code) + '</p>'
-    + '</td></tr>'
-    + '<tr><td class="px" style="padding:4px 24px 22px;">' + actions + '</td></tr>'
-    + '<tr><td align="center" class="px" style="padding:8px 24px 26px;background:#F9F9F7;">'
-    + img(asset(base, 'logo-temporu-verde.webp'), 'Temporu', 112)
-    + '<p style="margin:8px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.4;color:#8E928F;">Hecho con Temporu. Este correo no pide contraseña.</p>'
-    + '</td></tr>'
-    + '</table></td></tr></table></body></html>';
+    + '</td></tr></table></body></html>';
 
   const text = [
     subject,
