@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createInitialPassword, parseSetup, setupRedirect } from '../app/js/initial-password.js';
 import { passwordRules } from '../app/js/auth.js';
+import { supabaseConfig } from '../app/js/data/config.js';
 
 const origin = 'https://temporu-booking-router-test.memopelayo.workers.dev';
 const config = { url: 'https://rtvtfhdwfemyjfqjpnrm.supabase.co', anonKey: 'sb_publishable_fake_test' };
@@ -10,6 +12,13 @@ test('initial password setup is bound to matching project origin', () => {
   assert.equal(setupRedirect(config, origin), origin + '/alta/confirmacion.html');
   assert.throws(() => setupRedirect(config, 'https://temporu.com'));
   assert.throws(() => setupRedirect({ ...config, anonKey: 'sb_secret_fake' }, origin));
+  assert.equal(setupRedirect(supabaseConfig, 'https://temporu.com'), 'https://temporu.com/alta/confirmacion.html');
+});
+
+test('QA static sources keep the production Supabase project only in config.js', () => {
+  for (const file of ['app/js/initial-password.js', 'app/js/password-recovery.js', 'app/js/auth-origin.js']) {
+    assert.equal(readFileSync(new URL('../' + file, import.meta.url), 'utf8').includes('akykvhposjgtfuferewp'), false);
+  }
 });
 
 test('parse signup, invite and recovery hashes; ignore idle confirmation pages', () => {

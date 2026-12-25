@@ -11,6 +11,7 @@ on:
       - 'tests/temporu-runtime.test.mjs'
       - 'tests/password-recovery.test.mjs'
       - 'tests/initial-password.test.mjs'
+      - 'app/js/auth-origin.js'
       - 'tests/qa-email-allowlist.test.mjs'
       - 'tests/alta-password.test.mjs'
 permissions:
