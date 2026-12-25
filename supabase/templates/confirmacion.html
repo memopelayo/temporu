@@ -1,34 +1,64 @@
-<!-- Este archivo no se usa. El proyecto Free no deja cambiar la plantilla,
-     y el alta espera el enlace que Supabase ya manda. No pegarlo en el dashboard. -->
 <!doctype html>
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tu código de Temporu</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>Confirma tu cuenta de Temporu</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: light only; }
+  @media only screen and (max-width:480px) {
+    .shell { width:100% !important; }
+    .px { padding-left:24px !important; padding-right:24px !important; }
+  }
+  a { color:#5A6B63; }
+</style>
 </head>
-<body style="margin:0;padding:0;background:#F9F9F7;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Tu código numérico para confirmar el correo. No es un enlace.</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F9F9F7;">
-<tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border:1px solid #E6E4DF;border-radius:28px;">
-<tr><td style="background:#1B4332;padding:28px 28px 22px;">
-<p style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',sans-serif;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#D4AF6A;">Temporu</p>
-<h1 style="margin:10px 0 0;font-family:'Plus Jakarta Sans','Segoe UI',sans-serif;font-size:28px;line-height:1.2;font-weight:500;color:#ffffff;">Tu código</h1>
-<p style="margin:12px 0 0;font-family:'Plus Jakarta Sans','Segoe UI',sans-serif;font-size:16px;line-height:1.5;color:#E4EFE8;">Para confirmar {{ .Email }}. Díctalo en la pantalla de alta. No abras ningún enlace.</p>
+<body style="margin:0;padding:0;background:#F9F9F7;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F9F9F7;">Confirma tu correo y elige la contraseña de tu cuenta desde tu teléfono.</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;margin:0;padding:0;">
+<tr><td align="center" style="padding:28px 14px 20px;">
+<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="width:100%;max-width:520px;background:#FFFFFF;border:1px solid #EAE7E1;border-radius:16px;">
+<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:30px 32px 22px;background:#FFFFFF;border-radius:16px 16px 0 0;">
+<img src="https://temporu-booking-router-test.memopelayo.workers.dev/app/assets/brand/logo-temporu-email.png" alt="Temporu" width="132" height="41" bgcolor="#FFFFFF" style="width:132px;height:auto;display:block;border:0;margin:0 auto;background:#FFFFFF;">
 </td></tr>
-<tr><td style="background:#1B4332;padding:0 28px;"><div style="height:4px;background:#D4AF6A;line-height:4px;font-size:0;">&nbsp;</div></td></tr>
-<tr><td align="center" style="padding:28px 28px 8px;background:#F9F9F7;">
-<img src="https://temporu.com/app/assets/brand/poses/general-avisos.webp" alt="Mascota de Temporu" width="140" style="width:140px;height:auto;display:block;border:0;margin:0 auto;">
+<tr><td class="px" bgcolor="#FFFFFF" style="padding:0 32px;background:#FFFFFF;">
+<div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div>
 </td></tr>
-<tr><td align="center" style="padding:8px 28px 28px;">
-<p style="margin:0 0 8px;font-family:'Plus Jakarta Sans','Segoe UI',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#D4AF6A;">Código</p>
-<p style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',sans-serif;font-size:40px;line-height:1.2;font-weight:700;letter-spacing:0.28em;color:#1B4332;padding-left:0.28em;">{{ .Token }}</p>
-<p style="margin:16px 0 0;font-family:'Plus Jakarta Sans','Segoe UI',sans-serif;font-size:14px;line-height:1.5;color:#5A5E5B;">Caduca pronto. Si no pediste este código, ignora el correo.</p>
+<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:28px 32px 0;background:#FFFFFF;">
+<img src="https://temporu-booking-router-test.memopelayo.workers.dev/app/assets/brand/mascota-avisos-email.png" alt="Mascota de Temporu" width="100" height="102" bgcolor="#FFFFFF" style="width:100px;height:auto;display:block;border:0;margin:0 auto;background:#FFFFFF;">
 </td></tr>
-<tr><td align="center" style="padding:0 28px 28px;background:#F9F9F7;">
-<img src="https://temporu.com/app/assets/brand/logo-temporu-verde.webp" alt="Temporu" width="120" style="width:120px;height:auto;display:block;border:0;margin:0 auto;">
+<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 32px 0;background:#FFFFFF;">
+<p style="margin:0 0 8px;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Bienvenida</p>
+<h1 style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:23px;line-height:1.28;font-weight:600;letter-spacing:-0.02em;color:#162A22;">Confirma tu cuenta</h1>
+</td></tr>
+<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:12px 36px 0;background:#FFFFFF;">
+<p style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#33413B;">Tu cuenta de Temporu está casi lista. Abre el enlace en tu teléfono para confirmar tu correo y elegir tu contraseña. Nadie más la ve.</p>
+</td></tr>
+<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:24px 32px 0;background:#FFFFFF;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;">
+<tr><td align="center" bgcolor="#1B4332" style="background:#1B4332;border-radius:10px;">
+<a href="{{ .SiteURL }}/alta/confirmacion.html#type=signup&amp;token_hash={{ .TokenHash }}" style="display:inline-block;padding:13px 24px;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.2;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">Confirmar y crear mi contraseña</a>
+</td></tr>
+</table>
+</td></tr>
+<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:18px 36px 0;background:#FFFFFF;">
+<p style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.55;color:#6E7470;">Si no solicitaste esta cuenta, puedes ignorar este correo. Temporu nunca te pide tu contraseña por correo ni por mensaje.</p>
+</td></tr>
+<tr><td class="px" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;">
+<div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div>
+</td></tr>
+<tr><td class="px" bgcolor="#FFFFFF" style="padding:16px 32px 28px;background:#FFFFFF;border-radius:0 0 16px 16px;">
+<p style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.55;color:#6E7470;">Si el botón no abre, copia este enlace en tu teléfono:</p>
+<p style="margin:6px 0 0;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.55;color:#5A6B63;word-break:normal;overflow-wrap:normal;"><a href="{{ .SiteURL }}/alta/confirmacion.html#type=signup&amp;token_hash={{ .TokenHash }}" style="color:#5A6B63;text-decoration:underline;text-decoration-color:#D5D1C9;">{{ .SiteURL }}/<wbr>alta/<wbr>confirmacion.<wbr>html#<wbr>type=<wbr>signup&amp;<wbr>token_<wbr>hash=<wbr>{{ .TokenHash }}</a></p>
+</td></tr>
+</table>
+<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:520px;">
+<tr><td align="center" style="padding:22px 16px 8px;">
+<p style="margin:0;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;letter-spacing:0.01em;color:#8A8F8B;">Temporu · Agenda para negocios</p>
+<p style="margin:3px 0 0;font-family:'Plus Jakarta Sans','Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8A8F8B;"><a href="mailto:hola@temporu.com" style="color:#8A8F8B;text-decoration:none;">hola@temporu.com</a></p>
 </td></tr>
 </table>
 </td></tr>
