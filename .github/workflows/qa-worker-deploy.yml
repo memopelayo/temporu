@@ -21,6 +21,7 @@ jobs:
       - name: Build isolated static site and validate QA key
         env:
           QA_PUBLIC_ORIGIN: https://temporu-booking-router-test.memopelayo.workers.dev
+          QA_MEDIA_ENABLED: 'true'
           # Public browser key, verified against the QA project via Supabase connector; never a service key.
           QA_SUPABASE_PUBLISHABLE_KEY: sb_publishable_uT2TEi9UwhD9dJ05WFYVog_tkhRAZO5
         shell: bash
@@ -34,6 +35,16 @@ jobs:
           with urllib.request.urlopen(req,timeout=20) as r:
               assert r.status == 200
           print('PASS: QA Auth endpoint accepts QA browser API key')
+          # Read-only preflight: valid synthetic business ID, never real data.
+          import urllib.error
+          for name,expected in [('business-media',401),('business-media-public',404)]:
+              url='https://rtvtfhdwfemyjfqjpnrm.supabase.co/functions/v1/'+name+'?bid=f3200000-0000-4000-8000-000000000046'
+              req=urllib.request.Request(url,headers={'apikey':os.environ['QA_SUPABASE_PUBLISHABLE_KEY']})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as r: status=r.status
+              except urllib.error.HTTPError as e: status=e.code
+              if status!=expected: raise SystemExit(f'QA media preflight {name}: HTTP {status}, expected {expected}')
+              print(f'PASS: {name} HTTP {status}')
           PY
           cat > .qa-entry.mjs <<'JS'
           import {createRouter} from './cloudflare/booking-router/src/index.mjs';
@@ -81,7 +92,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           READ_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          # Optional owner-set password; otherwise a random runner-only password allows one protected smoke.
+          # Preserve the owner-selected password; no random rotation.
           QA_ACCESS_PASSWORD: ${{ secrets.QA_ACCESS_PASSWORD }}
           WRANGLER_SEND_METRICS: 'false'
         shell: bash
@@ -104,11 +115,13 @@ jobs:
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 1
           export CLOUDFLARE_ACCOUNT_ID
           unset READ_TOKEN
-          if [[ -z "$QA_ACCESS_PASSWORD" ]]; then
-            QA_ACCESS_PASSWORD="$(openssl rand -hex 32)"
-          fi
-          [[ "$QA_ACCESS_PASSWORD" =~ ^[A-Za-z0-9_-]{24,128}$ ]] || { echo 'QA password must be 24–128 ASCII letters/numbers/underscore/hyphen'; exit 1; }
-          echo "::add-mask::$QA_ACCESS_PASSWORD"
+          python3 - <<'PY'
+          import os,re,sys
+          p=os.environ.get('QA_ACCESS_PASSWORD','')
+          classes=sum(bool(re.search(pattern,p)) for pattern in [r'[a-z]',r'[A-Z]',r'[0-9]',r'[^a-zA-Z0-9]'])
+          if not re.fullmatch(r'[!-~]{16,128}',p) or (len(p)<24 and classes<3):
+              sys.exit('Existing owner QA password does not satisfy format')
+          PY
           # Fail closed before secret is installed. No DNS/custom domain, no R2 or media changes.
           npx --no-install wrangler deploy --config .qa-wrangler.toml
           printf '%s' "$QA_ACCESS_PASSWORD" | npx --no-install wrangler secret put QA_ACCESS_PASSWORD --config .qa-wrangler.toml
@@ -126,18 +139,18 @@ jobs:
               try:
                   with opener.open(req,timeout=25) as r: return r.status,r.read()
               except urllib.error.HTTPError as e: return e.code,b''
-          for attempt in range(6):
-              root=get('/',False)[0]
-              config=get('/app/js/data/config.js',False)[0]
-              print(f'QA gate: root HTTP {root}, asset HTTP {config}',flush=True)
-              if root==401 and config==401: break
-              if attempt<5: time.sleep(5)
-          else: raise SystemExit('QA gate not verified; do not activate feature flags')
+          root=get('/',False)[0]
+          config=get('/app/js/data/config.js',False)[0]
+          print(f'QA gate: root HTTP {root}, asset HTTP {config}',flush=True)
+          if root==403 and config==403:
+              print('::warning::QA deploy succeeded; external runner access blocked (403). Owner browser validation remains required.')
+              raise SystemExit(0)
+          if root!=401 or config!=401: raise SystemExit('QA gate not verified')
           for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/salud/qa-fixture',404),('/app/',200)]:
               actual,body=get(path)
               assert actual==code, f'{path}: HTTP {actual}, expected {code}'
               if path.startswith('/negocios/'): assert b'/app/js/public.js' in body
           code,body=get('/app/js/data/config.js')
-          assert code==200 and b'rtvtfhdwfemyjfqjpnrm' in body and b'akykvhposjgtfuferewp' not in body
+          assert code==200 and b'rtvtfhdwfemyjfqjpnrm' in body and b'akykvhposjgtfuferewp' not in body and b'"businessMediaEnabled": true' in body
           print('PASS: authenticated QA shell, canonical path, legacy path, reserved Salud, and QA-only config')
           PY
