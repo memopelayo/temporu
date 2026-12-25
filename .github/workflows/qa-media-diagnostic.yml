@@ -1,0 +1,41 @@
+name: Temporu QA media diagnostic
+on:
+  push:
+    branches: [desarrollo/team-test]
+    paths: ['.github/workflows/qa-media-diagnostic.yml']
+permissions: {}
+jobs:
+  diagnostic:
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/team-test'
+    environment: temporu-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: One authenticated QA diagnostic; no deploy
+        env:
+          MEDIA_INTERNAL_SECRET: ${{ secrets.MEDIA_INTERNAL_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,sys
+          secret=os.environ.get('MEDIA_INTERNAL_SECRET','')
+          if len(secret)<32: sys.exit('Secret missing')
+          url='https://rtvtfhdwfemyjfqjpnrm.supabase.co/functions/v1/temporu-media-qa-smoke'
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          req=urllib.request.Request(url,method='POST',data=b'{}',headers={'Authorization':'Bearer '+secret,'Content-Type':'application/json'})
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(req,timeout=65) as r: status=r.status; result=json.load(r)
+          except urllib.error.HTTPError as e:
+              status=e.code
+              try: result=json.loads(e.read(1000))
+              except Exception: result={}
+          except Exception: sys.exit('FAIL: network to QA diagnostic')
+          stage=result.get('stage') if isinstance(result,dict) else None
+          if stage not in {'unavailable','method','auth','worker_gate','worker_put','worker_get','image_validation','network','pass'}: stage='unknown'
+          print(f'QA HTTP {status}, stage {stage}')
+          if stage in {'worker_gate','worker_put','worker_get'} and isinstance(result.get('status'),int): print(f'Worker HTTP {result["status"]}')
+          observed=result.get('observed')
+          if observed in {'non_worker_response','not_found','unauthorized','unavailable','invalid_image','invalid_media_type','processing_failed','unsafe_output','invalid_output','upload_expired','cannot_optimize'}:print('Worker diagnostic: '+observed)
+          if status!=200 or stage!='pass': sys.exit(1)
+          print(f'PASS: real synthetic WebP recovered ({int(result["bytes"])} bytes, {int(result["width"])}x{int(result["height"])} px)')
+          PY
