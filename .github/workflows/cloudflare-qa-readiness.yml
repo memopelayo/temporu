@@ -60,5 +60,16 @@ jobs:
           print("PASS: Workers list access")
           get(base + "/r2/buckets?name_contains=temporu&per_page=100", "R2 list")
           print("PASS: R2 bucket list access")
+          for name in ("temporu-media-test", "temporu-qa-backups"):
+              path = base + "/r2/buckets/" + name
+              bucket = get(path, name + " metadata").get("result", {})
+              if bucket.get("name") != name or bucket.get("storage_class") != "Standard":
+                  sys.exit(f"FAIL: {name}: expected Standard bucket")
+              print(f"PASS: {name} exists, Standard")
+              managed = get(path + "/domains/managed", name + " managed domain").get("result", {})
+              custom = get(path + "/domains/custom", name + " custom domains").get("result", {})
+              if managed.get("enabled") is not False or custom.get("domains") != []:
+                  sys.exit(f"FAIL: {name}: expected no public domains")
+              print(f"PASS: {name}: no public domains")
           print("Read-only connection verified; no resources created or changed.")
           PY
