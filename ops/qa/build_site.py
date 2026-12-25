@@ -24,6 +24,9 @@ TEXT = {'.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg'}
 def build(target):
     origin = os.environ.get('QA_PUBLIC_ORIGIN', '')
     key = os.environ.get('QA_SUPABASE_PUBLISHABLE_KEY', '')
+    media_flag = os.environ.get('QA_MEDIA_ENABLED', 'false')
+    if media_flag not in ('true', 'false'):
+        raise ValueError('QA_MEDIA_ENABLED must be true or false')
     if not re.fullmatch(r'https://temporu-booking-router-test\.[a-z0-9-]+\.workers\.dev', origin):
         raise ValueError('Expected the named QA Worker hostname, not production')
     if not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]{16,}', key):
@@ -50,7 +53,7 @@ def build(target):
                 original = src.read_text()
                 if key in original:
                     raise ValueError('Refusing key already in source production configuration')
-                dest.write_text('export const supabaseConfig = ' + json.dumps({'businessMediaEnabled': False, 'url': QA_URL, 'anonKey': key}, indent=2) + ';\n')
+                dest.write_text('export const supabaseConfig = ' + json.dumps({'businessMediaEnabled': media_flag == 'true', 'url': QA_URL, 'anonKey': key}, indent=2) + ';\n')
             elif path.suffix.lower() in TEXT:
                 value = src.read_text().replace(PROD_ORIGIN, origin)
                 if PROD_PROJECT in value:
