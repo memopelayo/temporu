@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { temporuRuntime, bookingUrl, signupResendArgs, deliveryFlag } from '../supabase/functions/_shared/temporu-runtime.mjs';
+import { temporuRuntime, bookingUrl, signupResendArgs, deliveryFlag, deliveryAllowed } from '../supabase/functions/_shared/temporu-runtime.mjs';
 import {renderCitaEmail} from '../supabase/functions/_shared/cita-correo.mjs';
 const qa=temporuRuntime('https://rtvtfhdwfemyjfqjpnrm.supabase.co');
 const prod=temporuRuntime('https://akykvhposjgtfuferewp.supabase.co');
 test('QA ignores accidental email and clean-link enablement; no request-controlled origin',()=>{
  assert.equal(deliveryFlag(qa,'true'),false);
+ assert.equal(deliveryAllowed(qa,'true','cliente@ejemplo.com',''),false);
  assert.equal(bookingUrl(qa,'salon especial',true),qa.origin+'/reservar.html?n=salon%20especial');
  assert.equal(signupResendArgs(qa,'fixture@example.invalid').options.emailRedirectTo,qa.origin+'/alta/confirmacion.html');
 });

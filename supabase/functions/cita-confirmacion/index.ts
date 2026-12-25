@@ -21,7 +21,7 @@ import { renderCitaEmail } from '../_shared/cita-correo.mjs';
 import { citaSendPlan, deliverCitaEmail } from '../_shared/cita-envio.mjs';
 import { corsOk, json } from '../_shared/http.js';
 
-import { temporuRuntime, deliveryFlag } from '../_shared/temporu-runtime.mjs';
+import { temporuRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
 
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/;
 
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
   if (loaded.error) return json({ ok: true, sent: false, reason: 'not_configured' });
 
   const env = {
-    CITA_EMAIL_ENABLED: deliveryFlag(runtime, Deno.env.get('CITA_EMAIL_ENABLED')) ? 'true' : 'false',
+    CITA_EMAIL_ENABLED: deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, Deno.env.get('QA_EMAIL_ALLOWLIST')) ? 'true' : 'false',
     BREVO_API_KEY: Deno.env.get('BREVO_API_KEY') || '',
     BREVO_SENDER_EMAIL: Deno.env.get('BREVO_SENDER_EMAIL') || '',
     BREVO_SENDER_NAME: Deno.env.get('BREVO_SENDER_NAME') || '',

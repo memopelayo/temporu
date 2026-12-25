@@ -338,7 +338,6 @@ export function createSupabaseAdapter(config) {
     const client = await ensure();
     const body = { action: action };
     if (payload && payload.email) body.email = String(payload.email).trim().toLowerCase();
-    if (action === 'start' && payload && typeof payload.password === 'string') body.password = payload.password;
     const { data, error } = await client.functions.invoke('alta-cliente', { body });
     const parsed = await readFunction(data, error);
     if (error && functionMissing(error, parsed)) {
@@ -359,6 +358,7 @@ export function createSupabaseAdapter(config) {
       email: parsed.email || body.email || '',
       pending: !!parsed.pending,
       confirmed: !!parsed.confirmed,
+      passwordPending: !!parsed.passwordPending,
       passwordChanged: parsed.passwordChanged,
     };
   }

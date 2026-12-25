@@ -19,7 +19,7 @@ import { renderResumenEmail } from '../_shared/resumen-correo.mjs';
 import { corsOk, json } from '../_shared/http.js';
 import { requireMaster } from '../_shared/master.js';
 
-import { temporuRuntime, bookingUrl, deliveryFlag } from '../_shared/temporu-runtime.mjs';
+import { temporuRuntime, bookingUrl, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
 });
 
 async function deliverResumen(mail, to, runtime) {
-  if (!deliveryFlag(runtime, Deno.env.get('RESUMEN_EMAIL_ENABLED'))) {
+  if (!deliveryAllowed(runtime, Deno.env.get('RESUMEN_EMAIL_ENABLED'), to, Deno.env.get('QA_EMAIL_ALLOWLIST'))) {
     return { sent: false, reason: 'not_configured' };
   }
   const brevoKey = Deno.env.get('BREVO_API_KEY') || '';
@@ -121,7 +121,7 @@ async function sendResend(mail, to, apiKey, from) {
 async function loadBusiness(admin, businessId, masterId, runtime) {
   const businessRes = await admin
     .from('businesses')
-    .select('id, name, slug, giro_id, address, hours, created_by')
+    .select('id, name, slug, giro_id, address, hours, created_by, plan')
     .eq('id', businessId)
     .maybeSingle();
   if (businessRes.error || !businessRes.data) {
@@ -160,6 +160,7 @@ async function loadBusiness(admin, businessId, masterId, runtime) {
   return {
     payload: {
       giroId: business.giro_id,
+      planId: business.plan,
       name: business.name,
       email,
       address: business.address || '',

@@ -31,3 +31,30 @@ export function signupResendArgs(runtime, email) {
 export function deliveryFlag(runtime, flag) {
   return !!runtime?.deliveryEnabled && flag === 'true';
 }
+
+export function parseEmailAllowlist(raw) {
+  return String(raw || '')
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => item.length > 0 && item.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item));
+}
+
+export function recipientAllowlisted(email, rawAllowlist) {
+  const needle = String(email || '').trim().toLowerCase();
+  if (!needle) return false;
+  return parseEmailAllowlist(rawAllowlist).includes(needle);
+}
+
+// QA keeps deliveryEnabled false. Allowlisted test recipients may still receive
+// alta-resumen / cita-confirmacion when the enable flag and provider secrets are set.
+export function deliveryAllowed(runtime, flag, email, rawAllowlist) {
+  if (!runtime || flag !== 'true') return false;
+  if (runtime.kind === 'production') return runtime.deliveryEnabled === true;
+  if (runtime.kind === 'qa') return recipientAllowlisted(email, rawAllowlist);
+  return false;
+}
+
+export function recoveryRedirectTo(runtime) {
+  if (!runtime) throw new Error('Unknown Temporu project');
+  return runtime.origin + '/alta/recuperar.html';
+}

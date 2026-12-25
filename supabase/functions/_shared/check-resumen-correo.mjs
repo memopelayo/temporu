@@ -26,6 +26,7 @@ const samples = {
       { name: 'Corte y barba', durationMin: 70, price: 280 },
       { name: 'Arreglo de barba', durationMin: 30, price: 130 },
     ],
+    planId: 'barberia',
     ownerUrl: 'https://temporu.com/app/?n=navaja-norte',
     bookUrl: 'https://temporu.com/reservar.html?n=navaja-norte',
   },
@@ -84,12 +85,16 @@ for (const [id, sample] of Object.entries(samples)) {
   expect(blob.includes(sample.bookUrl), id + ' no trae la liga de clientes');
   expect(blob.includes('lo puedes editar después'), id + ' no dice que se puede editar');
   expect(blob.includes('La contraseña no va en este correo'), id + ' no aclara que la contraseña no va');
+  expect(blob.includes('creaste en tu teléfono'), id + ' no dice que la contraseña se crea en el teléfono');
+  expect(mail.html.includes('viewport'), id + ' no está pensado para el teléfono');
   expect(mail.html.includes('#F9F9F7') && mail.html.includes('#1B4332') && mail.html.includes('#E07A5F') && mail.html.includes('#D4AF6A'), id + ' no trae los colores');
   expect(mail.html.includes('Plus Jakarta Sans'), id + ' no trae la tipografía');
   if (id === 'barberia') {
     expect(blob.includes('barberos'), 'barbería no nombra barberos');
     expect(blob.includes('Beto') && blob.includes('Chucho'), 'barbería no lista al equipo');
     expect(blob.includes('Calle Ejemplo 120'), 'barbería no trae la dirección');
+    expect(blob.includes('Plan: Equipo'), 'barbería no nombra el plan Equipo');
+    expect(!blob.includes('Plan: barberia'), 'barbería no debe mostrar el id interno del plan');
     expect(mail.html.includes('poses/barberia-selector.webp'), 'barbería no cambia la mascota');
     expect(mail.html.includes('poses/barberia-confirmada.webp'), 'barbería no trae la segunda pose');
   }

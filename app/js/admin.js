@@ -4,10 +4,10 @@
  * Con Supabase, el master entra, registra al cliente en esta misma pantalla
  * y el negocio queda a nombre de esa cuenta, no de la master.
  */
-import { mailNoteHtml, mountPassRules, renderCuenta, renderNoMaster } from './alta-cuenta.js';
+import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
-import { passwordRuleMessage, passwordRules, promptAuth, showBlocked } from './auth.js';
+import { promptAuth, showBlocked } from './auth.js';
 import { createData } from './data/index.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { mascotHtml } from './brand.js';
@@ -300,7 +300,6 @@ function render() {
   if (mode === 'cliente') {
     applyTheme(GIROS[0], null);
     app.innerHTML = renderCuenta(cuentaPhase, cuentaEmail);
-    if (cuentaPhase === 'datos') mountPassRules(document.getElementById('client-pass'));
     document.title = 'Temporu · Alta';
     return;
   }
@@ -835,7 +834,7 @@ function beginWait() {
         return;
       }
       if (res && res.confirmed && res.userId) {
-        advanceConfirmed(res, 'Correo confirmado. Seguimos con el negocio.');
+        advanceConfirmed(res, 'Correo confirmado y contraseña lista. Seguimos con el negocio.');
         return;
       }
       if (res && res.ok === false && res.message) showErr(res.message);
@@ -871,18 +870,13 @@ function emailOk(email) {
 async function sendLink() {
   if (cuentaBusy) return;
   const emailInput = document.getElementById('client-email');
-  const passInput = document.getElementById('client-pass');
   const email = (emailInput && emailInput.value || '').trim();
-  const password = passInput ? passInput.value || '' : '';
   if (!emailOk(email)) { showErr('Escribe un correo válido.'); return; }
-  const rules = passwordRules(password);
-  if (!rules.length || !rules.upper) { showErr(passwordRuleMessage(rules)); return; }
   cuentaBusy = true;
   const button = document.querySelector('[data-testid="send-link"]');
   if (button) button.setAttribute('disabled', 'disabled');
   try {
-    const res = await data.provisionClient('start', { email, password });
-    if (passInput) passInput.value = '';
+    const res = await data.provisionClient('start', { email });
     if (!res || !res.ok) {
       showErr((res && res.message) || 'No se pudo mandar el correo.');
       return;
@@ -896,12 +890,11 @@ async function sendLink() {
       return;
     }
     beginWait();
-    toast('Listo el correo. Que abra el enlace.');
+    toast('Listo el correo. Que lo abra en su teléfono.');
   } catch (err) {
     showErr(err.message || 'No se pudo mandar el correo.');
   } finally {
     cuentaBusy = false;
-    if (passInput && document.body.contains(passInput)) passInput.value = '';
     if (button && document.body.contains(button)) button.removeAttribute('disabled');
   }
 }
