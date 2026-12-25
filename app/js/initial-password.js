@@ -1,17 +1,12 @@
 // Isolated Supabase Auth client for the client's own phone.
 // Never use or replace the master or owner session.
+import { boundAuthOrigin } from './auth-origin.js';
+
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
-const ORIGINS = Object.freeze({
-  'https://rtvtfhdwfemyjfqjpnrm.supabase.co': 'https://temporu-booking-router-test.memopelayo.workers.dev',
-  'https://akykvhposjgtfuferewp.supabase.co': 'https://temporu.com',
-});
 const SETUP_TYPES = new Set(['signup', 'invite', 'recovery', 'email']);
 
 export function setupRedirect(config, origin) {
-  if (ORIGINS[config?.url] !== origin || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.anonKey || '')) {
-    throw new Error('Entorno no disponible.');
-  }
-  return origin + '/alta/confirmacion.html';
+  return boundAuthOrigin(config, origin) + '/alta/confirmacion.html';
 }
 
 export function parseSetup(hash) {
