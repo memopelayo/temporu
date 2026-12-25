@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../cloudflare/booking-router/src/qa-entry.mjs';
+const host='https://temporu-booking-router-test.memopelayo.workers.dev';
+test('QA protects every route, supports old and canonical links, and reserves Salud',async()=>{
+ const calls=[];
+ const env={QA_ACCESS_PASSWORD:'synthetic-test-only',ASSETS:{fetch:async req=>{
+   calls.push({url:req.url,auth:req.headers.get('authorization')});
+   return new Response(req.method==='HEAD'?null:'<html>booking</html>',{headers:{'content-type':'text/html'}});
+ }}};
+ const req=(path,auth=true,method='GET')=>new Request(host+path,{method,headers:auth?{authorization:'Basic '+btoa('qa:'+env.QA_ACCESS_PASSWORD)}:{}});
+ for(const path of ['/','/negocios/salon-qa','/salon-qa','/app/js/data/config.js'])assert.equal((await worker.fetch(req(path,false),env)).status,401);
+ assert.equal(calls.length,0);
+ const old=await worker.fetch(req('/salon-qa?ignored=1'),env);
+ assert.equal(old.status,302);assert.equal(old.headers.get('location'),'/reservar.html?n=salon-qa');
+ assert.equal((await worker.fetch(req('/app'),env)).headers.get('location'),'/app/');
+ assert.equal((await worker.fetch(req('/salud/salon-qa'),env)).status,404);
+ assert.equal((await worker.fetch(req('/negocios/salon-qa'),env)).status,200);
+ assert.equal((await worker.fetch(req('/reservar.html?n=salon-qa'),env)).status,200);
+ assert.equal((await worker.fetch(req('/',true,'HEAD'),env)).body,null);
+ assert.equal((await worker.fetch(req('/salon-qa',true,'POST'),env)).status,405);
+ assert(calls.every(c=>c.auth===null));
+ assert.equal((await worker.fetch(new Request('https://temporu.com/negocios/salon-qa'),env)).status,404);
+});

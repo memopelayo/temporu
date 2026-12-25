@@ -63,7 +63,7 @@ export function renderSettings({record,perms=new Set(),mode=null,draft=null,logo
    (draft.action==='attach'?'<p class="sub">Nuevo logo seleccionado. Se sube únicamente al guardar.</p>':'')+(draft.action==='detach'?'<p class="sub">Se quitará el logo de la página al guardar.</p>':'')+
    (!mediaEnabled&&(record.brand.hasLogo||draft.action==='attach')?btn('Quitar logo','data-tb-detach','outline'):'')+
    (!mediaEnabled&&draft.action!=='keep'?btn('Conservar logo original','data-tb-keep','ghost'):'')+
-   '<p class="helper">La imagen se optimiza automáticamente en el teléfono antes de subirla. El logo es público; no subas imágenes privadas.</p>'+
+   (mediaEnabled?'':'<p class="helper">La imagen se optimiza automáticamente en el teléfono antes de subirla. El logo es público; no subas imágenes privadas.</p>')+
    btn('Guardar marca','data-tb-brand-save','primary')+btn('Cancelar','data-tb-list'));
  }
  return wrap(head+msg+(record.readOnly?'<p class="note">Modo consulta: no se permiten cambios.</p>':'')+'<div class="hcard"><div class="hh">'+esc(record.name)+'</div></div>'+

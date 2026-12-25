@@ -24,6 +24,26 @@ let giro = null;
 let book = null;
 let found = null;
 let changing = false;
+let appointmentBusy = false;
+
+// One in-flight mutation per page. Prevent a second tap from creating another
+// booking (especially when "Quien esté libre" can choose a second professional).
+async function appointmentAction(button, task) {
+  if (appointmentBusy) return;
+  appointmentBusy = true;
+  const wasDisabled = button.disabled;
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  try { await task(); }
+  catch (err) { toast(esc(err.message || 'No se confirmó el cambio. Revisa antes de repetir.')); }
+  finally {
+    appointmentBusy = false;
+    if (button.isConnected) {
+      button.disabled = wasDisabled;
+      button.removeAttribute('aria-busy');
+    }
+  }
+}
 
 function ro() { return isReadOnly(state.business, todayISO()); }
 function v() { return giro.vocab; }
@@ -148,8 +168,8 @@ function renderDatos() {
     + '<div class="f"><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span>'
     + '<input id="c-phone" data-testid="client-phone" inputmode="numeric" autocomplete="tel" placeholder="222 000 0000"></div></div>'
     + '<div class="f"><label for="c-email">Tu correo <span class="opt">opcional</span></label><div class="inp">' + ic('paper-plane-right', 18)
-    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Te llega por correo, no por WhatsApp"></div>'
-    + '<p class="helper"><span>La confirmación te llega por correo, no por <i>WhatsApp</i>. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
+    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación"></div>'
+    + '<p class="helper"><span>Si el correo está disponible, te enviaremos la confirmación. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
     + '<p class="err" id="err" hidden></p>'
     + '<p class="note">' + ic('lock-simple', 16) + '<span>Tu <i>WhatsApp</i> se usa para los recordatorios. El correo es solo para esta confirmación.</span></p>'
     + '</div></div>'
@@ -217,7 +237,7 @@ function emailNote() {
       + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu código y tu liga.</span></p>';
   }
   return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
-    + '<span>Guardamos <b>' + esc(book.email) + '</b>. La confirmación por correo sale cuando el envío esté listo. Mientras, usa tu código y tu liga.</span></p>';
+    + '<span>Guardamos <b>' + esc(book.email) + '</b>. No se envió la confirmación por correo. Guarda tu código y tu liga.</span></p>';
 }
 
 async function confirmBooking() {
@@ -429,6 +449,7 @@ function bootBook() {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
+  if (appointmentBusy) { e.preventDefault(); return; }
   if (t.hasAttribute('data-back')) {
     if (page === 'reservar' && book && book.step > 0 && !book.done) { book.step -= 1; paintBook(); }
     else if (changing) { changing = false; render(renderCita()); }
@@ -460,7 +481,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     else paintBook();
     return;
   }
-  if (t.hasAttribute('data-confirm')) { confirmBooking(); return; }
+  if (t.hasAttribute('data-confirm')) { appointmentAction(t, confirmBooking); return; }
   if (t.hasAttribute('data-change')) {
     changing = true;
     book = { date: found.appt.date, start: '', staffId: found.appt.staffId };
@@ -473,11 +494,11 @@ document.getElementById('app').addEventListener('click', (e) => {
       + '<button type="button" class="btn outline" data-sheet-no>No, conservarla</button></div>');
     return;
   }
-  if (t.hasAttribute('data-save-change')) saveChange();
+  if (t.hasAttribute('data-save-change')) appointmentAction(t, saveChange);
 });
 
 bindSheet((btn) => {
-  if (btn.hasAttribute('data-cancel-yes')) doCancel();
+  if (btn.hasAttribute('data-cancel-yes')) appointmentAction(btn, doCancel);
 });
 
 async function main() {

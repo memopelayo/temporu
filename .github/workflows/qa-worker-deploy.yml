@@ -13,11 +13,16 @@ jobs:
     if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/team-test'
     environment: temporu-qa
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Consolidated acceptance (no deployment credentials)
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          npx --no-install playwright install --with-deps chromium
+          node --test --test-concurrency=1 tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs
       - name: Build isolated static site and validate QA key
         env:
           QA_PUBLIC_ORIGIN: https://temporu-booking-router-test.memopelayo.workers.dev
@@ -46,36 +51,9 @@ jobs:
               if status!=expected: raise SystemExit(f'QA media preflight {name}: HTTP {status}, expected {expected}')
               print(f'PASS: {name} HTTP {status}')
           PY
-          cat > .qa-entry.mjs <<'JS'
-          import {createRouter} from './cloudflare/booking-router/src/index.mjs';
-          const HOST='temporu-booking-router-test.memopelayo.workers.dev';
-          export default {
-            async fetch(request, env) {
-              const url=new URL(request.url);
-              if (url.protocol!=='https:' || url.hostname!==HOST || url.port) return new Response('Not found',{status:404});
-              const pw=env.QA_ACCESS_PASSWORD;
-              const expected=pw?'Basic '+btoa('qa:'+pw):'';
-              if (!pw || request.headers.get('authorization')!==expected) return new Response('Temporu QA privado',{status:401,headers:{'www-authenticate':'Basic realm="Temporu QA"','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
-              let res;
-              if (url.pathname==='/negocios'||url.pathname.startsWith('/negocios/')||url.pathname==='/salud'||url.pathname.startsWith('/salud/')) {
-                const router=createRouter({fetcher:(input,opts)=>env.ASSETS.fetch(new Request(input,opts))});
-                res=await router.fetch(request,{BOOKING_HOST:HOST});
-              } else {
-                if (!['GET','HEAD'].includes(request.method)) return new Response('Method not allowed',{status:405});
-                if (url.pathname.endsWith('/')) url.pathname+='index.html';
-                else if (['/app','/alta','/demo-barberia','/demo-salon','/demo-unas','/precios','/preguntas','/privacidad','/que-incluye','/app/admin'].includes(url.pathname)) return new Response(null,{status:302,headers:{location:url.pathname+'/'+url.search,'cache-control':'no-store'}});
-                res=await env.ASSETS.fetch(new Request(url,{method:request.method}));
-              }
-              const headers=new Headers(res.headers);
-              headers.set('cache-control','private, no-store');
-              headers.set('x-robots-tag','noindex, nofollow');
-              return new Response(res.body,{status:res.status,headers});
-            }
-          };
-          JS
           cat > .qa-wrangler.toml <<EOF
           name = "temporu-booking-router-test"
-          main = ".qa-entry.mjs"
+          main = "cloudflare/booking-router/src/qa-entry.mjs"
           compatibility_date = "2026-12-24"
           workers_dev = true
           preview_urls = false
@@ -146,7 +124,7 @@ jobs:
               print('::warning::QA deploy succeeded; external runner access blocked (403). Owner browser validation remains required.')
               raise SystemExit(0)
           if root!=401 or config!=401: raise SystemExit('QA gate not verified')
-          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/salud/qa-fixture',404),('/app/',200)]:
+          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/qa-fixture',302),('/salud/qa-fixture',404),('/app/',200)]:
               actual,body=get(path)
               assert actual==code, f'{path}: HTTP {actual}, expected {code}'
               if path.startswith('/negocios/'): assert b'/app/js/public.js' in body

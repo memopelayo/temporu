@@ -214,16 +214,17 @@ function renderPlan() {
     + '<h1 class="h1" style="margin-top:8px">Plan y marca</h1>'
     + '<p class="sub">Un solo pago, sin suscripciones. Elige el plan según cuántas personas atienden y si necesitas acceso administrativo adicional. '
     + (data.kind === 'supabase'
-      ? 'El color se guarda en la cuenta. El logo, si lo subes, queda en el almacén del proyecto.'
+      ? (data.media ? 'El color se guarda en la cuenta. El logo y la foto del local se añaden desde la agenda del dueño.' : 'El color se guarda en la cuenta. El logo, si lo subes, queda en el almacén del proyecto.')
       : 'El color y el logo se quedan en este aparato.')
     + '</p>'
     + '<div class="plan-list">' + cards + '</div>'
     + '<div class="sec"><h3>Color de acento</h3></div>'
     + '<div class="swatches">' + swatches
     + colorPickerHtml('color-free', alta.brandColor, g.accentChoices) + '</div>'
-    + '<div class="sec"><h3>Logo <span class="m2">opcional</span></h3></div>'
-    + '<div class="logo-row">' + logo
-    + '<label class="btn outline sm filebtn" style="width:auto;padding:0 16px">Subir logo<input id="logo-file" type="file" accept="image/*"></label></div>'
+    + (data.media
+      ? '<div class="sec"><h3>Imágenes opcionales</h3></div><p class="helper">Después del alta, entra como dueño a Mi negocio → Configuración → Logo y foto del local. Se optimizan automáticamente.</p>'
+      : '<div class="sec"><h3>Logo <span class="m2">opcional</span></h3></div><div class="logo-row">' + logo
+        + '<label class="btn outline sm filebtn" style="width:auto;padding:0 16px">Subir logo<input id="logo-file" type="file" accept="image/*"></label></div>')
     + '<p class="err" id="err" hidden></p></div></div>'
     + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Crear negocio ' + ic('check', 18) + '</button></div>';
 }
@@ -250,6 +251,7 @@ function renderListo() {
       : 'Mándale al dueño su liga. La de clientes es la que se comparte para agendar. Esta pantalla de alta no aparece en la app del dueño.')
     + '</p>'
     + (client ? mailNoteHtml(alta.mail, client) : '')
+    + (data.media ? '<p class="note">El dueño puede añadir el logo y la foto del local en Configuración. No hace falta volver a dar de alta el negocio.</p>' : '')
     + (client && alta.onboarding.management==='help' ? '<p class="note">La propuesta de administrador quedó guardada. El dueño puede confirmarla o descartarla en Ajustes → Administradores y permisos. Todavía no tiene acceso.</p>' : '')
     + linkCard('Liga del administrador', owner, 'copy-owner', shareO, 'share-owner')
     + linkCard('Liga para clientes', book, 'copy-booking', shareB, 'share-booking')
@@ -397,7 +399,7 @@ async function createTeamBusiness(team) {
       planStatus: 'activo',
       planExpiresAt: null,
       brandColor: alta.brandColor,
-      logoDataUrl: alta.logoDataUrl || null,
+      logoDataUrl: data.media ? null : (alta.logoDataUrl || null),
       createdAt: new Date().toISOString(),
     },
     services: alta.services.map((s) => ({
@@ -648,7 +650,7 @@ let logoSelection=0;
 document.getElementById('app').addEventListener('change', async (e) => {
   if (e.target.id === 'team-owner-attends' && alta && alta.step===3) { capture(); if(!alta.onboarding.ownerAttends) alta.onboarding.ownerName=''; render(); return; }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
-  if (e.target.id === 'logo-file' && e.target.files && e.target.files[0]) {
+  if (!data.media && e.target.id === 'logo-file' && e.target.files && e.target.files[0]) {
     const target=alta,selection=++logoSelection;
     try {
       const logo=await fileToLogo(e.target.files[0]);

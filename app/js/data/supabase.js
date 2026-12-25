@@ -264,6 +264,9 @@ export function createSupabaseAdapter(config) {
   }
 
   async function resolveLogo(client, business) {
+    // Versioned R2 media is managed only by its authorized gateway.
+    // An unrelated settings save must preserve the legacy pointer.
+    if (media) return business.logoPath || null;
     const current = business.logoDataUrl || '';
     if (current.startsWith('data:')) return uploadLogo(client, business.id, current);
     if (!current) return null;
@@ -281,7 +284,7 @@ export function createSupabaseAdapter(config) {
       if (!isUuid(id)) throw new Error('No se pudo crear el negocio.');
       state.business.id = id;
       delete state.teamOnboarding;
-      if (state.business.logoDataUrl && String(state.business.logoDataUrl).startsWith('data:')) {
+      if (!media && state.business.logoDataUrl && String(state.business.logoDataUrl).startsWith('data:')) {
         try {
           const path = await uploadLogo(client, id, state.business.logoDataUrl);
           const { error: logoError } = await client.rpc('set_business_logo', { p_id: id, p_path: path });
