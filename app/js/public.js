@@ -1,6 +1,7 @@
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js';
+import { waHref } from './messages.js';
 import { showBlocked } from './auth.js';
 import { createData } from './data/index.js';
 import { applyTheme, bindSheet, closeSheet, openSheet, toast } from './dom.js';
@@ -171,13 +172,15 @@ function renderDatos() {
     + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación"></div>'
     + '<p class="helper"><span>Si el correo está disponible, te enviaremos la confirmación. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
     + '<p class="err" id="err" hidden></p>'
-    + '<p class="note">' + ic('lock-simple', 16) + '<span>Tu <i>WhatsApp</i> se usa para los recordatorios. El correo es solo para esta confirmación.</span></p>'
+    + '<p class="note">' + ic('lock-simple', 16) + '<span>El negocio podrá contactarte en tu WhatsApp. No se envían recordatorios automáticos por WhatsApp.</span></p>'
     + '</div></div>'
     + '<div class="actionbar"><button type="button" class="btn primary" data-confirm data-testid="confirm-booking" data-check-visible="1">' + ic('check', 18) + 'Confirmar cita</button></div>';
 }
 
 function renderDone(appt) {
   const manage = citaUrl(appt.code);
+  const phone = digits(state.business.whatsapp);
+  const contact = phoneOk(phone) ? waHref(phone, 'Hola, acabo de reservar una cita en ' + state.business.name + ' para el ' + longDate(appt.date) + ' a las ' + t12(appt.start) + '. Gracias.') : '';
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))">'
     + '<div class="confirm-hero">' + mascotHtml(76, 'mascot-done', giro.mascotConfirmed) + '</div>'
     + '<div style="display:flex;justify-content:center;margin-top:12px">' + mark() + '</div>'
@@ -190,6 +193,7 @@ function renderDone(appt) {
     + '<div class="linkbox"><div class="k">Tu liga personal</div><div class="u" data-testid="manage-link">' + esc(manage) + '</div>'
     + '<a class="btn outline" href="' + esc(manage) + '">' + ic('pencil-simple', 18) + esc(v().changeAppointment) + ' o cancelar</a>'
     + '<p class="helper">Puedes hacerlo hasta ' + state.business.cancelHours + ' horas antes.</p></div>'
+    + (contact ? '<a class="btn outline" data-testid="wa-contact-business" href="' + esc(contact) + '" target="_blank" rel="noopener noreferrer">' + ic('whatsapp-logo', 18) + 'Avisar al negocio por WhatsApp</a><p class="helper">Abre WhatsApp para enviar el mensaje tú mismo. Tu cita ya está confirmada.</p>' : '')
     + '</div></div>';
 }
 

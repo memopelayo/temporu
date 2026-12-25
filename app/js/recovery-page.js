@@ -1,0 +1,51 @@
+import { supabaseConfig } from './data/config.js';
+import { createRecovery, parseRecovery } from './password-recovery.js';
+import { passwordRules, passwordRuleMessage } from './auth.js';
+
+const root = document.getElementById('app');
+let info = parseRecovery(location.hash);
+// Clear all credential-bearing fragments before any user interaction.
+history.replaceState(null, '', location.pathname);
+let recovery;
+let verified = false;
+function draw(title, html) {
+  root.innerHTML = '<div class="scroll"><div class="pad"><h1 class="h1"></h1>' + html + '</div></div>';
+  root.querySelector('h1').textContent = title;
+}
+function message(value) { root.querySelector('[role=status]').textContent = value; }
+const back = '<a class="btn ghost" href="/app/">Volver a iniciar sesión</a>';
+const request = '<a class="btn outline" href="/alta/recuperar.html">Solicitar otro enlace</a>';
+function form(label, fields) {
+  return '<form class="form">' + fields + '<p role="status" aria-live="polite"></p><button class="btn primary" type="submit">' + label + '</button></form>' + back;
+}
+async function run() {
+  if (info.kind === 'invalid') { draw('Enlace no disponible', '<p class="sub">Solicita otro enlace para cambiar tu contraseña.</p>' + request + back); return; }
+  try { recovery = await createRecovery(supabaseConfig, location.origin); }
+  catch (_) { info = null; draw('Recuperación no disponible', back); return; }
+  const resetting = info.kind !== 'request';
+  if (resetting) draw('Crea una nueva contraseña', form('Guardar contraseña', '<div class="f"><label for="pass">Nueva contraseña</label><div class="inp"><input id="pass" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></div></div><div class="f"><label for="repeat">Confirma tu contraseña</label><div class="inp"><input id="repeat" type="password" autocomplete="new-password" required></div></div><p class="helper">8 caracteres como mínimo y una mayúscula.</p>'));
+  else draw('Recupera tu contraseña', form('Enviar enlace', '<div class="f"><label for="email">Correo de tu cuenta</label><div class="inp"><input id="email" type="email" autocomplete="email" required maxlength="320"></div></div>'));
+  const f = root.querySelector('form');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      if (!resetting) {
+        await recovery.request(f.querySelector('#email').value.trim());
+        draw('Revisa tu correo', '<p class="sub">Si existe una cuenta con ese correo, recibirás un enlace. Revisa también spam.</p>' + back);
+        return;
+      }
+      const pass = f.querySelector('#pass').value;
+      const rules = passwordRules(pass);
+      if (!rules.length || !rules.upper) { message(passwordRuleMessage(rules)); return; }
+      if (pass !== f.querySelector('#repeat').value) { message('Las contraseñas no coinciden.'); return; }
+      if (!verified) { await recovery.verify(info); info = null; verified = true; }
+      await recovery.update(pass);
+      draw('Contraseña actualizada', '<p class="sub">Ya puedes entrar con tu correo y tu nueva contraseña.</p>' + back);
+    } catch (err) { message(err.message || 'Intenta nuevamente.'); }
+    finally { btn.disabled = false; }
+  });
+}
+run();
