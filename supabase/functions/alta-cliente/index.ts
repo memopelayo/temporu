@@ -8,6 +8,8 @@
 import { corsOk, json } from '../_shared/http.js';
 import { authMessage, emailOk, normalizeEmail, passwordOk, requireMaster } from '../_shared/master.js';
 
+import { temporuRuntime, signupResendArgs } from '../_shared/temporu-runtime.mjs';
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
   if (req.method !== 'POST') return json({ ok: false, message: 'No se pudo completar.' }, 405);
@@ -25,6 +27,7 @@ Deno.serve(async (req) => {
   delete body.password;
   delete body.pass;
 
+  if (!temporuRuntime(Deno.env.get('SUPABASE_URL'))) return json({ ok: false, message: 'Falta la configuración del servidor.' }, 503);
   const gate = await requireMaster(req);
   if (gate.error) return gate.error;
   const { user, admin, anon } = gate;
@@ -116,7 +119,7 @@ async function resend(admin, anon, masterId, email) {
 
 async function sendLink(anon, email, userId) {
   // Usa la plantilla actual del proyecto. En el plan Free es el enlace, no un código.
-  const sent = await anon.auth.resend({ type: 'signup', email });
+  const sent = await anon.auth.resend(signupResendArgs(temporuRuntime(Deno.env.get('SUPABASE_URL')), email));
   if (sent.error) return json({ ok: false, message: authMessage(sent.error) }, 400);
   return json({ ok: true, pending: true, userId, email });
 }

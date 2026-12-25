@@ -105,10 +105,10 @@ function firstName(name) {
   return clip(name, 80).split(/\s+/)[0] || '';
 }
 
-function manageUrl(code) {
+function manageUrl(code, origin) {
   const clean = clip(code, 12).toUpperCase();
   if (!CODE_RE.test(clean)) return '';
-  return 'https://temporu.com/cita.html?codigo=' + clean;
+  return (origin || 'https://temporu.com') + '/cita.html?codigo=' + clean;
 }
 
 function asset(base, file) {
@@ -184,7 +184,7 @@ export function renderCitaEmail(input, options) {
   const phone = phonePretty(raw.whatsapp);
   const businessPhone = phonePretty(raw.businessWhatsapp);
   const code = clip(raw.code, 12).toUpperCase();
-  const url = manageUrl(code);
+  const url = manageUrl(code, opts.publicOrigin);
   const where = address ? business + ' · ' + address : business;
   const hoursLine = changeLine(raw.cancelHours);
   const base = opts.assetBase || 'https://temporu.com/app/assets/brand';

@@ -19,7 +19,7 @@ import { renderResumenEmail } from '../_shared/resumen-correo.mjs';
 import { corsOk, json } from '../_shared/http.js';
 import { requireMaster } from '../_shared/master.js';
 
-const PUBLIC_ORIGIN = 'https://temporu.com';
+import { temporuRuntime, bookingUrl, deliveryFlag } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -34,6 +34,8 @@ Deno.serve(async (req) => {
   delete body.password;
   delete body.pass;
 
+  const runtime = temporuRuntime(Deno.env.get('SUPABASE_URL'));
+  if (!runtime) return json({ ok: false, sent: false, message: 'Falta la configuración del servidor.' }, 503);
   const gate = await requireMaster(req);
   if (gate.error) return gate.error;
 
@@ -42,22 +44,27 @@ Deno.serve(async (req) => {
     return json({ ok: false, message: 'Falta el negocio.' }, 400);
   }
 
-  const loaded = await loadBusiness(gate.admin, businessId, gate.user.id);
+  const loaded = await loadBusiness(gate.admin, businessId, gate.user.id, runtime);
   if (loaded.error) return loaded.error;
 
   let mail;
   try {
-    mail = renderResumenEmail(loaded.payload);
+    mail = renderResumenEmail(loaded.payload, { assetBase: runtime.origin + '/app/assets/brand' });
   } catch (_err) {
     return json({ ok: false, sent: false, message: 'No se pudo armar el correo.' }, 500);
   }
 
-  const delivery = await deliverResumen(mail, loaded.payload.email);
+  let delivery;
+  try {
+    delivery = await deliverResumen(mail, loaded.payload.email, runtime);
+  } catch (_err) {
+    delivery = { sent: false, reason: 'provider_error' };
+  }
   return json({ ok: true, sent: delivery.sent, reason: delivery.reason || '' });
 });
 
-async function deliverResumen(mail, to) {
-  if (Deno.env.get('RESUMEN_EMAIL_ENABLED') !== 'true') {
+async function deliverResumen(mail, to, runtime) {
+  if (!deliveryFlag(runtime, Deno.env.get('RESUMEN_EMAIL_ENABLED'))) {
     return { sent: false, reason: 'not_configured' };
   }
   const brevoKey = Deno.env.get('BREVO_API_KEY') || '';
@@ -111,7 +118,7 @@ async function sendResend(mail, to, apiKey, from) {
   return { sent: true };
 }
 
-async function loadBusiness(admin, businessId, masterId) {
+async function loadBusiness(admin, businessId, masterId, runtime) {
   const businessRes = await admin
     .from('businesses')
     .select('id, name, slug, giro_id, address, hours, created_by')
@@ -163,8 +170,8 @@ async function loadBusiness(admin, businessId, masterId) {
         durationMin: row.duration_min,
         price: row.price_mxn,
       })),
-      ownerUrl: PUBLIC_ORIGIN + '/app/?n=' + slug,
-      bookUrl: PUBLIC_ORIGIN + (Deno.env.get('BOOKING_CLEAN_URLS_ENABLED')==='true' ? '/negocios/' + slug : '/reservar.html?n=' + slug),
+      ownerUrl: runtime.origin + '/app/?n=' + slug,
+      bookUrl: bookingUrl(runtime, business.slug, Deno.env.get('BOOKING_CLEAN_URLS_ENABLED') === 'true'),
     },
   };
 }
