@@ -1,0 +1,137 @@
+name: Temporu QA isolated Worker
+on:
+  push:
+    branches: [desarrollo/team-test]
+    paths: ['.github/workflows/qa-worker-deploy.yml']
+permissions:
+  contents: read
+concurrency:
+  group: temporu-qa-worker
+  cancel-in-progress: false
+jobs:
+  deploy-qa:
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/team-test'
+    environment: temporu-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build isolated static site and validate QA key
+        env:
+          QA_PUBLIC_ORIGIN: https://temporu-booking-router-test.memopelayo.workers.dev
+          # Public browser key, verified against the QA project via Supabase connector; never a service key.
+          QA_SUPABASE_PUBLISHABLE_KEY: sb_publishable_uT2TEi9UwhD9dJ05WFYVog_tkhRAZO5
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ops/qa/build_site.py "$RUNNER_TEMP/temporu-qa-site"
+          python3 - <<'PY'
+          import os, urllib.request
+          url = 'https://rtvtfhdwfemyjfqjpnrm.supabase.co/auth/v1/settings'
+          req = urllib.request.Request(url, headers={'apikey': os.environ['QA_SUPABASE_PUBLISHABLE_KEY']})
+          with urllib.request.urlopen(req,timeout=20) as r:
+              assert r.status == 200
+          print('PASS: QA Auth endpoint accepts QA browser API key')
+          PY
+          cat > .qa-entry.mjs <<'JS'
+          import {createRouter} from './cloudflare/booking-router/src/index.mjs';
+          const HOST='temporu-booking-router-test.memopelayo.workers.dev';
+          export default {
+            async fetch(request, env) {
+              const url=new URL(request.url);
+              if (url.protocol!=='https:' || url.hostname!==HOST || url.port) return new Response('Not found',{status:404});
+              const pw=env.QA_ACCESS_PASSWORD;
+              const expected=pw?'Basic '+btoa('qa:'+pw):'';
+              if (!pw || request.headers.get('authorization')!==expected) return new Response('Temporu QA privado',{status:401,headers:{'www-authenticate':'Basic realm="Temporu QA"','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
+              let res;
+              if (url.pathname==='/negocios'||url.pathname.startsWith('/negocios/')||url.pathname==='/salud'||url.pathname.startsWith('/salud/')) {
+                const router=createRouter({fetcher:(input,opts)=>env.ASSETS.fetch(new Request(input,opts))});
+                res=await router.fetch(request,{BOOKING_HOST:HOST});
+              } else {
+                if (!['GET','HEAD'].includes(request.method)) return new Response('Method not allowed',{status:405});
+                if (url.pathname.endsWith('/')) url.pathname+='index.html';
+                else if (['/app','/alta','/demo-barberia','/demo-salon','/demo-unas','/precios','/preguntas','/privacidad','/que-incluye','/app/admin'].includes(url.pathname)) return new Response(null,{status:302,headers:{location:url.pathname+'/'+url.search,'cache-control':'no-store'}});
+                res=await env.ASSETS.fetch(new Request(url,{method:request.method}));
+              }
+              const headers=new Headers(res.headers);
+              headers.set('cache-control','private, no-store');
+              headers.set('x-robots-tag','noindex, nofollow');
+              return new Response(res.body,{status:res.status,headers});
+            }
+          };
+          JS
+          cat > .qa-wrangler.toml <<EOF
+          name = "temporu-booking-router-test"
+          main = ".qa-entry.mjs"
+          compatibility_date = "2026-12-24"
+          workers_dev = true
+          preview_urls = false
+          [assets]
+          directory = "$RUNNER_TEMP/temporu-qa-site"
+          binding = "ASSETS"
+          run_worker_first = true
+          html_handling = "none"
+          EOF
+      - name: Install pinned Wrangler without deployment secrets
+        run: npm install --no-save --package-lock=false wrangler@4.177.0
+      - name: Deploy protected booking QA only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          READ_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # Optional owner-set password; otherwise a random runner-only password allows one protected smoke.
+          QA_ACCESS_PASSWORD: ${{ secrets.QA_ACCESS_PASSWORD }}
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Missing scoped deploy token'; exit 1; }
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            CLOUDFLARE_ACCOUNT_ID="$(python3 - <<'PY'
+          import json, os, re, sys, urllib.request
+          req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts?per_page=2',headers={'Authorization':'Bearer '+os.environ['READ_TOKEN']})
+          with urllib.request.urlopen(req,timeout=20) as response:
+              doc=json.load(response)
+          rows=doc.get('result')
+          if not doc.get('success') or not isinstance(rows,list) or len(rows)!=1 or doc.get('result_info',{}).get('total_count',1)!=1:
+              sys.exit('QA account must be explicitly selected')
+          print(rows[0]['id'])
+          PY
+            )"
+          fi
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 1
+          export CLOUDFLARE_ACCOUNT_ID
+          unset READ_TOKEN
+          if [[ -z "$QA_ACCESS_PASSWORD" ]]; then
+            QA_ACCESS_PASSWORD="$(openssl rand -hex 32)"
+          fi
+          [[ "$QA_ACCESS_PASSWORD" =~ ^[A-Za-z0-9_-]{24,128}$ ]] || { echo 'QA password must be 24–128 ASCII letters/numbers/underscore/hyphen'; exit 1; }
+          echo "::add-mask::$QA_ACCESS_PASSWORD"
+          # Fail closed before secret is installed. No DNS/custom domain, no R2 or media changes.
+          npx --no-install wrangler deploy --config .qa-wrangler.toml
+          printf '%s' "$QA_ACCESS_PASSWORD" | npx --no-install wrangler secret put QA_ACCESS_PASSWORD --config .qa-wrangler.toml
+          export QA_ACCESS_PASSWORD
+          python3 - <<'PY'
+          import base64, json, os, urllib.request, urllib.error
+          host='https://temporu-booking-router-test.memopelayo.workers.dev'
+          auth='Basic '+base64.b64encode(('qa:'+os.environ['QA_ACCESS_PASSWORD']).encode()).decode()
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(path,allowed=True):
+              req=urllib.request.Request(host+path,headers={'Authorization':auth} if allowed else {})
+              try:
+                  with opener.open(req,timeout=25) as r: return r.status,r.read()
+              except urllib.error.HTTPError as e: return e.code,b''
+          assert get('/',False)[0]==401, 'missing QA gate'
+          assert get('/app/js/data/config.js',False)[0]==401, 'static asset bypass'
+          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/salud/qa-fixture',404),('/app/',200)]:
+              actual,body=get(path)
+              assert actual==code, f'{path}: HTTP {actual}, expected {code}'
+              if path.startswith('/negocios/'): assert b'/app/js/public.js' in body
+          code,body=get('/app/js/data/config.js')
+          assert code==200 and b'rtvtfhdwfemyjfqjpnrm' in body and b'akykvhposjgtfuferewp' not in body
+          print('PASS: authenticated QA shell, canonical path, legacy path, reserved Salud, and QA-only config')
+          PY
