@@ -65,13 +65,11 @@ jobs:
           EOF
       - name: Install pinned Wrangler without deployment secrets
         run: npm install --no-save --package-lock=false wrangler@4.177.0
-      - name: Deploy protected booking QA only
+      - name: Deploy isolated booking QA only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           READ_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          # Preserve the owner-selected password; no random rotation.
-          QA_ACCESS_PASSWORD: ${{ secrets.QA_ACCESS_PASSWORD }}
           WRANGLER_SEND_METRICS: 'false'
         shell: bash
         run: |
@@ -93,42 +91,32 @@ jobs:
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 1
           export CLOUDFLARE_ACCOUNT_ID
           unset READ_TOKEN
-          python3 - <<'PY'
-          import os,re,sys
-          p=os.environ.get('QA_ACCESS_PASSWORD','')
-          classes=sum(bool(re.search(pattern,p)) for pattern in [r'[a-z]',r'[A-Z]',r'[0-9]',r'[^a-zA-Z0-9]'])
-          if not re.fullmatch(r'[!-~]{16,128}',p) or (len(p)<24 and classes<3):
-              sys.exit('Existing owner QA password does not satisfy format')
-          PY
-          # Fail closed before secret is installed. No DNS/custom domain, no R2 or media changes.
+          # QA static shells only; existing Supabase authorization remains. Do not delete or rotate secrets.
           npx --no-install wrangler deploy --config .qa-wrangler.toml
-          printf '%s' "$QA_ACCESS_PASSWORD" | npx --no-install wrangler secret put QA_ACCESS_PASSWORD --config .qa-wrangler.toml
-          export QA_ACCESS_PASSWORD
           sleep 10
           python3 - <<'PY'
-          import base64, json, os, time, urllib.request, urllib.error
+          import urllib.request, urllib.error
           host='https://temporu-booking-router-test.memopelayo.workers.dev'
-          auth='Basic '+base64.b64encode(('qa:'+os.environ['QA_ACCESS_PASSWORD']).encode()).decode()
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*a,**k): return None
           opener=urllib.request.build_opener(NoRedirect())
-          def get(path,allowed=True):
-              req=urllib.request.Request(host+path,headers={'Authorization':auth} if allowed else {})
+          def get(path):
+              req=urllib.request.Request(host+path)
               try:
                   with opener.open(req,timeout=25) as r: return r.status,r.read()
               except urllib.error.HTTPError as e: return e.code,b''
-          root=get('/',False)[0]
-          config=get('/app/js/data/config.js',False)[0]
-          print(f'QA gate: root HTTP {root}, asset HTTP {config}',flush=True)
+          root=get('/')[0]
+          config=get('/app/js/data/config.js')[0]
+          print(f'QA static: root HTTP {root}, asset HTTP {config}',flush=True)
           if root==403 and config==403:
               print('::warning::QA deploy succeeded; external runner access blocked (403). Owner browser validation remains required.')
               raise SystemExit(0)
-          if root!=401 or config!=200: raise SystemExit('QA gate not verified')
-          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/qa-fixture',302),('/salud/qa-fixture',404),('/app/',200),('/alta/confirmacion.html',200)]:
-              actual,body=get(path,path in ['/app/','/salud/qa-fixture'])
+          if root!=200 or config!=200: raise SystemExit('QA shell access not verified')
+          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/qa-fixture',302),('/salud/qa-fixture',404),('/app/',200),('/alta/',200),('/alta/confirmacion.html',200)]:
+              actual,body=get(path)
               assert actual==code, f'{path}: HTTP {actual}, expected {code}'
               if path.startswith('/negocios/'): assert b'/app/js/public.js' in body
           code,body=get('/app/js/data/config.js')
           assert code==200 and b'rtvtfhdwfemyjfqjpnrm' in body and b'akykvhposjgtfuferewp' not in body and b'"businessMediaEnabled": true' in body
-          print('PASS: private QA panel and public booking shell, canonical path, legacy path, reserved Salud, and QA-only config')
+          print('PASS: QA login and public booking shells without secondary password, canonical path, legacy path, reserved Salud, and QA-only config')
           PY
