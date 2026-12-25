@@ -27,7 +27,7 @@ jobs:
           name = "temporu-media-test"
           main = "cloudflare/media-worker/src/index.mjs"
           compatibility_date = "2026-12-24"
-          workers_dev = false
+          workers_dev = true
           preview_urls = false
           [vars]
           MEDIA_GC_ENABLED = "false"
@@ -42,6 +42,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           READ_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MEDIA_INTERNAL_SECRET: ${{ secrets.MEDIA_INTERNAL_SECRET }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         shell: bash
@@ -63,7 +64,38 @@ jobs:
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 1
           export CLOUDFLARE_ACCOUNT_ID
           unset READ_TOKEN
-          # Deploy only an already-created QA Worker; no public routes, no credentials or paid upgrades.
-          # No MEDIA_INTERNAL_SECRET yet, fail closed. No transforms or R2 writes are triggered.
+          python3 - <<'PY'
+          import os,re,sys
+          if not re.fullmatch(r'[!-~]{32,128}',os.environ.get('MEDIA_INTERNAL_SECRET','')):
+              sys.exit('QA media secret must be 32–128 printable non-space ASCII characters')
+          PY
+          # Install secret while the Worker is still private, then expose its authenticated workers.dev endpoint.
+          printf '%s' "$MEDIA_INTERNAL_SECRET" | npx --no-install wrangler secret put MEDIA_INTERNAL_SECRET --config .qa-media-wrangler.toml
           npx --no-install wrangler deploy --config .qa-media-wrangler.toml
-          echo 'PASS: QA media candidate deployed with R2/Images bindings, no public route or transformation'
+          echo 'PASS: QA worker auth secret and endpoint installed'
+          # Supabase invokes the Worker from its own network. No real tenant or customer data.
+          sleep 5
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,sys
+          url='https://rtvtfhdwfemyjfqjpnrm.supabase.co/functions/v1/temporu-media-qa-smoke'
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          req=urllib.request.Request(url,method='POST',data=b'{}',headers={'Authorization':'Bearer '+os.environ['MEDIA_INTERNAL_SECRET'],'Content-Type':'application/json'})
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(req,timeout=65) as r:
+                  status=r.status
+                  result=json.load(r)
+          except urllib.error.HTTPError as e:
+              status=e.code
+              try: result=json.loads(e.read(1000))
+              except Exception: result={}
+          except Exception: sys.exit('FAIL: network to QA diagnostic')
+          stages={'unavailable','method','auth','worker_put','worker_get','image_validation','network','pass'}
+          stage=result.get('stage') if isinstance(result,dict) else None
+          if stage not in stages: stage='unknown'
+          print(f'QA synthetic media test: HTTP {status}, stage {stage}')
+          if stage in {'worker_put','worker_get'} and isinstance(result.get('status'),int):
+              print(f'Worker HTTP {result["status"]}')
+          if status!=200 or stage!='pass': sys.exit(1)
+          print(f'PASS: synthetic WebP recovered with verified digest ({int(result["bytes"])} bytes, {int(result["width"])}x{int(result["height"])} px)')
+          PY
