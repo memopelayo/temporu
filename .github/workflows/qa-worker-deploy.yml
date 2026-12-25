@@ -113,8 +113,9 @@ jobs:
           npx --no-install wrangler deploy --config .qa-wrangler.toml
           printf '%s' "$QA_ACCESS_PASSWORD" | npx --no-install wrangler secret put QA_ACCESS_PASSWORD --config .qa-wrangler.toml
           export QA_ACCESS_PASSWORD
+          sleep 10
           python3 - <<'PY'
-          import base64, json, os, urllib.request, urllib.error
+          import base64, json, os, time, urllib.request, urllib.error
           host='https://temporu-booking-router-test.memopelayo.workers.dev'
           auth='Basic '+base64.b64encode(('qa:'+os.environ['QA_ACCESS_PASSWORD']).encode()).decode()
           class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -125,8 +126,13 @@ jobs:
               try:
                   with opener.open(req,timeout=25) as r: return r.status,r.read()
               except urllib.error.HTTPError as e: return e.code,b''
-          assert get('/',False)[0]==401, 'missing QA gate'
-          assert get('/app/js/data/config.js',False)[0]==401, 'static asset bypass'
+          for attempt in range(6):
+              root=get('/',False)[0]
+              config=get('/app/js/data/config.js',False)[0]
+              print(f'QA gate: root HTTP {root}, asset HTTP {config}',flush=True)
+              if root==401 and config==401: break
+              if attempt<5: time.sleep(5)
+          else: raise SystemExit('QA gate not verified; do not activate feature flags')
           for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/salud/qa-fixture',404),('/app/',200)]:
               actual,body=get(path)
               assert actual==code, f'{path}: HTTP {actual}, expected {code}'
