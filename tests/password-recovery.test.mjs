@@ -18,19 +18,27 @@ test('accept only explicit recovery and reject error, signup and malformed hash'
 });
 test('use isolated session, provider recovery and local signout; no explicit user ID',async()=>{
   let options; const calls=[];
-  const factory=(_u,_k,o)=>{options=o;return {auth:{
-    resetPasswordForEmail:async(...args)=>{calls.push(args);return {error:null}},
-    verifyOtp:async(args)=>{calls.push(args);return {data:{session:{}},error:null}},
-    updateUser:async(args)=>{calls.push(args);return {error:null}},
-    signOut:async(args)=>{calls.push(args);return {error:null}}
-  }}};
+  const factory=(_u,_k,o)=>{
+    options=o;
+    return {
+      auth:{
+        resetPasswordForEmail:async(...args)=>{calls.push(args);return {error:null}},
+        verifyOtp:async(args)=>{calls.push(args);return {data:{session:{}},error:null}},
+        updateUser:async(args)=>{calls.push(args);return {error:null}},
+        signOut:async(args)=>{calls.push(args);return {error:null}}
+      },
+      functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null}}}
+    };
+  };
   const r=await createRecovery(config,origin,factory);
   assert.equal(options.auth.persistSession,false);
   assert.equal(options.auth.detectSessionInUrl,false);
   await r.request('test@example.invalid');
   await r.verify(parseRecovery('#type=recovery&token_hash=abcdefghijklmnopqrstuvwxyz'));
   await r.update('MockPassword8');
-  assert.deepEqual(calls,[['test@example.invalid',{redirectTo:origin+'/alta/recuperar.html'}],{token_hash:'abcdefghijklmnopqrstuvwxyz',type:'recovery'},{password:'MockPassword8'},{scope:'local'}]);
+  await r.completeAlta();
+  await r.finish();
+  assert.deepEqual(calls,[['test@example.invalid',{redirectTo:origin+'/alta/recuperar.html'}],{token_hash:'abcdefghijklmnopqrstuvwxyz',type:'recovery'},{password:'MockPassword8'},['alta-cliente',{body:{action:'complete'}}],{scope:'local'}]);
 });
 test('failed recovery cannot be treated as verified',async()=>{
   const r=await createRecovery(config,origin,()=>({auth:{verifyOtp:async()=>({error:{message:'expired'}})}}));

@@ -20,9 +20,10 @@ export function parseRecovery(hash) {
 export async function createRecovery(config, origin, factory) {
   const redirectTo = recoveryRedirect(config, origin);
   const create = factory || (await import(SDK)).createClient;
-  const { auth } = create(config.url, config.anonKey, {
+  const client = create(config.url, config.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit', storageKey: 'temporu-password-recovery-isolated' },
   });
+  const { auth } = client;
   let verified = false;
   return {
     async request(email) {
@@ -43,6 +44,14 @@ export async function createRecovery(config, origin, factory) {
       if (!verified) throw new Error('Primero verifica el enlace de recuperación.');
       const { error } = await auth.updateUser({ password });
       if (error) throw new Error('No se pudo cambiar la contraseña. Revisa los requisitos o solicita otro enlace.');
+    },
+    async completeAlta() {
+      if (!verified) return;
+      try {
+        await client.functions.invoke('alta-cliente', { body: { action: 'complete' } });
+      } catch (_) { /* a recovered owner account may not be in an alta */ }
+    },
+    async finish() {
       verified = false;
       // Local scope does not revoke any other browser's login; the recovery client has no stored session.
       try { await auth.signOut({scope:'local'}); } catch (_) { /* no session persisted */ }

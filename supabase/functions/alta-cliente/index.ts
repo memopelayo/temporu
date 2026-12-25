@@ -1,14 +1,21 @@
 /**
  * Crea la cuenta del cliente sin tocar la sesión master del navegador.
- * Manda el correo de confirmación que ya tiene el proyecto: el enlace, no un código.
- * La espera consulta email_confirmed_at con la llave del servidor. Esa llave no sale.
- * La contraseña se usa una vez para Auth y no se guarda en tablas ni en la respuesta.
- * No desplegar hasta aplicar la migración.
+ * El master solo envía el correo. El servidor pone una contraseña aleatoria
+ * que nadie ve. El cliente confirma el correo y crea su contraseña en su teléfono.
+ * La espera consulta el estado en el servidor. Esa llave no sale.
+ * No se guarda ni se responde ninguna contraseña.
  */
 import { corsOk, json } from '../_shared/http.js';
-import { authMessage, emailOk, normalizeEmail, passwordOk, requireMaster } from '../_shared/master.js';
-
-import { temporuRuntime, signupResendArgs } from '../_shared/temporu-runtime.mjs';
+import { authMessage, emailOk, normalizeEmail, requireMaster, requireUser } from '../_shared/master.js';
+import {
+  altaAccountReady,
+  clearedAppMetadata,
+  passwordPending,
+  pendingAppMetadata,
+  randomSignupPassword,
+  startDecision,
+} from '../_shared/alta-password.mjs';
+import { temporuRuntime, signupResendArgs, recoveryRedirectTo } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -23,19 +30,22 @@ Deno.serve(async (req) => {
 
   const action = String(body.action || '');
   const email = normalizeEmail(body.email);
-  const password = action === 'start' && typeof body.password === 'string' ? body.password : '';
   delete body.password;
   delete body.pass;
 
-  if (!temporuRuntime(Deno.env.get('SUPABASE_URL'))) return json({ ok: false, message: 'Falta la configuración del servidor.' }, 503);
+  const runtime = temporuRuntime(Deno.env.get('SUPABASE_URL'));
+  if (!runtime) return json({ ok: false, message: 'Falta la configuración del servidor.' }, 503);
+
+  if (action === 'complete') return completeOwnPassword(req);
+
   const gate = await requireMaster(req);
   if (gate.error) return gate.error;
   const { user, admin, anon } = gate;
 
   if (!emailOk(email)) return json({ ok: false, message: 'Escribe un correo válido.' }, 400);
 
-  if (action === 'start') return start(admin, anon, user.id, email, password);
-  if (action === 'resend') return resend(admin, anon, user.id, email);
+  if (action === 'start') return start(admin, anon, user.id, email, runtime);
+  if (action === 'resend') return resend(admin, anon, user.id, email, runtime);
   if (action === 'status') return status(admin, user.id, email);
   return json({ ok: false, message: 'No se pudo completar.' }, 400);
 });
@@ -50,18 +60,35 @@ async function pendingRow(admin, email) {
   return { row: data };
 }
 
-async function start(admin, anon, masterId, email, password) {
-  if (!passwordOk(password)) {
-    return json({ ok: false, message: 'La contraseña debe tener al menos 8 caracteres y una mayúscula.' }, 400);
-  }
+async function pendingRowByUser(admin, userId) {
+  const { data, error } = await admin
+    .from('alta_clientes')
+    .select('user_id, email, master_id, confirmed_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) return { error };
+  return { row: data };
+}
+
+async function loadAuthUser(admin, userId) {
+  const existing = await admin.auth.admin.getUserById(userId);
+  return (existing.data && existing.data.user) || null;
+}
+
+async function start(admin, anon, masterId, email, runtime) {
   const found = await pendingRow(admin, email);
   if (found.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
   const row = found.row;
+  const authUser = row ? await loadAuthUser(admin, row.user_id) : null;
+  const decision = startDecision(row, authUser, masterId);
 
-  if (row && row.master_id !== masterId) {
+  if (decision.action === 'conflict') {
     return json({ ok: false, message: 'Ese correo ya está en otro alta.' }, 409);
   }
-  if (row && row.confirmed_at) {
+  if (decision.action === 'already_ready') {
+    if (row && !row.confirmed_at && authUser && authUser.email_confirmed_at) {
+      await markConfirmed(admin, row.user_id, masterId, authUser.email_confirmed_at);
+    }
     return json({
       ok: true,
       confirmed: true,
@@ -70,21 +97,18 @@ async function start(admin, anon, masterId, email, password) {
       email,
     });
   }
-  const authConfirmed = row ? await emailConfirmedAt(admin, row.user_id) : null;
-  if (row && authConfirmed) {
-    await markConfirmed(admin, row.user_id, masterId, authConfirmed);
-    return json({ ok: true, confirmed: true, passwordChanged: false, userId: row.user_id, email });
+  if (decision.action === 'need_password') {
+    return sendSetupLink(anon, email, row.user_id, runtime);
   }
-  if (row) {
-    const updated = await admin.auth.admin.updateUserById(row.user_id, { password });
-    if (updated.error) return json({ ok: false, message: authMessage(updated.error) }, 400);
-    return sendLink(anon, email, row.user_id);
+  if (decision.action === 'resend_confirm') {
+    return sendLink(anon, email, row.user_id, runtime);
   }
 
   const created = await admin.auth.admin.createUser({
     email,
-    password,
+    password: randomSignupPassword(),
     email_confirm: false,
+    app_metadata: pendingAppMetadata(),
   });
   if (created.error || !created.data.user) {
     return json({ ok: false, message: authMessage(created.error) }, 400);
@@ -99,29 +123,39 @@ async function start(admin, anon, masterId, email, password) {
     await admin.auth.admin.deleteUser(userId);
     return json({ ok: false, message: 'No se pudo completar.' }, 500);
   }
-  return sendLink(anon, email, userId);
+  return sendLink(anon, email, userId, runtime);
 }
 
-async function resend(admin, anon, masterId, email) {
+async function resend(admin, anon, masterId, email, runtime) {
   const found = await pendingRow(admin, email);
   if (found.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
   const row = found.row;
   if (!row || row.master_id !== masterId) {
     return json({ ok: false, message: 'Ese correo no está en este alta.' }, 404);
   }
-  const authConfirmed = row.confirmed_at || await emailConfirmedAt(admin, row.user_id);
-  if (authConfirmed) {
-    if (!row.confirmed_at) await markConfirmed(admin, row.user_id, masterId, authConfirmed);
+  const authUser = await loadAuthUser(admin, row.user_id);
+  if (altaAccountReady(authUser, row)) {
+    if (!row.confirmed_at && authUser && authUser.email_confirmed_at) {
+      await markConfirmed(admin, row.user_id, masterId, authUser.email_confirmed_at);
+    }
     return json({ ok: true, confirmed: true, passwordChanged: false, userId: row.user_id, email });
   }
-  return sendLink(anon, email, row.user_id);
+  if (authUser && authUser.email_confirmed_at && passwordPending(authUser)) {
+    return sendSetupLink(anon, email, row.user_id, runtime);
+  }
+  return sendLink(anon, email, row.user_id, runtime);
 }
 
-async function sendLink(anon, email, userId) {
-  // Usa la plantilla actual del proyecto. En el plan Free es el enlace, no un código.
-  const sent = await anon.auth.resend(signupResendArgs(temporuRuntime(Deno.env.get('SUPABASE_URL')), email));
+async function sendLink(anon, email, userId, runtime) {
+  const sent = await anon.auth.resend(signupResendArgs(runtime, email));
   if (sent.error) return json({ ok: false, message: authMessage(sent.error) }, 400);
   return json({ ok: true, pending: true, userId, email });
+}
+
+async function sendSetupLink(anon, email, userId, runtime) {
+  const sent = await anon.auth.resetPasswordForEmail(email, { redirectTo: recoveryRedirectTo(runtime) });
+  if (sent.error) return json({ ok: false, message: authMessage(sent.error) }, 400);
+  return json({ ok: true, pending: true, passwordPending: true, userId, email });
 }
 
 async function status(admin, masterId, email) {
@@ -131,20 +165,46 @@ async function status(admin, masterId, email) {
   if (!row || row.master_id !== masterId) {
     return json({ ok: false, message: 'Ese correo no está en este alta.' }, 404);
   }
-  if (row.confirmed_at) {
-    return json({ ok: true, confirmed: true, userId: row.user_id, email });
+  const authUser = await loadAuthUser(admin, row.user_id);
+  if (!authUser || !authUser.email_confirmed_at) {
+    return json({ ok: true, confirmed: false, userId: row.user_id, email });
   }
-  const confirmedAt = await emailConfirmedAt(admin, row.user_id);
-  if (!confirmedAt) return json({ ok: true, confirmed: false, userId: row.user_id, email });
-  const marked = await markConfirmed(admin, row.user_id, masterId, confirmedAt);
-  if (marked.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
+  if (passwordPending(authUser)) {
+    return json({
+      ok: true,
+      confirmed: false,
+      passwordPending: true,
+      userId: row.user_id,
+      email,
+    });
+  }
+  if (!row.confirmed_at) {
+    const marked = await markConfirmed(admin, row.user_id, masterId, authUser.email_confirmed_at);
+    if (marked.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
+  }
   return json({ ok: true, confirmed: true, userId: row.user_id, email });
 }
 
-async function emailConfirmedAt(admin, userId) {
-  const existing = await admin.auth.admin.getUserById(userId);
-  const user = existing.data && existing.data.user;
-  return (user && user.email_confirmed_at) || null;
+async function completeOwnPassword(req) {
+  const gate = await requireUser(req);
+  if (gate.error) return gate.error;
+  const found = await pendingRowByUser(gate.admin, gate.user.id);
+  if (found.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
+  const row = found.row;
+  if (!row) return json({ ok: false, message: 'No se pudo completar.' }, 404);
+
+  const authUser = await loadAuthUser(gate.admin, gate.user.id);
+  if (!authUser || !authUser.email_confirmed_at) {
+    return json({ ok: false, message: 'Primero confirma tu correo.' }, 409);
+  }
+  if (!passwordPending(authUser) && (row.confirmed_at || altaAccountReady(authUser, row))) {
+    return json({ ok: true, confirmed: true, userId: row.user_id, email: row.email });
+  }
+  const updated = await gate.admin.auth.admin.updateUserById(gate.user.id, {
+    app_metadata: clearedAppMetadata(authUser.app_metadata),
+  });
+  if (updated.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
+  return json({ ok: true, passwordSet: true, userId: row.user_id, email: row.email });
 }
 
 function markConfirmed(admin, userId, masterId, confirmedAt) {

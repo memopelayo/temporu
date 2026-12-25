@@ -242,7 +242,7 @@ export function renderCitaEmail(input, options) {
     + '</td></tr>'
     + '<tr><td class="px" style="padding:8px 24px 6px;">'
     + '<p style="margin:0;font-family:' + FONT + ';font-size:18px;line-height:1.4;font-weight:600;color:#1B4332;">Hola' + (hello ? ', ' + esc(hello) : '') + '.</p>'
-    + '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:15px;line-height:1.5;color:#162A22;">Esto fue lo que elegiste. Guarda tu código: con él cambias el horario o cancelas.</p>'
+    + '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:15px;line-height:1.5;color:#162A22;">Esto fue lo que elegiste. Guarda tu código: con él cambias el horario o cancelas desde el teléfono.</p>'
     + '</td></tr>'
     + '<tr><td class="px" style="padding:8px 24px 8px;">'
     + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F9F9F7;border:1px solid #E6E4DF;border-radius:18px;">'

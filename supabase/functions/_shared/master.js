@@ -10,6 +10,29 @@ export function serverConfig() {
   };
 }
 
+export async function requireUser(req) {
+  const cfg = serverConfig();
+  if (!cfg.url || !cfg.anonKey || !cfg.serviceKey) {
+    return { error: json({ ok: false, message: 'Falta la configuración del servidor.' }, 500) };
+  }
+  const authHeader = req.headers.get('Authorization') || '';
+  if (!/^bearer\s+\S+/i.test(authHeader)) {
+    return { error: json({ ok: false, message: 'Entra de nuevo para continuar.' }, 401) };
+  }
+  const userClient = createClient(cfg.url, cfg.anonKey, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const userRes = await userClient.auth.getUser();
+  if (userRes.error || !userRes.data.user) {
+    return { error: json({ ok: false, message: 'Entra de nuevo para continuar.' }, 401) };
+  }
+  const admin = createClient(cfg.url, cfg.serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  return { user: userRes.data.user, admin, userClient };
+}
+
 export async function requireMaster(req) {
   const cfg = serverConfig();
   if (!cfg.url || !cfg.anonKey || !cfg.serviceKey) {

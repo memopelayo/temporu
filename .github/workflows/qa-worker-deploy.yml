@@ -2,7 +2,17 @@ name: Temporu QA isolated Worker
 on:
   push:
     branches: [desarrollo/team-test]
-    paths: ['.github/workflows/qa-worker-deploy.yml']
+    paths:
+      - '.github/workflows/qa-worker-deploy.yml'
+      - 'alta/**'
+      - 'app/**'
+      - 'ops/qa/build_site.py'
+      - 'cloudflare/booking-router/**'
+      - 'tests/temporu-runtime.test.mjs'
+      - 'tests/password-recovery.test.mjs'
+      - 'tests/initial-password.test.mjs'
+      - 'tests/qa-email-allowlist.test.mjs'
+      - 'tests/alta-password.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -22,7 +32,9 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
           npx --no-install playwright install --with-deps chromium
-          node --test --test-concurrency=1 tests/team-onboarding.test.mjs tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/temporu-runtime.test.mjs
+          node --test --test-concurrency=1 tests/team-onboarding.test.mjs tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/temporu-runtime.test.mjs tests/password-recovery.test.mjs tests/initial-password.test.mjs tests/qa-email-allowlist.test.mjs tests/alta-password.test.mjs
+          node supabase/functions/_shared/check-resumen-correo.mjs
+          node supabase/functions/_shared/check-cita-correo.mjs
       - name: Build isolated static site and validate QA key
         env:
           QA_PUBLIC_ORIGIN: https://temporu-booking-router-test.memopelayo.workers.dev
@@ -112,7 +124,7 @@ jobs:
               print('::warning::QA deploy succeeded; external runner access blocked (403). Owner browser validation remains required.')
               raise SystemExit(0)
           if root!=200 or config!=200: raise SystemExit('QA shell access not verified')
-          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/qa-fixture',302),('/salud/qa-fixture',404),('/app/',200),('/alta/',200),('/alta/confirmacion.html',200)]:
+          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/qa-fixture',302),('/salud/qa-fixture',404),('/app/',200),('/alta/',200),('/alta/confirmacion.html',200),('/alta/recuperar.html',200)]:
               actual,body=get(path)
               assert actual==code, f'{path}: HTTP {actual}, expected {code}'
               if path.startswith('/negocios/'): assert b'/app/js/public.js' in body
