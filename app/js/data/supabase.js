@@ -396,6 +396,11 @@ export function createSupabaseAdapter(config) {
 
   return {
     proScope: () => proRpc('pro_scope'),
+    proMyLocations: () => proRpc('pro_my_locations'),
+    proOperationPermissions: local => proRpc('pro_operation_permissions',{p_local:local}),
+    proListAccess: brand => proRpc('pro_list_access',{p_brand:brand}),
+    proGrantAccess: args => proRpc('pro_access_by_email',args),
+    proRevokeAccess: (brand,user) => proRpc('pro_set_access',{p_brand:brand,p_user:user,p_local:null,p_seat:1,p_permissions:null}),
     proDashboard: args => proRpc('pro_dashboard', args),
     proLocations: brand => proRpc('pro_locations', { p_brand: brand }),
     proCreateLocation: args => proRpc('pro_create_location', args),

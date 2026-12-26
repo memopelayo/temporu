@@ -1,3 +1,5 @@
+import {mountAdmin} from './panel.js';
+import {mountProAccess} from './pro-access.js';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
 const money=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const num=new Intl.NumberFormat('es-MX');
@@ -49,20 +51,38 @@ function download(report){
   const blob=new Blob(['\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='Temporu-Pro-'+report.from+'-'+report.to+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function mountProEntry(root,data,scope,requested){
+export function mountProEntry(root,data,scope,requested,userId){
   const pad=el('div',null,'pad');root.replaceChildren(pad);
   pad.append(el('h1','Temporu Pro','h1'));
   const brands=[...new Set(scope.map(r=>r.brand_id))];
   const target=requested&&brands.includes(requested)?requested:!requested&&brands.length===1?brands[0]:null;
-  if(target){mountProDashboard(pad,data,scope.filter(r=>r.brand_id===target));return;}
+  if(target){
+    const rows=scope.filter(r=>r.brand_id===target);
+    const selected=new URL(location.href).searchParams.get('proLocal');
+    const row=rows.find(x=>x.local_id===selected&&x.role_name!=='owner'&&canOperate(x));
+    if(selected&&row){
+      const member=asMember(row);
+      const adapter={...data,team:{...data.team,
+        businesses:async()=> (await data.proMyLocations()).filter(x=>x.brand_id===target&&x.role_name!=='owner').map(asMember),
+        permissions:(bid)=>data.proOperationPermissions(bid)
+      }};
+      mountAdmin(adapter,member,userId);return;
+    }
+    mountProDashboard(pad,data,rows);return;
+  }
   if(!brands.length||requested){pad.append(el('p','No tienes acceso a esta marca.','sub')); }
   else {
     const picker=el('select');picker.append(el('option','Selecciona una marca'));picker.firstChild.value='';
-    for(const id of brands){const option=el('option','Marca '+id.slice(0,8));option.value=id;picker.append(option);}
-    picker.addEventListener('change',()=>{if(picker.value)mountProDashboard(pad,data,scope.filter(r=>r.brand_id===picker.value));});
+    for(const id of brands){const option=el('option',scope.find(x=>x.brand_id===id)?.brand_name||'Marca');option.value=id;picker.append(option);}
+    picker.addEventListener('change',()=>{if(picker.value){const url=new URL(location.href);url.searchParams.set('pro',picker.value);url.searchParams.delete('proLocal');location.assign(url.href);}});
     pad.append(picker);
   }
   pad.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
+}
+function canOperate(row){return (row.permissions||[]).some(x=>['appointments','staff','catalog'].includes(x));}
+function asMember(row){return {id:row.local_id,slug:row.slug,name:row.local_name,role:'admin',suspended:false};}
+function openLocal(brand,local){
+  const url=new URL(location.href);url.searchParams.set('pro',brand);url.searchParams.set('proLocal',local);url.searchParams.delete('n');url.searchParams.delete('team');location.assign(url.href);
 }
 export function mountProDashboard(root,data,scope){
   const member=scope[0];if(!member){root.textContent='No tienes acceso a esta marca.';return;}
@@ -71,6 +91,14 @@ export function mountProDashboard(root,data,scope){
   const title=isOwner?'Resumen global':member.role_name==='general_manager'?'Gerencia general':'Tu sucursal';
   root.replaceChildren(el('h1',title,'h1'));
   if(!isOwner)root.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
+  if(isOwner){
+    const access=el('details');access.append(el('summary','Administradores y permisos'));
+    const section=el('section');access.append(section);root.append(access);
+    access.addEventListener('toggle',()=>{if(access.open&&!section.childNodes.length)mountProAccess(section,data,brand);});
+  } else {
+    const locals=scope.filter(canOperate);
+    if(locals.length){root.append(el('h2','Operar sucursales','h2'));for(const row of locals)root.append(button('Abrir '+(row.local_name||'sucursal'),()=>openLocal(brand,row.local_id)));}
+  }
   if(!allowed.includes('statistics')){root.append(el('p','El dueño todavía no te ha autorizado a consultar estadísticas.','sub'));return;}
   let mode=isOwner?'executive':'operational',local=localOnly?member.local_id:null;
   const select=el('select');select.setAttribute('aria-label','Sucursal');select.hidden=localOnly;

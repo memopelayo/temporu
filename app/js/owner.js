@@ -1144,10 +1144,10 @@ async function main() {
       if (data.proScope && (requestedPro || raw.length===0)) {
         // Legacy Solo/Team login remains the normal entry for conventional memberships.
         let scope=[];
-        try {scope=await data.proScope();} catch(error) {if(requestedPro)throw error;}
+        try {scope=await data.proMyLocations();} catch(error) {if(requestedPro)throw error;}
         const delegated=scope.filter(row=>row.role_name!=='owner');
         if(requestedPro||delegated.length){
-          mountProEntry(document.getElementById('app'),data,requestedPro?scope:delegated,requestedPro);
+          mountProEntry(document.getElementById('app'),data,requestedPro?scope:delegated,requestedPro,user.id);
           return;
         }
       }

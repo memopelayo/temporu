@@ -28,7 +28,9 @@ function routeTo(slug) {
 function choosePage() {
   const url=new URL(location.href);url.searchParams.delete('n');
   // Explicit selector is required even for a single active membership.
-  url.searchParams.set('team','select'); location.assign(url.href);
+  if(url.searchParams.has('proLocal')) {url.searchParams.delete('proLocal');url.searchParams.delete('team');}
+  else url.searchParams.set('team','select');
+  location.assign(url.href);
 }
 function signOut(data) {
   app().innerHTML=frame('<h1 class="h1">Cerrando sesión…</h1>');
