@@ -47,7 +47,7 @@ function textPermission(p){
 }
 export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=null,allowNew=false,readOnly=false,confirmation=null,busy=false,message='',error=false,draftName='',draftEmail='',onboardingDraft=null,mfaAvailable=false,stepUp=null}){
   const admin=roster.find(a=>a.id===selected);
-  const intro='<div class="eyebrow">Accesos</div><h1 class="h1" style="font-size:28px;margin-top:6px">Administradores y permisos</h1>';
+  const intro='<div class="eyebrow" data-tour="team-access">Accesos</div><h1 class="h1" style="font-size:28px;margin-top:6px">Administradores y permisos</h1>';
   const feedback=message?'<p class="'+(error?'err':'sub')+'" role="status">'+esc(message)+'</p>':'';
   if(busy)return intro+feedback+'<p class="sub" role="status">Cargando…</p>';
   const refresh=button('data-ot-refresh','Actualizar');

@@ -49,6 +49,9 @@ try{
   });
   await page.goto(base+'/app/index.html?n=qa-admin');
   await page.getByText('Cliente ficticio',{exact:true}).waitFor();
+  const skipTour=page.locator('[data-tour-skip]');
+  await skipTour.waitFor({timeout:4000});
+  await skipTour.click();
   assert(await page.getByText(label,{exact:true}).isVisible());
   assert(!(await page.locator('#app').innerText()).includes('987654'));
   assert(!(await page.locator('#app').innerHTML()).includes('PRIVATE-CODE'));

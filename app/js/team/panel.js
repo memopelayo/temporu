@@ -11,6 +11,7 @@ import { mountServiceManager, mayViewServices } from './services-panel.js';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js';
 import { mountClientManager } from './clients-panel.js';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js';
+import { createTourHost } from '../tour.js';
 
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
@@ -91,21 +92,47 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
   rows.sort((a,b)=>a.m-b.m);
   const filterButton=(id,name)=>'<button type="button" class="'+(filter===id?'on':'')+'" data-team-filter="'+esc(id)+'">'+esc(name)+'</button>';
   return (b.read_only?'<div class="banner">'+ic('info',18)+'<div><strong>Modo consulta</strong>El plan no permite cambios.</div></div>':'')
-    +'<div class="scroll pad-nav">'+heading(b.name,giro.kicker+' · Administrador')+'<div class="pad">'
-    +'<div class="hd-row"><div><div class="eyebrow">Agenda</div><h1 class="h1" style="font-size:26px">'+esc(longDate(date))+'</h1></div><div class="datenav"><button type="button" data-team-shift="-1" aria-label="Día anterior">'+ic('caret-left',16)+'</button><button type="button" data-team-shift="1" aria-label="Día siguiente">'+ic('caret-right',16)+'</button></div></div>'
+    +'<div class="scroll pad-nav" data-tour="admin-home">'+heading(b.name,giro.kicker+' · Administrador')+'<div class="pad">'
+    +'<div data-tour="agenda-day" data-tour-home="1"><div class="hd-row"><div><div class="eyebrow">Agenda</div><h1 class="h1" style="font-size:26px">'+esc(longDate(date))+'</h1></div><div class="datenav"><button type="button" data-team-shift="-1" aria-label="Día anterior">'+ic('caret-left',16)+'</button><button type="button" data-team-shift="1" aria-label="Día siguiente">'+ic('caret-right',16)+'</button></div></div>'
     +'<div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="st"><div class="k">Citas</div><div class="v">'+agenda.appointments.filter(a=>a.status!=='cancelada').length+'</div></div><div class="st"><div class="k">'+esc(giro.vocab.staffMany)+'</div><div class="v">'+people.length+'</div></div></div>'
-    +(mayBook(perms,agenda)&&date>=cityClock().date?'<div class="btn-row"><button type="button" class="btn primary" data-team-new>'+ic('plus',18)+' '+esc(giro.vocab.newAppointment)+'</button>'+(date===cityClock().date?'<button type="button" class="btn outline" data-team-walk>'+esc(giro.vocab.walkInShort)+'</button>':'')+'</div>':'')
+    +(mayBook(perms,agenda)&&date>=cityClock().date?'<div class="btn-row"><button type="button" class="btn primary" data-tour="new-appt" data-team-new>'+ic('plus',18)+' '+esc(giro.vocab.newAppointment)+'</button>'+(date===cityClock().date?'<button type="button" class="btn outline" data-team-walk>'+esc(giro.vocab.walkInShort)+'</button>':'')+'</div>':'')
     +'<div class="filters">'+filterButton('all','Todos')+people.map(s=>filterButton(s.id,s.name)).join('')+'</div>'
     +(message?'<p class="sub" role="status">'+esc(message)+'</p>':'')
-    +(rows.length?'<div class="tl">'+rows.map(x=>x.html).join('')+'</div>':'<div class="empty"><p>Sin citas este día.</p></div>')
-    +financeButtons(perms)+(mayViewSettings(perms)?'<button type="button" class="btn outline" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(perms)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(perms)?'<button type="button" class="btn outline" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
+    +(rows.length?'<div class="tl" data-tour="appt-card">'+rows.map(x=>x.html).join('')+'</div>':'<div class="empty"><p>Sin citas este día.</p></div>')
+    +'</div>'
+    +financeButtons(perms)+(mayViewSettings(perms)?'<button type="button" class="btn outline" data-tour="admin-brand" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(perms)?'<button type="button" class="btn outline" data-tour="admin-hours" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(perms)?'<button type="button" class="btn outline" data-tour="admin-services" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-tour="admin-staff" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-help>Ayuda</button><button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
 }
 export function mountAdmin(data,member,userId) {
   const root=app();
-  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='';
+  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false;
+  const tour=createTourHost({
+    getContext:()=>({
+      role:'admin',
+      plan:'barberia',
+      permissions:[...perms],
+      surface:'admin',
+      online:true,
+      userId:userId||'admin',
+      businessId:member.id,
+      hasAppointments:Boolean(agenda&&agenda.appointments.some(a=>a.status!=='cancelada')),
+    }),
+    navigate:async()=>{
+      if(helpMode){helpMode=false;render();}
+      if(clientMode||editor){clientMode=false;editor=null;clientPage=null;render();}
+    },
+    onStop:()=>{if(helpMode)showHelp();},
+  });
+  function showHelp(){
+    helpMode=true;
+    root.innerHTML=frame('<div class="eyebrow">Ayuda</div><h1 class="h1">Cómo usar tu acceso</h1>'
+      +tour.helpHtml()
+      +'<div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div>'
+      +'<div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div>'
+      +'<button type="button" class="btn outline" data-team-help-back>Volver a la agenda</button>');
+  }
   function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;clientPage=null;clientCursors=[];
     root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
-  function render(){if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note});}
+  function render(){if(helpMode){showHelp();return;}if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note});if(tour.isActive())tour.refresh();}
   async function readAccess(id) {
     const access=chooseMembership(await data.team.businesses(),member.id);
     if(id!==request||disposed)return null;
@@ -130,7 +157,7 @@ export function mountAdmin(data,member,userId) {
       if(!p)return;
       if(!p.has('agenda.view')){
         if(!p.has('clients.manage')&&!mayViewStaff(p)&&!mayViewServices(p)&&!mayViewAvailability(p)&&!mayViewSettings(p)&&!mayViewFinance(p))throw Error('view');
-        perms=p;root.innerHTML=frame(roleAvatar('admin',null,40)+'<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+financeButtons(p)+(mayViewSettings(p)?'<button type="button" class="btn outline" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);return;
+        perms=p;root.innerHTML=frame('<div data-tour="admin-home">'+roleAvatar('admin',null,40)+'<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+financeButtons(p)+(mayViewSettings(p)?'<button type="button" class="btn outline" data-tour="admin-brand" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-tour="admin-hours" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-tour="admin-services" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-tour="admin-staff" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn outline" data-team-help>Ayuda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div>');tour.maybeAutoStart();return;
       }
       const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
       if(id!==request||disposed)return;
@@ -139,6 +166,7 @@ export function mountAdmin(data,member,userId) {
       if(filter!=='all'&&!agenda.staff.some(s=>s.active&&s.id===filter))filter='all';
       applyTheme(getGiro(agenda.business.giro_id),null);
       document.title=agenda.business.name+' · Temporu';render();
+      if(!helpMode)tour.maybeAutoStart();
     }catch{if(id===request&&!disposed)clear('No se pudo abrir la agenda o tu acceso cambió.');}
   }
   async function cancel(id) {
@@ -200,6 +228,9 @@ export function mountAdmin(data,member,userId) {
     const t=e.target.closest('button');if(!t||busy||disposed||clientMode)return;
     if(t.hasAttribute('data-team-quit')){disposed=true;++request;clear('Cerrando sesión…');await signOut(data);return;}
     if(t.hasAttribute('data-team-select')){disposed=true;++request;clear('Cargando…');choosePage();return;}
+    if(tour.handleHelpClick(e))return;
+    if(t.hasAttribute('data-team-help')){showHelp();return;}
+    if(t.hasAttribute('data-team-help-back')){helpMode=false;note='';refresh();return;}
     if(t.hasAttribute('data-team-refresh')){note='';refresh();return;}
     if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}
     if(['reports','income'].includes(t.dataset.teamFinance)&&perms.has(t.dataset.teamFinance==='reports'?'finance.reports':'finance.income')){

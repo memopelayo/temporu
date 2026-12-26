@@ -11,7 +11,7 @@ const keyFor=mode=>mode==='reports'?'finance.reports':'finance.income';
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&addDays(d,0)===d;
 export const mayViewFinance=p=>p.has('finance.reports')||p.has('finance.income');
 export function financeButtons(p){
- return (p.has('finance.reports')?'<button type="button" class="btn outline" data-team-finance="reports">Estadísticas y reportes</button>':'')+
+ return (p.has('finance.reports')?'<button type="button" class="btn outline" data-tour="admin-finance" data-team-finance="reports">Estadísticas y reportes</button>':'')+
  (p.has('finance.income')?'<button type="button" class="btn outline" data-team-finance="income">Importes de citas</button>':'');
 }
 export function projectAdminReport(raw,args){
