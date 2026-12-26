@@ -13,7 +13,7 @@ export function validateContact(d,bid){
  if(freq!==null&&(!Number.isInteger(freq)||freq<1||freq>52))throw Error('Revisa la frecuencia de 1 a 52 semanas.');
  return {bid,id:d.id||null,expected:d.version||null,name,phone,freq};
 }
-const wrap=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
+const wrap=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const btn=(text,attr,kind='outline')=>'<button type="button" class="btn '+kind+'" '+attr+'>'+esc(text)+'</button>';
 const input=(id,label,value,type='text',extra='')=>'<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><input id="'+id+'" type="'+type+'" value="'+esc(value??'')+'" '+extra+'></div></div>';
 export function renderContacts({rows=[],draft=null,readOnly=null,previous=false,note='',query=''}){

@@ -64,7 +64,7 @@ export function validateBlock(d,bid,staff,today=cityClock().date){
  if(d.kind!=='dia'&&!range(start,end))throw Error('La hora final debe ser posterior a la inicial.');
  return {bid,id:d.id,staffId,kind:d.kind,date,start,end};
 }
-const wrap=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
+const wrap=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const btn=(label,attrs,kind='outline')=>'<button type="button" class="btn '+kind+'" '+attrs+'>'+esc(label)+'</button>';
 const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(v===current?' selected':'')+'>'+esc(label)+'</option>';
 const select=(id,label,options)=>'<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><select id="'+id+'">'+options+'</select></div></div>';

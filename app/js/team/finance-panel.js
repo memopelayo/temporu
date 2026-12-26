@@ -28,11 +28,11 @@ export function projectIncome(raw,from,to,after=null){
   return {id:x.id,date:x.date,staff:x.staff_name,service:x.service_name,status:x.status,value:x.quoted_value_mxn};
  });
 }
-const wrap=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
+const wrap=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const button=(label,attr)=>'<button type="button" class="btn outline" '+attr+'>'+esc(label)+'</button>';
 const back=button('Volver','data-tf-back');
 export function renderIncome({from,to,items,hasPrev=false}){
- return '<h1 class="h1">Importes de citas</h1><p class="helper">Importe registrado en cada cita, no dinero cobrado. Datos de ejemplo excluidos.</p><div class="stats-filters"><label>Desde<input type="date" id="tf-from" value="'+esc(from)+'"></label><label>Hasta<input type="date" id="tf-to" value="'+esc(to)+'"></label>'+button('Aplicar','data-tf-dates')+'</div>'+
+ return '<div class="eyebrow">Caja</div><h1 class="h1">Importes de citas</h1><p class="helper">Importe registrado en cada cita, no dinero cobrado. Datos de ejemplo excluidos.</p><div class="stats-filters"><label class="stats-field">Desde<div class="inp"><input type="date" id="tf-from" value="'+esc(from)+'"></div></label><label class="stats-field">Hasta<div class="inp"><input type="date" id="tf-to" value="'+esc(to)+'"></div></label>'+button('Aplicar','data-tf-dates')+'</div>'+
  (items.length?'<div class="list">'+items.map(x=>'<div class="row"><span class="t"><span class="n">'+esc(x.service)+'</span><span class="d">'+esc(x.date+' · '+x.staff)+' · '+(x.status==='cancelada'?'Cancelada':'Confirmada')+'</span></span><b>'+esc(money(x.value))+'</b></div>').join('')+'</div>':'<p class="sub">Sin citas en este rango o página.</p>')+
  '<div class="btn-row">'+(hasPrev?button('Anterior','data-tf-prev'):'')+(items.length===pageSize?button('Siguiente','data-tf-next'):'')+'</div><p class="helper">Hasta 31 días por consulta. No incluye nombres de clientes ni información de contacto.</p>';
 }

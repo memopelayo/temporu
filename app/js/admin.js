@@ -216,7 +216,7 @@ function renderMarca() {
     + (data.media
       ? '<div class="sec"><h3>Imágenes opcionales</h3></div>'+['logo','local'].map(kind=>{
         const label=kind==='logo'?'Logo':'Foto del local',draft=alta.mediaDrafts[kind];
-        return '<div class="hcard"><b>'+label+'</b>'+(draft?'<img src="'+esc(draft.preview)+'" alt="'+label+'" style="display:block;max-width:100%;max-height:160px;object-fit:contain;border-radius:12px;margin:8px 0">':'')+'<label class="btn outline sm filebtn">Elegir imagen<input type="file" data-alta-media="'+kind+'" accept="image/*" '+(alta.mediaBusy?'disabled':'')+'></label>'+(draft?'<button type="button" class="btn ghost sm" data-clear-media="'+kind+'">Quitar</button>':'')+'</div>';
+        return '<div class="hcard"><b>'+label+'</b>'+(draft?'<img class="media-preview'+(kind==='local'?' local':'')+'" src="'+esc(draft.preview)+'" alt="'+label+'">':'')+'<label class="btn outline sm filebtn">Elegir imagen<input type="file" data-alta-media="'+kind+'" accept="image/*" '+(alta.mediaBusy?'disabled':'')+'></label>'+(draft?'<button type="button" class="btn ghost sm" data-clear-media="'+kind+'">Quitar</button>':'')+'</div>';
       }).join('')+'<p class="helper">Se optimizan automáticamente.</p>'
       : '<div class="sec"><h3>Logo <span class="m2">opcional</span></h3></div><div class="logo-row">' + logo
         + '<label class="btn outline sm filebtn" style="width:auto;padding:0 16px">Subir logo<input id="logo-file" type="file" accept="image/*"></label></div>')
