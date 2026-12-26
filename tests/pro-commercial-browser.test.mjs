@@ -40,10 +40,10 @@ test('Pro commercial owner consent, activation and idempotent retry',async()=>{
   const calls=await page.evaluate(()=>window.calls);
   assert.deepEqual(calls.slice(0,3).map(c=>c[3]),[true,false,true]);
   const a=calls.filter(c=>c[0]==='apply').map(c=>c[1]);assert.equal(a.length,2);assert.deepEqual(a[0],a[1]);assert.equal(a[0].p_action,'activate');assert.equal(a[0].p_capacity,2);
-  await page.evaluate(()=>mountMaster());await master.getByLabel('Operación').selectOption('capacity');
+  await page.evaluate(()=>mountMaster());await master.getByLabel('Operación', { exact: true }).selectOption('capacity');
   assert.equal(await master.getByLabel('Sucursales contratadas').inputValue(),'3');
   assert.equal(await master.getByLabel('Fecha de vencimiento').isDisabled(),true);
-  await master.getByLabel('Operación').selectOption('renew');
+  await master.getByLabel('Operación', { exact: true }).selectOption('renew');
   assert.equal(await master.getByLabel('Sucursales contratadas').isDisabled(),true);
   assert.equal(await master.getByLabel('Fecha de vencimiento').isDisabled(),false);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
