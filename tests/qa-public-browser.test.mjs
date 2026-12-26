@@ -60,8 +60,10 @@ try {
    }catch{return route.fulfill({status:404,body:''});}
   });
   await page.goto(host+(giro==='barberia'?'/reservar.html?n=salon-qa':'/negocios/salon-qa'),{referer:'https://www.instagram.com/'});
-  await page.getByTestId('service').waitFor();
+  await page.getByTestId('book-cover').waitFor();
   await page.getByAltText('Foto del local').waitFor();
+  await page.getByTestId('book-start').click();
+  await page.getByTestId('service').waitFor();
   await page.getByTestId('wizard-next').click();
   await page.locator('[data-slot="10:00"]').click();
   await page.getByTestId('wizard-next').click();

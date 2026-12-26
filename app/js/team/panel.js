@@ -13,7 +13,7 @@ import { mountClientManager } from './clients-panel.js';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js';
 
 const app=()=>document.getElementById('app');
-const frame=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
+const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const quit='<button type="button" class="btn ghost" data-team-quit>Cerrar sesión</button>';
 const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'var(--ink)';
 const clock=m=>Number.isInteger(m)&&m>=0&&m<=1440?(m===1440?'12:00 a.m.':t12(hhmm(m))):'—';

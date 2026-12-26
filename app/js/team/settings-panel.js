@@ -43,7 +43,7 @@ export function validateBrand(d,bid,expected,path=null){
  if(d.action==='attach'&&(!knownLogoPath(bid,path)||!path.startsWith(bid+'/team-'))||d.action!=='attach'&&path!==null)throw Error('El logo no está disponible.');
  return {bid,expected,color:d.color,action:d.action,path};
 }
-const wrap=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
+const wrap=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const btn=(label,attrs,kind='outline')=>'<button type="button" class="btn '+kind+'" '+attrs+'>'+esc(label)+'</button>';
 const field=(id,label,value,max,extra='')=>'<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><input id="'+id+'" value="'+esc(value??'')+'" maxlength="'+max+'" '+extra+'></div></div>';
 const mark=(record,url)=>'<div class="mark" style="width:64px;height:64px">'+(url?'<img src="'+esc(url)+'" alt="Logo del negocio">':esc(initials(record.name)))+'</div>';

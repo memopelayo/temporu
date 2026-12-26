@@ -69,7 +69,7 @@ function missing(msg) {
 
 function head(step) {
   const dots = [1, 2, 3].map((n) => '<i class="' + (n <= step ? 'on' : '') + '"></i>').join('');
-  const back = step > 1 ? '<button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button>' : '<span style="width:42px"></span>';
+  const back = '<button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button>';
   return '<div class="flow-top">' + back + '<div class="brand">' + esc(state.business.name) + '</div><div class="steps">' + (step ? dots : '') + '</div></div>';
 }
 
@@ -90,6 +90,82 @@ function svcName(id) {
   return s ? s.name : '';
 }
 
+function liveStatus(now) {
+  now = now || new Date();
+  const sched = daySchedule(state.business, todayISO(now));
+  if (sched.closed) return { open: false, text: 'Cerrado' };
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  if (nowMin < sched.openMin || nowMin >= sched.closeMin) return { open: false, text: 'Cerrado' };
+  return { open: true, text: 'Abierto · cierra ' + t12(sched.close) };
+}
+
+function coverName(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return esc(name || '');
+  const last = parts.pop();
+  return esc(parts.join(' ')) + ' <em>' + esc(last) + '</em>';
+}
+
+function coverLogo() {
+  const b = state.business;
+  if (b.logoDataUrl) return '<img class="cover-logo" alt="" src="' + esc(b.logoDataUrl) + '">';
+  return '<div class="cover-logo fallback">' + esc((b.name || 'N').slice(0, 1).toUpperCase()) + '</div>';
+}
+
+function coverHours(days) {
+  const names = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const list = order.map((d) => (days || []).find((x) => x.dow === d)).filter(Boolean);
+  if (!list.length) return '';
+  const bits = [];
+  let i = 0;
+  while (i < list.length) {
+    const cur = list[i];
+    const key = cur.closed ? 'closed' : String(cur.open) + '-' + String(cur.close);
+    let j = i;
+    while (j + 1 < list.length) {
+      const next = list[j + 1];
+      const nk = next.closed ? 'closed' : String(next.open) + '-' + String(next.close);
+      if (nk !== key) break;
+      j += 1;
+    }
+    const label = i === j ? names[cur.dow] : names[list[i].dow] + ' a ' + names[list[j].dow];
+    bits.push(esc(cur.closed ? label + ' cerrado' : label + ' ' + t12(cur.open) + ' a ' + t12(cur.close)));
+    i = j + 1;
+  }
+  return bits.join('<br>');
+}
+
+function renderCover() {
+  const b = state.business;
+  const status = liveStatus();
+  const featured = activeServices(state).slice(0, 4).map((s) => {
+    return '<button type="button" class="cover-svc" data-svc="' + s.id + '" data-testid="featured-service">'
+      + ic(s.icon || 'sparkle', 22) + '<div class="n">' + esc(s.name) + '</div>'
+      + '<div class="p">' + money(s.price) + '</div><div class="d">' + durTxt(s.durationMin) + '</div></button>';
+  }).join('');
+  const photo = b.localPhotoUrl
+    ? '<img class="cover-photo" src="' + esc(b.localPhotoUrl) + '" alt="Foto del local" loading="lazy">'
+    : '';
+  const address = b.address
+    ? '<div>' + ic('map-pin', 17) + '<span>' + esc(b.address) + '</span></div>'
+    : '';
+  const hours = coverHours(b.hours);
+  return '<div class="scroll cover" data-testid="book-cover">'
+    + '<div class="cover-top">' + coverLogo()
+    + '<div class="cover-status' + (status.open ? '' : ' closed') + '"><span class="dot"></span>' + esc(status.text) + '</div></div>'
+    + '<div class="pad cover-body">'
+    + '<div class="cover-kicker">' + esc(giro.label || giro.kicker) + '</div>'
+    + '<h1 class="cover-name">' + coverName(b.name) + '</h1>'
+    + photo
+    + '<div class="cover-facts">' + address
+    + (hours ? '<div>' + ic('clock', 17) + '<span>' + hours + '</span></div>' : '')
+    + '</div>'
+    + '<div class="cover-cta"><button type="button" class="btn primary" data-book-start data-testid="book-start">' + ic('calendar-plus', 20) + esc(v().bookCta || 'Agendar cita') + '</button></div>'
+    + (featured ? '<div class="cover-svcs"><div class="hd"><h2>Servicios destacados</h2><button type="button" data-see-services>Ver todos ' + ic('arrow-right', 14) + '</button></div><div class="grid">' + featured + '</div></div>' : '')
+    + '</div></div>';
+}
+
 function renderServices() {
   const rows = activeServices(state).map((s) => {
     const on = book.serviceId === s.id;
@@ -101,7 +177,6 @@ function renderServices() {
   const s = (state.services || []).find((x) => x.id === book.serviceId) || activeServices(state)[0];
   return head(1) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">' + esc(giro.kicker) + '</div>'
     + '<h1 class="h1" style="margin-top:8px">' + esc(v().serviceQuestion) + '</h1>'
-    + (state.business.localPhotoUrl?'<img src="'+esc(state.business.localPhotoUrl)+'" alt="Foto del local" style="width:100%;max-height:200px;object-fit:cover;border-radius:14px;margin-top:12px" loading="lazy">':'')
     + placeViewHtml(state.business)
     + '<div class="list" style="margin-top:16px">' + rows + '</div></div></div>'
     + '<div class="actionbar"><div class="sum"><span>' + esc(s ? s.name : '') + '</span><b>' + (s ? money(s.price) : '') + '</b></div>'
@@ -221,6 +296,7 @@ function paintBook() {
     return;
   }
   if (book.done) { render(renderDone(book.done)); return; }
+  if (book.home) { render(renderCover()); return; }
   if (book.step === 1) render(renderHorario());
   else if (book.step === 2) render(renderDatos());
   else render(renderServices());
@@ -440,6 +516,7 @@ async function doCancel() {
 function bootBook() {
   const svc = activeServices(state)[0];
   book = {
+    home: true,
     step: 0,
     serviceId: svc ? svc.id : '',
     staffId: 'any',
@@ -455,17 +532,33 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (!t || !document.getElementById('app').contains(t)) return;
   if (appointmentBusy) { e.preventDefault(); return; }
   if (t.hasAttribute('data-back')) {
-    if (page === 'reservar' && book && book.step > 0 && !book.done) { book.step -= 1; paintBook(); }
-    else if (changing) { changing = false; render(renderCita()); }
+    if (page === 'reservar' && book && !book.done) {
+      if (!book.home && book.step === 0) { book.home = true; paintBook(); }
+      else if (book.step > 0) { book.step -= 1; paintBook(); }
+    } else if (changing) { changing = false; render(renderCita()); }
+    return;
+  }
+  if (t.hasAttribute('data-book-start') && book) {
+    book.home = false;
+    book.step = 0;
+    paintBook();
+    return;
+  }
+  if (t.hasAttribute('data-see-services') && book) {
+    book.home = false;
+    book.step = 0;
+    paintBook();
     return;
   }
   if (t.dataset.svc && book) {
     book.serviceId = t.dataset.svc;
+    if (book.home) { book.home = false; book.step = 0; }
     paintBook();
     return;
   }
   if (t.hasAttribute('data-next') && book) {
     if (book.step === 0 && !book.serviceId) return;
+    book.home = false;
     book.step += 1;
     if (book.step === 1) book.start = '';
     paintBook();

@@ -613,7 +613,7 @@ function render() {
     ayuda: screenAyuda,
     ajustes: screenAjustes,
     imagenes: () => shell('<div id="business-media-root"></div>', {sub:'Imágenes',tab:'ajustes'}),
-    administradores: () => shell('<div class="pad" id="team-owner-root"></div>', {sub:'Administradores',tab:'ajustes'}),
+    administradores: () => shell('<div class="pad team-pad" id="team-owner-root"></div>', {sub:'Administradores',tab:'ajustes'}),
   };
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();

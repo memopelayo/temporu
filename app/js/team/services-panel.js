@@ -37,7 +37,7 @@ export function validatePrice(row,value,bid){
  if(!UUID.test(bid)||!UUID.test(row.id)||!validPrice(row.price)||!validPrice(price))throw Error('Escribe un precio entero en MXN, incluido 0 si es gratuito.');
  return {bid,id:row.id,expected:row.price,price};
 }
-const wrap=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
+const wrap=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const btn=(label,attrs,kind='outline')=>'<button type="button" class="btn '+kind+'" '+attrs+'>'+esc(label)+'</button>';
 const field=(id,label,value,max,extra='')=>'<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><input id="'+id+'" value="'+esc(value??'')+'" maxlength="'+max+'" '+extra+'></div></div>';
 const categories=g=>g?getGiro(g).categories||[]:[];

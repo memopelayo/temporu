@@ -18,7 +18,7 @@ export function validateStaff(d,bid){
  if(!name||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||role.length>80||/[\u0000-\u001f\u007f]/.test(role)||color!==null&&!hex(color))throw Error('Revisa nombre, función y color.');
  return {bid,id:d.id||null,expected:d.version||null,name,role,color};
 }
-const wrap=html=>'<div class="scroll"><div class="pad">'+html+'</div></div>';
+const wrap=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const btn=(label,attrs,kind='outline')=>'<button type="button" class="btn '+kind+'" '+attrs+'>'+esc(label)+'</button>';
 const field=(id,label,value,max)=>'<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><input id="'+id+'" value="'+esc(value??'')+'" maxlength="'+max+'" autocomplete="off"></div></div>';
 const vocab=giroId=>giroId?getGiro(giroId).vocab:{staffOne:'Profesional',staffMany:'Profesionales'};
