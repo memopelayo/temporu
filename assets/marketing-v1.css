@@ -1,0 +1,50 @@
+/* Commercial layer: keeps Temporu's existing palette, type and imagery. */
+.sales-section{padding:clamp(48px,7vw,96px) 0}
+.sales-section h2,.sales-title{font-size:clamp(30px,4.7vw,54px);line-height:1.12;letter-spacing:-.045em;max-width:900px;margin:0 0 16px;font-weight:500}
+.sales-intro{max-width:740px;color:var(--secondary);font-size:clamp(16px,2vw,20px);line-height:1.6;margin:0 0 28px}
+.sales-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+.sales-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sales-card{border:1px solid var(--border);border-radius:22px;background:#fff;padding:26px;min-width:0}
+.sales-card h3{font-size:clamp(21px,2.5vw,27px);line-height:1.2;margin:0 0 10px;font-weight:600;letter-spacing:-.03em}
+.sales-card p{margin:0;color:var(--secondary);line-height:1.55}
+.sales-card .role{margin-bottom:13px;font-weight:650;color:var(--forest);font-size:14px}
+.sales-band{background:var(--forest);color:#fff;border-radius:26px;padding:clamp(25px,5vw,55px);display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+.sales-band h2{color:#fff}.sales-band p{color:#e3eae4;line-height:1.55;margin:0 0 16px}
+.sales-band .sales-card{background:#fff;color:var(--ink);padding:20px}
+.sales-band .sales-card p{color:var(--secondary);margin:0}
+.sales-band .sales-grid{grid-template-columns:1fr 1fr;gap:10px;margin:0}
+.sales-band .sales-card h3{font-size:20px}
+.sales-actions{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:24px}
+.sales-section .kicker{margin-bottom:14px}
+.sales-compare{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:15px;border:1px solid var(--border);border-radius:18px;overflow:hidden;background:white}
+.sales-compare th,.sales-compare td{text-align:center;padding:13px 8px;line-height:1.35;border-bottom:1px solid var(--border);overflow-wrap:break-word}
+.sales-compare th:first-child,.sales-compare td:first-child{text-align:left;width:43%;padding-left:18px}
+.sales-compare thead th{background:var(--surface);font-weight:700}
+.sales-compare thead th:nth-child(3){background:var(--forest);color:white}
+.sales-compare tr:not(.group) td:nth-child(3){background:#eef4ef;color:var(--forest);font-weight:650}
+.sales-compare .group th{background:#f8f7f2;color:var(--secondary);text-align:left;font-size:13px;font-weight:650;letter-spacing:.025em}
+.sales-compare tbody tr:last-child td{border:0}
+.sales-compare .yes{color:var(--forest);font-weight:650}.sales-compare .no{color:var(--secondary)}
+.sales-plans .plan{background:white;padding:25px;min-height:0;position:relative}
+.sales-plans .plan.featured{border:2px solid var(--forest);box-shadow:0 10px 28px #1b433217;background:#f4f8f4}
+.sales-plans .plan h3{font-size:30px;font-weight:650}
+.sales-plans .plan .who{font-size:15px;min-height:3.1em;margin:8px 0 15px}
+.sales-plans .plan .price{font-size:clamp(34px,4vw,45px);font-weight:650;padding:0;margin:0;line-height:1.1}
+.sales-plans .plan .price small{font-size:14px;color:var(--secondary);font-weight:500;letter-spacing:0}
+.sales-plans .plan .payment{font-size:13px;color:var(--secondary);margin:5px 0 16px}
+.sales-plans .plan .btn{align-self:stretch;justify-content:center;margin:0 0 20px;text-align:center;white-space:normal}
+.sales-plans .plan .btn-label{height:auto;overflow:visible}
+.sales-plans .plan .btn-label>span{white-space:normal}
+.sales-plans .plan .btn-label>span::after{display:none}
+.sales-plans .plan li{display:flex;gap:8px;padding:10px 0;font-size:14px;line-height:1.4}
+.sales-plans .plan li::before{content:"✓";font-weight:700;color:var(--forest);flex-shrink:0}
+.sales-plan-tag{font-size:13px;color:var(--forest);font-weight:700;margin:0 0 10px;min-height:1.3em}
+.sales-plans .featured .sales-plan-tag{color:var(--forest)}
+.sales-plans .plan .sales-inherit{font-weight:650;color:var(--forest);margin:5px 0 10px;font-size:14px}
+.sales-note{color:var(--secondary);font-size:14px;line-height:1.55;margin-top:16px}
+.sales-faq-group{font-size:23px;font-weight:650;margin:36px 0 12px;letter-spacing:-.025em}
+@media(max-width:850px){.sales-plans.plans{grid-template-columns:1fr;gap:16px}.sales-plans .plan .who{min-height:0}.sales-grid,.sales-grid.two,.sales-band{grid-template-columns:1fr}.sales-grid{gap:12px}.sales-card{padding:20px}.sales-band .sales-grid{grid-template-columns:1fr 1fr}.sales-band .sales-card{padding:15px}.sales-band .sales-card h3{font-size:17px}.sales-band .sales-card p{font-size:14px}.sales-compare{font-size:12px}.sales-compare th,.sales-compare td{padding:10px 4px}.sales-compare th:first-child,.sales-compare td:first-child{width:40%;padding-left:8px}}
+@media(max-width:360px){.sales-band .sales-grid{grid-template-columns:1fr}.sales-compare{font-size:11px}}
+@media(max-width:900px){.close h2 {padding-right:76px}.sales-actions .btn-label{height:auto;overflow:visible}.sales-actions .btn-label>span{white-space:normal}.sales-actions .btn-label>span::after{display:none}}
+.sales-compare tbody th[scope=row]{font-weight:500;text-align:left}
+.sales-compare .group th{width:auto}
