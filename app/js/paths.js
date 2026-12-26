@@ -1,12 +1,12 @@
-/** Ligas que Temporu muestra y manda por WhatsApp.
- *  Siempre salen de temporu.com, aunque esta copia también se abra en otro host.
- *  La reserva va en reservar.html porque GitHub Pages no puede servir
- *  un slug arbitrario con respuesta 200. */
+/** Ligas públicas de Temporu. Producción emite /negocios/<slug> y conserva el fallback de reservar.html. */
+import {bookingPath,legacyBookingPath} from './booking-routes.js';
 
 export const PUBLIC_ORIGIN = 'https://temporu.com';
 
-export function clientBookUrl(slug) {
-  return PUBLIC_ORIGIN + '/reservar.html?n=' + encodeURIComponent(slug || '');
+export const CLEAN_BOOKING_URLS_ENABLED=true;
+export function clientBookUrl(slug,{clean=CLEAN_BOOKING_URLS_ENABLED}={}) {
+  const path=clean?bookingPath(slug):legacyBookingPath(slug);
+  return PUBLIC_ORIGIN+(path??'/reservar.html');
 }
 
 export function clientCitaUrl(code) {

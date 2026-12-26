@@ -5,6 +5,7 @@
  * Si las dos casillas quedan vacías, la agenda vuelve a guardarse en este aparato.
  */
 export const supabaseConfig = {
+  businessMediaEnabled: true,
   url: 'https://akykvhposjgtfuferewp.supabase.co',
   anonKey: 'sb_publishable_W6yPvBKApa9VlEhbG7AQdQ_KWx2byiY',
 };

@@ -1,0 +1,11 @@
+# Candidate only. No real route, domain or deploy configured.
+name = "temporu-booking-router-test"
+main = "src/index.mjs"
+compatibility_date = "2026-12-24"
+workers_dev = false
+preview_urls = false
+
+[vars]
+BOOKING_HOST = "qa.example.invalid"
+# Operator: configure exact QA host routes /negocios, /negocios/*, /salud, /salud/*.
+# Do NOT attach a wildcard covering the whole domain or reservar.html.

@@ -1,0 +1,4 @@
+# Enlaces públicos de Temporu (V35)
+Un negocio, una liga: /negocios/<slug>. /salud/<slug> se reserva sin implementar Salud.
+El registro privado de alias conserva las ligas anteriores al renombrar un negocio y evita reutilizarlas después de su eliminación. El enlace de cita y el acceso privado no cambian. Para nombres duplicados, elegir un slug distintivo (p. ej. salon-shamala-puebla).
+Activación pendiente: configurar el Worker exclusivamente en los dos prefijos, con un origen HTTPS autorizado que sirva /reservar.html y sus assets desde la raíz. Comprobar 200 real, reservas, rutas antiguas y rechazo de Salud. Luego habilitar CLEAN_BOOKING_URLS_ENABLED en app/js/paths.js y BOOKING_CLEAN_URLS_ENABLED en alta-resumen coordinadamente. No activar antes de validar; no modificar DNS ni producción como parte de este candidato. El fallback 404 requiere JavaScript y redirige a la ruta anterior; no sustituye la respuesta 200 del Worker.

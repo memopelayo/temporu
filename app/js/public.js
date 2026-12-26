@@ -1,13 +1,17 @@
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
+import { detectBookingOrigin } from './booking-origin.js';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js';
+import { waHref } from './messages.js';
 import { showBlocked } from './auth.js';
 import { createData } from './data/index.js';
 import { applyTheme, bindSheet, closeSheet, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml, sealHtml } from './brand.js';
 import { ic } from './icons.js';
+import {roleAvatar} from './team/role-avatar.js';
 import { isReadOnly } from './plans.js';
 import { clientCitaUrl } from './paths.js';
+import {bookingSlugFromLocation} from './booking-routes.js';
 import { destroyMap, mountPlaceView, placeViewHtml } from './place.js';
 import {
   addDays, addMinutes, cap, digits, DOW_S, dow, durTxt, esc, longDate, money, phoneOk, qs, t12, todayISO, uid, uniqueCode,
@@ -15,11 +19,32 @@ import {
 
 const data = createData();
 const page = document.body.dataset.page;
+const bookingOrigin=detectBookingOrigin(document.referrer);
 let state = null;
 let giro = null;
 let book = null;
 let found = null;
 let changing = false;
+let appointmentBusy = false;
+
+// One in-flight mutation per page. Prevent a second tap from creating another
+// booking (especially when "Quien esté libre" can choose a second professional).
+async function appointmentAction(button, task) {
+  if (appointmentBusy) return;
+  appointmentBusy = true;
+  const wasDisabled = button.disabled;
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  try { await task(); }
+  catch (err) { toast(esc(err.message || 'No se confirmó el cambio. Revisa antes de repetir.')); }
+  finally {
+    appointmentBusy = false;
+    if (button.isConnected) {
+      button.disabled = wasDisabled;
+      button.removeAttribute('aria-busy');
+    }
+  }
+}
 
 function ro() { return isReadOnly(state.business, todayISO()); }
 function v() { return giro.vocab; }
@@ -44,7 +69,7 @@ function missing(msg) {
 
 function head(step) {
   const dots = [1, 2, 3].map((n) => '<i class="' + (n <= step ? 'on' : '') + '"></i>').join('');
-  const back = step > 1 ? '<button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button>' : '<span style="width:42px"></span>';
+  const back = '<button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button>';
   return '<div class="flow-top">' + back + '<div class="brand">' + esc(state.business.name) + '</div><div class="steps">' + (step ? dots : '') + '</div></div>';
 }
 
@@ -63,6 +88,82 @@ function showErr(msg) {
 function svcName(id) {
   const s = (state.services || []).find((x) => x.id === id);
   return s ? s.name : '';
+}
+
+function liveStatus(now) {
+  now = now || new Date();
+  const sched = daySchedule(state.business, todayISO(now));
+  if (sched.closed) return { open: false, text: 'Cerrado' };
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  if (nowMin < sched.openMin || nowMin >= sched.closeMin) return { open: false, text: 'Cerrado' };
+  return { open: true, text: 'Abierto · cierra ' + t12(sched.close) };
+}
+
+function coverName(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return esc(name || '');
+  const last = parts.pop();
+  return esc(parts.join(' ')) + ' <em>' + esc(last) + '</em>';
+}
+
+function coverLogo() {
+  const b = state.business;
+  if (b.logoDataUrl) return '<img class="cover-logo" alt="" src="' + esc(b.logoDataUrl) + '">';
+  return '<div class="cover-logo fallback">' + esc((b.name || 'N').slice(0, 1).toUpperCase()) + '</div>';
+}
+
+function coverHours(days) {
+  const names = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const list = order.map((d) => (days || []).find((x) => x.dow === d)).filter(Boolean);
+  if (!list.length) return '';
+  const bits = [];
+  let i = 0;
+  while (i < list.length) {
+    const cur = list[i];
+    const key = cur.closed ? 'closed' : String(cur.open) + '-' + String(cur.close);
+    let j = i;
+    while (j + 1 < list.length) {
+      const next = list[j + 1];
+      const nk = next.closed ? 'closed' : String(next.open) + '-' + String(next.close);
+      if (nk !== key) break;
+      j += 1;
+    }
+    const label = i === j ? names[cur.dow] : names[list[i].dow] + ' a ' + names[list[j].dow];
+    bits.push(esc(cur.closed ? label + ' cerrado' : label + ' ' + t12(cur.open) + ' a ' + t12(cur.close)));
+    i = j + 1;
+  }
+  return bits.join('<br>');
+}
+
+function renderCover() {
+  const b = state.business;
+  const status = liveStatus();
+  const featured = activeServices(state).slice(0, 4).map((s) => {
+    return '<button type="button" class="cover-svc" data-svc="' + s.id + '" data-testid="featured-service">'
+      + ic(s.icon || 'sparkle', 22) + '<div class="n">' + esc(s.name) + '</div>'
+      + '<div class="p">' + money(s.price) + '</div><div class="d">' + durTxt(s.durationMin) + '</div></button>';
+  }).join('');
+  const photo = b.localPhotoUrl
+    ? '<img class="cover-photo" src="' + esc(b.localPhotoUrl) + '" alt="Foto del local" loading="lazy">'
+    : '';
+  const address = b.address
+    ? '<div>' + ic('map-pin', 17) + '<span>' + esc(b.address) + '</span></div>'
+    : '';
+  const hours = coverHours(b.hours);
+  return '<div class="scroll cover" data-testid="book-cover">'
+    + '<div class="cover-top">' + coverLogo()
+    + '<div class="cover-status' + (status.open ? '' : ' closed') + '"><span class="dot"></span>' + esc(status.text) + '</div></div>'
+    + '<div class="pad cover-body">'
+    + '<div class="cover-kicker">' + esc(giro.label || giro.kicker) + '</div>'
+    + '<h1 class="cover-name">' + coverName(b.name) + '</h1>'
+    + photo
+    + '<div class="cover-facts">' + address
+    + (hours ? '<div>' + ic('clock', 17) + '<span>' + hours + '</span></div>' : '')
+    + '</div>'
+    + '<div class="cover-cta"><button type="button" class="btn primary" data-book-start data-testid="book-start">' + ic('calendar-plus', 20) + esc(v().bookCta || 'Agendar cita') + '</button></div>'
+    + (featured ? '<div class="cover-svcs"><div class="hd"><h2>Servicios destacados</h2><button type="button" data-see-services>Ver todos ' + ic('arrow-right', 14) + '</button></div><div class="grid">' + featured + '</div></div>' : '')
+    + '</div></div>';
 }
 
 function renderServices() {
@@ -103,7 +204,7 @@ function renderHorario() {
   const staffBtns = [{ id: 'any', name: 'Sin preferencia', role: 'Quien esté libre' }].concat(people).map((p) => {
     const on = book.staffId === p.id;
     return '<button type="button" class="bb' + (on ? ' on' : '') + '" data-staff="' + p.id + '" data-testid="staff" data-staff-id="' + p.id + '">'
-      + '<div class="n">' + esc(p.name) + '</div><div class="r">' + esc(p.role || '') + '</div></button>';
+      + roleAvatar(p.id==='any'?'generic':'professional',giro.id,40) + '<div class="n">' + esc(p.name) + '</div><div class="r">' + esc(p.role || '') + '</div></button>';
   }).join('');
   const days = [];
   for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
@@ -143,16 +244,18 @@ function renderDatos() {
     + '<div class="f"><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span>'
     + '<input id="c-phone" data-testid="client-phone" inputmode="numeric" autocomplete="tel" placeholder="222 000 0000"></div></div>'
     + '<div class="f"><label for="c-email">Tu correo <span class="opt">opcional</span></label><div class="inp">' + ic('paper-plane-right', 18)
-    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Te llega por correo, no por WhatsApp"></div>'
-    + '<p class="helper"><span>La confirmación te llega por correo, no por <i>WhatsApp</i>. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
+    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación"></div>'
+    + '<p class="helper"><span>Si el correo está disponible, te enviaremos la confirmación. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
     + '<p class="err" id="err" hidden></p>'
-    + '<p class="note">' + ic('lock-simple', 16) + '<span>Tu <i>WhatsApp</i> se usa para los recordatorios. El correo es solo para esta confirmación.</span></p>'
+    + '<p class="note">' + ic('lock-simple', 16) + '<span>El negocio podrá contactarte en tu WhatsApp. No se envían recordatorios automáticos por WhatsApp.</span></p>'
     + '</div></div>'
     + '<div class="actionbar"><button type="button" class="btn primary" data-confirm data-testid="confirm-booking" data-check-visible="1">' + ic('check', 18) + 'Confirmar cita</button></div>';
 }
 
 function renderDone(appt) {
   const manage = citaUrl(appt.code);
+  const phone = digits(state.business.whatsapp);
+  const contact = phoneOk(phone) ? waHref(phone, 'Hola, acabo de reservar una cita en ' + state.business.name + ' para el ' + longDate(appt.date) + ' a las ' + t12(appt.start) + '. Gracias.') : '';
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))">'
     + '<div class="confirm-hero">' + mascotHtml(76, 'mascot-done', giro.mascotConfirmed) + '</div>'
     + '<div style="display:flex;justify-content:center;margin-top:12px">' + mark() + '</div>'
@@ -165,6 +268,7 @@ function renderDone(appt) {
     + '<div class="linkbox"><div class="k">Tu liga personal</div><div class="u" data-testid="manage-link">' + esc(manage) + '</div>'
     + '<a class="btn outline" href="' + esc(manage) + '">' + ic('pencil-simple', 18) + esc(v().changeAppointment) + ' o cancelar</a>'
     + '<p class="helper">Puedes hacerlo hasta ' + state.business.cancelHours + ' horas antes.</p></div>'
+    + (contact ? '<a class="btn outline" data-testid="wa-contact-business" href="' + esc(contact) + '" target="_blank" rel="noopener noreferrer">' + ic('whatsapp-logo', 18) + 'Avisar al negocio por WhatsApp</a><p class="helper">Abre WhatsApp para enviar el mensaje tú mismo. Tu cita ya está confirmada.</p>' : '')
     + '</div></div>';
 }
 
@@ -192,6 +296,7 @@ function paintBook() {
     return;
   }
   if (book.done) { render(renderDone(book.done)); return; }
+  if (book.home) { render(renderCover()); return; }
   if (book.step === 1) render(renderHorario());
   else if (book.step === 2) render(renderDatos());
   else render(renderServices());
@@ -212,7 +317,7 @@ function emailNote() {
       + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu código y tu liga.</span></p>';
   }
   return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
-    + '<span>Guardamos <b>' + esc(book.email) + '</b>. La confirmación por correo sale cuando el envío esté listo. Mientras, usa tu código y tu liga.</span></p>';
+    + '<span>Guardamos <b>' + esc(book.email) + '</b>. No se envió la confirmación por correo. Guarda tu código y tu liga.</span></p>';
 }
 
 async function confirmBooking() {
@@ -257,6 +362,7 @@ async function confirmBooking() {
     price: svc.price,
     status: 'confirmada',
     source: 'linea',
+    bookingOrigin,
     notes: '',
     clientEmail: email,
     createdAt: new Date().toISOString(),
@@ -281,6 +387,7 @@ async function confirmBookingRemote(name, phone, email) {
       name,
       whatsapp: digits(phone),
       email,
+      bookingOrigin,
     });
     const dropped = !!appt.emailDropped;
     if (dropped) delete appt.emailDropped;
@@ -409,6 +516,7 @@ async function doCancel() {
 function bootBook() {
   const svc = activeServices(state)[0];
   book = {
+    home: true,
     step: 0,
     serviceId: svc ? svc.id : '',
     staffId: 'any',
@@ -422,18 +530,35 @@ function bootBook() {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
+  if (appointmentBusy) { e.preventDefault(); return; }
   if (t.hasAttribute('data-back')) {
-    if (page === 'reservar' && book && book.step > 0 && !book.done) { book.step -= 1; paintBook(); }
-    else if (changing) { changing = false; render(renderCita()); }
+    if (page === 'reservar' && book && !book.done) {
+      if (!book.home && book.step === 0) { book.home = true; paintBook(); }
+      else if (book.step > 0) { book.step -= 1; paintBook(); }
+    } else if (changing) { changing = false; render(renderCita()); }
+    return;
+  }
+  if (t.hasAttribute('data-book-start') && book) {
+    book.home = false;
+    book.step = 0;
+    paintBook();
+    return;
+  }
+  if (t.hasAttribute('data-see-services') && book) {
+    book.home = false;
+    book.step = 0;
+    paintBook();
     return;
   }
   if (t.dataset.svc && book) {
     book.serviceId = t.dataset.svc;
+    if (book.home) { book.home = false; book.step = 0; }
     paintBook();
     return;
   }
   if (t.hasAttribute('data-next') && book) {
     if (book.step === 0 && !book.serviceId) return;
+    book.home = false;
     book.step += 1;
     if (book.step === 1) book.start = '';
     paintBook();
@@ -453,7 +578,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     else paintBook();
     return;
   }
-  if (t.hasAttribute('data-confirm')) { confirmBooking(); return; }
+  if (t.hasAttribute('data-confirm')) { appointmentAction(t, confirmBooking); return; }
   if (t.hasAttribute('data-change')) {
     changing = true;
     book = { date: found.appt.date, start: '', staffId: found.appt.staffId };
@@ -466,11 +591,11 @@ document.getElementById('app').addEventListener('click', (e) => {
       + '<button type="button" class="btn outline" data-sheet-no>No, conservarla</button></div>');
     return;
   }
-  if (t.hasAttribute('data-save-change')) saveChange();
+  if (t.hasAttribute('data-save-change')) appointmentAction(t, saveChange);
 });
 
 bindSheet((btn) => {
-  if (btn.hasAttribute('data-cancel-yes')) doCancel();
+  if (btn.hasAttribute('data-cancel-yes')) appointmentAction(btn, doCancel);
 });
 
 async function main() {
@@ -498,7 +623,7 @@ async function openPage() {
     render(renderCita());
     return;
   }
-  const slug = qs('n');
+  const slug = bookingSlugFromLocation(location.pathname,location.search);
   state = slug ? await (data.kind === 'supabase' ? data.loadPublic(slug) : data.load(slug)) : null;
   if (!state) { missing('Revisa la liga que te compartieron. Cada negocio tiene la suya.'); return; }
   giro = getGiro(state.business.giroId);

@@ -1,4 +1,5 @@
 /** Toasts, hojas y color de la marca. */
+import {prepareLogo} from './team/brand-media.js';
 
 let toastTimer = 0;
 
@@ -78,24 +79,13 @@ export function applyTheme(giro, brandColor) {
 
 export async function fileToLogo(file) {
   if (!file) return null;
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('logo'));
-      el.src = url;
-    });
-    const max = 256;
-    const scale = Math.min(1, max / Math.max(img.width, img.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.85);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const blob=await prepareLogo(file);
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(Error('No se pudo preparar el logo.'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export async function copyText(text) {

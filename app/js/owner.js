@@ -5,6 +5,14 @@ import {
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
 import { promptAuth, showBlocked } from './auth.js';
 import { createData } from './data/index.js';
+import { chooseMembership, memberships } from './team/access.js';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js';
+import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
+import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
+import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
+import { roleAvatar } from './team/role-avatar.js';
+import { mountOwnerTeam } from './team/owner-panel.js';
+import {mountBusinessMedia} from './team/business-media.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml } from './brand.js';
@@ -20,33 +28,70 @@ import {
 } from './util.js';
 
 const data = createData();
+const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
+function onlineStats(){return data.kind==='supabase';}
+function statsEntry(){return onlineStats()?statsLoader.get(statisticsRequest(state,ui,ui.screen)):undefined;}
 let state = null;
 let giro = null;
 let ui = null;
 let accountEmail = '';
+let canSelectBusiness = false;
+let saving = false;
+let reloadRequired = false;
+let mediaDispose=null;
 
 function v() { return giro.vocab; }
 function ro() { return isReadOnly(state.business, todayISO()); }
 function mod(key) { return hasModule(giro, key); }
 function writeOk() {
+  if (saving) { toast('Espera a que termine el guardado.'); return false; }
+  if (reloadRequired) { toast('Recarga la página antes de guardar de nuevo.'); return false; }
   if (!ro()) return true;
   toast('Estás en modo consulta. Puedes ver todo, pero no hacer cambios.');
   return false;
 }
 
-async function persist() {
+async function persist(options) {
+  if (!writeOk()) return false;
+  saving = true;
   try {
-    state = await data.save(state);
+    state = await data.save(state, options);
     return true;
   } catch (err) {
-    toast(esc(err.message || 'No se pudo guardar.'));
+    const message = err.message || 'No se pudo guardar.';
+    if (data.kind === 'supabase') {
+      // El commit de datos es atómico; una respuesta perdida no distingue un commit de un fallo.
+      // Recargar siempre antes de repetir. Storage de logos es un flujo aparte.
+      try {
+        const fresh = await data.load(state.business.id);
+        if (!fresh) throw new Error('No se pudo volver a abrir la agenda.');
+        state = fresh;
+        giro = getGiro(state.business.giroId);
+        applyTheme(giro, state.business.brandColor);
+        ui = freshUi();
+        render();
+        toast(esc(message + ' Se actualizó la agenda; revisa antes de repetir.'));
+      } catch (reloadErr) {
+        reloadRequired = true;
+        toast(esc(message + ' Recarga la página antes de volver a guardar.'));
+      }
+    } else {
+      toast(esc(message));
+    }
     return false;
+  } finally {
+    saving = false;
   }
+}
+
+function hasExamples() {
+  return [state.clients, state.appointments, state.blocks].some((items) => items.some((item) => item.example));
 }
 
 function freshUi() {
   return {
     screen: 'agenda',
+    statsPeriod: 'month', statsFrom: todayISO().slice(0,7)+'-01', statsTo: todayISO(), statsStaff: '', statsService: '',
     date: todayISO(),
     mode: 'day',
     staff: 'all',
@@ -84,17 +129,17 @@ function logoMark(size) {
 }
 
 function topbar() {
-  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div></div>';
+  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div><button type="button" class="stats-account" data-go="cuenta" aria-label="Mi cuenta">' + roleAvatar('owner',null,36) + '</button></div>';
 }
 
 function nav(active) {
   const items = [['agenda', 'calendar-dots', 'Agenda']];
-  if (mod('resumen')) items.push(['resumen', 'chart-bar', 'Semana']);
+  if (mod('resumen')) items.push(['resumen', 'chart-bar', 'Estadísticas']);
   if (mod('recordatorios') || mod('yaTeToca')) items.push(['avisos', 'bell', 'Avisos']);
   if (mod('clientes')) items.push(['clientes', 'users', v().clientMany]);
-  items.push(['ajustes', 'sliders-horizontal', 'Ajustes']);
+  items.push(['negocio', 'storefront', 'Mi negocio']);
   return '<nav class="ownernav" style="grid-template-columns:repeat(' + items.length + ',1fr)" data-testid="owner-nav">'
-    + items.map((it) => '<button type="button" data-nav="' + it[0] + '" data-testid="nav-' + it[0] + '" class="' + (active === it[0] ? 'on' : '') + '">'
+    + items.map((it) => '<button type="button" data-nav="' + it[0] + '" data-testid="nav-' + it[0] + '" class="' + (active === it[0] || (active === 'ajustes' && it[0] === 'negocio') ? 'on' : '') + '">'
       + ic(it[1], 22) + '<span>' + esc(it[2]) + '</span></button>').join('') + '</nav>';
 }
 
@@ -136,8 +181,7 @@ function apptCard(a) {
     + '" data-client="' + esc(a.clientName) + '" style="border-left-color:' + staffColor(a.staffId) + '"><div><div class="c">'
     + esc(a.clientName) + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '')
     + '<div class="s">' + esc(a.serviceName) + ' · ' + t12(a.start) + ' a ' + t12(a.end) + ' · ' + money(a.price) + '</div></div>'
-    + '<div class="who"><span class="av" style="width:26px;height:26px;font-size:10px;background:' + staffColor(a.staffId) + '">'
-    + esc(initials(a.staffName || '')) + '</span>' + esc(firstName(a.staffName || '')) + '</div></button>';
+    + '<div class="who">' + roleAvatar('professional',giro.id,32) + esc(firstName(a.staffName || '')) + '</div></button>';
 }
 
 function screenAgenda() {
@@ -315,57 +359,29 @@ function screenWalk() {
     + '<p class="err" id="err" hidden></p></div>', { sub: v().walkInTitle, action, tab: 'agenda' });
 }
 
-function weekCounts(start) {
-  const end = addDays(start, 6);
-  const all = (state.appointments || []).filter((a) => a.date >= start && a.date <= end);
-  const live = all.filter((a) => a.status !== 'cancelada');
-  const byDay = [0, 0, 0, 0, 0, 0, 0];
-  live.forEach((a) => {
-    const idx = (dow(a.date) + 6) % 7;
-    byDay[idx] += 1;
-  });
-  const services = {};
-  live.forEach((a) => { services[a.serviceName] = (services[a.serviceName] || 0) + 1; });
-  return {
-    citas: live.length,
-    ingreso: live.reduce((t, a) => t + Number(a.price || 0), 0),
-    cancel: all.filter((a) => a.status === 'cancelada').length,
-    walk: live.filter((a) => a.source === 'sincita').length,
-    byDay,
-    services,
-  };
-}
-
 function screenResumen() {
-  const start = weekStart(todayISO());
-  const prev = addDays(start, -7);
-  const now = weekCounts(start);
-  const before = weekCounts(prev);
-  const max = Math.max(1, ...now.byDay);
-  const names = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-  const bars = now.byDay.map((n, i) => '<div class="bc"><i style="height:' + Math.round(n / max * 90) + 'px"></i><span>' + names[i] + '</span></div>').join('');
-  const top = Object.keys(now.services).map((k) => ({ k, n: now.services[k] })).sort((a, b) => b.n - a.n).slice(0, 4);
-  const delta = (a, b) => {
-    const d = a - b;
-    if (!b && !a) return 'Igual que la pasada';
-    return (d > 0 ? '+' : '') + d + ' vs. la pasada';
-  };
-  const vacia = now.citas ? '' : '<div class="empty with-mascot" data-testid="empty-week">' + mascotHtml(72, 'mascot-week', 'poses/general-libro.webp') + '<p>Todavía no hay citas esta semana.</p></div>';
-  return shell('<div class="pad"><div class="eyebrow">Semana</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().summaryTitle) + '</h1>'
-    + '<p class="sub">Del ' + start.slice(8) + ' al ' + addDays(start, 6).slice(8) + '. '
-    + (data.kind === 'supabase' ? 'Números de esta cuenta, no de ejemplo inventado.' : 'Números de este aparato, no de ejemplo inventado.')
-    + '</p>'
-    + vacia
-    + '<div class="kgrid"><div class="kc dark"><div class="kl">Ingreso estimado</div><div class="v">' + money(now.ingreso) + '</div><div class="kl">' + delta(now.ingreso, before.ingreso) + '</div></div>'
-    + '<div class="kc"><div class="kl">Citas</div><div class="v">' + now.citas + '</div><div class="kl">' + delta(now.citas, before.citas) + '</div></div>'
-    + '<div class="kc"><div class="kl">Sin cita</div><div class="v">' + now.walk + '</div></div>'
-    + '<div class="kc"><div class="kl">Cancelaciones</div><div class="v">' + now.cancel + '</div></div></div>'
-    + '<div class="chart"><h3>Citas por día</h3><div class="bars">' + bars + '</div></div>'
-    + '<div class="chart"><h3>Servicios de esta semana</h3>'
-    + (top.length ? top.map((s) => '<div class="sr"><span>' + esc(s.k) + '</span><b>' + s.n + '</b></div>').join('') : '<p class="sub">Cuando haya citas, aquí ves cuáles se piden más.</p>')
-    + '</div></div>', { tab: 'resumen' });
+  return shell('<div class="pad stats-page">'+renderStatistics(state,ui,todayISO(),onlineStats()?statsEntry():undefined)+'</div>', {tab:'resumen'});
 }
 
+function businessRow(icon,title,desc,screen) {
+  return '<button type="button" class="setr" data-go="'+screen+'"><span class="si">'+ic(icon,18)+'</span><span class="t"><b>'+esc(title)+'</b><small>'+esc(desc)+'</small></span>'+ic('caret-right',16,'var(--muted2)')+'</button>';
+}
+function screenNegocio() {
+  const s=onlineStats()?statsEntry()?.report:reportFor(state,{statsPeriod:'month'},todayISO());
+  return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
+    + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas este mes.</p>':''):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
+    + '<div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
+    + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
+}
+function screenCuenta() {
+  const plan=getPlan(state.business.plan);
+  return shell('<div class="pad"><div class="row">'+roleAvatar('owner',null,48)+'<div><b>Dueño</b><p class="sub">'+esc(accountEmail||'Cuenta local')+'</p></div></div><div class="hcard"><div class="hh">Plan '+planNameHtml(plan)+'</div><p class="sub">'+esc(plan.summary)+'</p></div>'
+    +(canSelectBusiness?'<button type="button" class="btn outline" data-team-switch-owner>Cambiar negocio</button>':'')
+    +(data.kind==='supabase'?'<button type="button" class="btn outline" data-sign-out data-testid="sign-out">Cerrar sesión</button>':'')+'</div>',{sub:'Mi cuenta',tab:'negocio'});
+}
+function screenAyuda() {
+  return shell('<div class="pad"><div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div><div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
+}
 function dueClients() {
   const today = todayISO();
   return (state.clients || []).filter((c) => {
@@ -484,7 +500,7 @@ function screenEquipo() {
   const plan = getPlan(state.business.plan);
   const active = activeStaff(state).length;
   const room = plan.maxStaff === Infinity ? 'sin límite' : 'hasta ' + plan.maxStaff;
-  const rows = (state.staff || []).map((p) => '<div class="row"><span class="av" style="width:40px;height:40px;background:' + esc(p.color || 'var(--ink)') + '">' + esc(initials(p.name)) + '</span><span class="t"><span class="n">' + esc(p.name) + '</span><span class="d">' + esc(p.role || v().staffOne) + (p.active === false ? ' · inactivo' : '') + '</span></span>'
+  const rows = (state.staff || []).map((p) => '<div class="row">' + roleAvatar('professional',giro.id,40) + '<span class="t"><span class="n">' + esc(p.name) + '</span><span class="d">' + (/^#[0-9a-f]{6}$/i.test(p.color||'')?'<i class="dot" style="background:'+esc(p.color)+'" aria-hidden="true"></i> ':'') + esc(p.role || v().staffOne) + (p.active === false ? ' · inactivo' : '') + '</span></span>'
     + (p.active === false
       ? '<button type="button" class="btn outline sm" style="width:auto" data-on-staff="' + p.id + '"' + (ro() ? ' disabled' : '') + '>Activar</button>'
       : '<button type="button" class="xbtn" data-off-staff="' + p.id + '" aria-label="Desactivar"' + (ro() ? ' disabled' : '') + '>' + ic('x', 16) + '</button>')
@@ -544,10 +560,11 @@ function screenAjustes() {
     ? '<p class="note">' + ic('storefront', 16) + '<span>Sucursales: <i>próximamente</i>. Por ahora todo vive en un solo local.</span></p>'
     : '';
   return shell('<div class="pad"><div class="hello">' + mascotHtml(46, 'mascot-settings', 'poses/general-maletin.webp')
-    + '<div class="copy"><div class="eyebrow">Ajustes</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(b.name) + '</h1></div></div>'
+    + '<div class="copy"><div class="eyebrow">Configuración</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(b.name) + '</h1></div></div>'
     + '<div class="setl" style="margin-bottom:8px">'
     + '<button type="button" class="setr" data-go="servicios"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '<button type="button" class="setr" data-go="equipo"><span class="si">' + ic('users', 18) + '</span><span class="t"><b>' + esc(v().teamTitle) + '</b><small>' + activeStaff(state).length + ' ' + esc(v().staffMany.toLowerCase()) + '</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
+    + (data.kind === 'supabase' ? '<button type="button" class="setr" data-go="administradores"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Administradores y permisos</b><small>Gestiona quién puede administrar tu negocio</small></span>' + ic('caret-right',16,'var(--muted2)') + '</button>' : '')
     + '<button type="button" class="setr" data-go="bloqueos"><span class="si">' + ic('lock', 18) + '</span><span class="t"><b>Bloqueos y descansos</b><small>' + (state.blocks || []).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">' + esc(bookUrl()) + '</div>'
@@ -561,22 +578,23 @@ function screenAjustes() {
     + hoursEditor(b.hours)
     + '<div class="sec"><h3>Color y logo</h3></div>'
     + '<div class="logo-row">' + logoMark(64)
-    + '<label class="btn outline sm filebtn" style="width:auto;padding:0 14px">Cambiar logo<input id="set-logo" type="file" accept="image/*"' + (ro() ? ' disabled' : '') + '></label>'
+    + (data.media?'<button type="button" class="btn outline sm" data-go="imagenes">Logo y foto del local</button>':'<label class="btn outline sm filebtn" style="width:auto;padding:0 14px">Cambiar logo<input id="set-logo" type="file" accept="image/*"' + (ro() ? ' disabled' : '') + '></label>')
     + colorPickerHtml('set-color', b.brandColor || giro.palette.acc, giro.accentChoices, ro()) + '</div>'
     + '<p class="err" id="err" hidden></p>'
     + '<div class="btn-row"><button type="button" class="btn primary" data-save-settings data-testid="save-settings"' + (ro() ? ' disabled' : '') + '>Guardar ajustes</button>'
     + '<button type="button" class="btn outline" data-seed data-testid="seed"' + (ro() ? ' disabled' : '') + '>' + ic('sparkle', 18) + 'Cargar datos de ejemplo</button>'
-    + '<button type="button" class="btn danger" data-wipe data-testid="wipe"' + (ro() ? ' disabled' : '') + '>' + ic('trash', 18) + 'Borrar todo</button>'
-    + (data.kind === 'supabase'
-      ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>'
-      : '')
+    + '<button type="button" class="btn danger" data-wipe data-testid="wipe"' + (ro() || data.kind === 'supabase' ? ' disabled' : '') + '>' + ic('trash', 18) + 'Borrar todo</button>'
     + '</div>'
-    + (accountEmail ? '<p class="helper">Entraste como ' + esc(accountEmail) + '. Los clientes siguen agendando sin cuenta.</p>' : '')
-    + '<p class="helper">Los datos de ejemplo son ficticios. Borrar todo quita citas, clientes y bloqueos. El negocio, los servicios y el equipo se quedan.</p>'
-    + '</div>', { tab: 'ajustes' });
+    + (accountEmail ? '<div class="row">'+roleAvatar('owner',null,40)+'<span class="t"><span class="n">Dueño</span><span class="d">'+esc(accountEmail)+'</span></span></div><p class="helper">Los clientes siguen agendando sin cuenta.</p>' : '')
+    + '<p class="helper">Los datos de ejemplo son ficticios. ' + (data.kind === 'supabase'
+      ? 'Por seguridad, el borrado masivo de datos en línea está deshabilitado.'
+      : 'Borrar todo quita citas, clientes y bloqueos. El negocio, los servicios y el equipo se quedan.') + '</p>'
+    + '</div>', { sub:'Configuración', tab: 'ajustes' });
 }
 
 function render() {
+  if(mediaDispose){mediaDispose();mediaDispose=null;}
+  if(onlineStats()&&['resumen','negocio'].includes(ui.screen))statsLoader.load(statisticsRequest(state,ui,ui.screen));else statsLoader.clear();
   const map = {
     agenda: screenAgenda,
     form: screenForm,
@@ -590,11 +608,26 @@ function render() {
     servicio: screenServicio,
     equipo: screenEquipo,
     bloqueos: screenBloqueos,
+    negocio: screenNegocio,
+    cuenta: screenCuenta,
+    ayuda: screenAyuda,
     ajustes: screenAjustes,
+    imagenes: () => shell('<div id="business-media-root"></div>', {sub:'Imágenes',tab:'ajustes'}),
+    administradores: () => shell('<div class="pad team-pad" id="team-owner-root"></div>', {sub:'Administradores',tab:'ajustes'}),
   };
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
   document.getElementById('app').innerHTML = fn();
+  if(ui.screen==='imagenes'&&data.media){
+    const bid=state.business.id;
+    mediaDispose=mountBusinessMedia({root:document.getElementById('business-media-root'),media:data.media,bid,legacyLogo:state.business.logoDataUrl,onBack:()=>{ui.screen='ajustes';render();},onChanged:async()=>{const fresh=await data.load(bid);if(fresh&&state.business.id===bid&&ui.screen==='imagenes')state=fresh;}});
+  }
+  if (ui.screen === 'administradores' && data.kind === 'supabase') {
+    mountOwnerTeam(document.getElementById('team-owner-root'),data,state.business.id, {
+      allowNew: !ro() && ['barberia','pro'].includes(state.business.plan),
+      readOnly: ro(),
+    });
+  }
   if (ui.screen === 'ajustes') {
     if (ro()) mountPlaceView();
     else mountPlaceEditor(ui.place);
@@ -749,6 +782,7 @@ async function saveSettings() {
     showErr(data.kind === 'supabase' ? 'Esa liga ya la usa otro negocio.' : 'Esa liga ya la usa otro negocio en este aparato.');
     return;
   }
+  if (!writeOk()) return;
   const wa = document.getElementById('set-wa').value;
   if (wa && !phoneOk(wa)) { showErr('El WhatsApp del negocio lleva 10 dígitos.'); return; }
   const hours = readHours(state.business.hours);
@@ -777,14 +811,44 @@ document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
   if (!ui) return;
+  if (saving) { e.preventDefault(); toast('Espera a que termine el guardado.'); return; }
+  if (t.hasAttribute('data-team-switch-owner')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('n');
+    url.searchParams.set('team','select');
+    location.assign(url.href);
+    return;
+  }
   if (t.hasAttribute('data-sign-out')) {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
   }
-  if (t.dataset.nav) { ui.screen = t.dataset.nav; render(); return; }
+  if (t.dataset.nav) { statsLoader.clear(); ui.screen = t.dataset.nav; render(); return; }
+  if (t.hasAttribute('data-stats-retry')) { statsLoader.clear();render();return; }
+  if (t.dataset.statsPeriod) {
+    const p=t.dataset.statsPeriod;
+    if (['today','week','month'].includes(p)|| (hasAdvancedStats(state.business.plan)&&['quarter','custom'].includes(p))) { ui.statsPeriod=p; render(); }
+    return;
+  }
+  if (t.hasAttribute('data-stats-apply')) {
+    if (!hasAdvancedStats(state.business.plan)) return;
+    const from=document.getElementById('stats-from').value,to=document.getElementById('stats-to').value;
+    try { statsRange(state.business.plan,'custom',todayISO(),from,to); ui.statsFrom=from;ui.statsTo=to;render(); } catch (err) { toast(esc(err.message)); }
+    return;
+  }
+  if (t.hasAttribute('data-stats-export')||t.hasAttribute('data-stats-print')) {
+    if (!hasAdvancedStats(state.business.plan)||ui.screen!=='resumen') return;
+    if (!onlineStats()&&(state.appointments||[]).length>=1000) { toast('El historial cargado puede estar incompleto. No se exportará.'); return; }
+    const report=onlineStats()?statsEntry()?.report:reportFor(state,ui,todayISO());
+    if(!report){toast('Espera a que se cargue el reporte.');return;}
+    if(t.hasAttribute('data-stats-print')) { const closed=[...document.querySelectorAll('.stats-detail:not([open])')]; closed.forEach(x=>x.open=true); window.print(); closed.forEach(x=>x.open=false); return; }
+    const csv=statsCsv(report,state.business.plan);
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='Temporu-estadisticas.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
+  }
   if (t.dataset.go) { ui.back = ui.screen; ui.screen = t.dataset.go; render(); return; }
   if (t.hasAttribute('data-back')) {
-    ui.screen = ui.back || 'agenda';
+    ui.screen = ['ajustes','ayuda'].includes(ui.screen) ? 'negocio' : ui.back || 'agenda';
     if (ui.screen === 'form') ui.screen = 'agenda';
     render();
     return;
@@ -852,23 +916,32 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.dataset.delBlock) {
     if (!writeOk()) return;
     state.blocks = state.blocks.filter((b) => b.id !== t.dataset.delBlock);
-    persist().then((ok) => { if (ok) { toast('Bloqueo quitado'); render(); } });
+    persist({ deleteBlockId: t.dataset.delBlock }).then((ok) => { if (ok) { toast('Bloqueo quitado'); render(); } });
     return;
   }
   if (t.hasAttribute('data-save-settings')) { saveSettings(); return; }
   if (t.dataset.copy) { copyText(t.dataset.copy).then((ok) => toast(ok ? 'Liga copiada' : 'No se pudo copiar')); return; }
   if (t.hasAttribute('data-seed')) {
     if (!writeOk()) return;
+    if (data.kind === 'supabase' && hasExamples()) {
+      toast('Ya hay datos de ejemplo. No se reemplazan mientras la agenda está en línea.');
+      return;
+    }
     openSheet('<h3>¿Cargar datos de ejemplo?</h3><p>Se agregan clientes, citas y un bloqueo de comida con nombres claramente ficticios. No sustituye lo que ya capturaste de verdad.</p><div class="btn-row"><button type="button" class="btn primary" data-seed-yes>Sí, cargar ejemplo</button><button type="button" class="btn outline" data-sheet-no>Cancelar</button></div>');
     return;
   }
   if (t.hasAttribute('data-wipe')) {
-    if (!writeOk()) return;
+    if (!writeOk() || data.kind === 'supabase') return;
     openSheet('<h3>¿Borrar todo?</h3><p>Se van las citas, los clientes y los bloqueos de este negocio. Los servicios, el equipo y los datos del negocio se quedan.</p><div class="btn-row"><button type="button" class="btn danger" data-wipe-yes data-testid="confirm-wipe">Sí, borrar</button><button type="button" class="btn outline" data-sheet-no>Cancelar</button></div>');
   }
 });
 
+let logoSelection=0;
 document.getElementById('app').addEventListener('change', async (e) => {
+  if (!ui || saving) return;
+  if (ui.screen==='resumen'&&hasAdvancedStats(state.business.plan)&&['stats-staff','stats-service'].includes(e.target.id)) {
+    if(e.target.id==='stats-staff')ui.statsStaff=e.target.value;else ui.statsService=e.target.value;render();return;
+  }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
   if (e.target.id === 'c-pick' && ui.draft) {
     readForm();
@@ -877,12 +950,19 @@ document.getElementById('app').addEventListener('change', async (e) => {
     if (c) { ui.draft.clientName = c.name; ui.draft.whatsapp = c.whatsapp || ''; }
     render();
   }
-  if (e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
+  if (!data.media && e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
     if (!writeOk()) return;
-    state.business.logoDataUrl = await fileToLogo(e.target.files[0]);
-    if (!await persist()) return;
-    toast(data.kind === 'supabase' ? 'Logo guardado' : 'Logo guardado en este aparato');
-    render();
+    const target=state,selection=++logoSelection;
+    try {
+      const logo = await fileToLogo(e.target.files[0]);
+      if (state!==target||ui.screen!=='ajustes'||selection!==logoSelection||!writeOk()) return;
+      state.business.logoDataUrl = logo;
+      if (!await persist()) return;
+      toast(data.kind === 'supabase' ? 'Logo guardado' : 'Logo guardado en este aparato');
+      render();
+    } catch(err) {
+      if(state===target&&ui.screen==='ajustes'&&selection===logoSelection)showErr('No se pudo preparar el logo. Prueba otra imagen compatible.');
+    }
   }
   if (e.target.id === 'set-color') {
     state.business.brandColor = e.target.value;
@@ -892,7 +972,7 @@ document.getElementById('app').addEventListener('change', async (e) => {
 });
 
 document.getElementById('app').addEventListener('input', (e) => {
-  if (e.target.id === 'cq') {
+  if (ui && e.target.id === 'cq') {
     ui.query = e.target.value;
     const pos = e.target.selectionStart;
     render();
@@ -1002,6 +1082,11 @@ bindSheet(async (btn) => {
   }
   if (btn.hasAttribute('data-seed-yes')) {
     closeSheet();
+    if (!writeOk()) return;
+    if (data.kind === 'supabase' && hasExamples()) {
+      toast('Ya hay datos de ejemplo. No se reemplazan mientras la agenda está en línea.');
+      return;
+    }
     const res = loadExample(state, giro);
     if (!res.ok) { toast(res.reason); return; }
     if (!await persist()) return;
@@ -1012,6 +1097,7 @@ bindSheet(async (btn) => {
   }
   if (btn.hasAttribute('data-wipe-yes')) {
     closeSheet();
+    if (!writeOk() || data.kind === 'supabase') return;
     wipeOperations(state);
     if (!await persist()) return;
     toast('Listo, borramos citas, clientes y bloqueos');
@@ -1036,16 +1122,25 @@ async function main() {
   try {
     if (data.kind === 'supabase') {
       const session = await data.session();
-      if (!session.user) {
-        const user = await promptAuth(data);
-        if (!user) return;
-        accountEmail = user.email || '';
-      } else {
-        accountEmail = session.user.email || '';
-      }
+      const user = session.user || await promptAuth(data,{eyebrow:'Tu negocio',subtitle:'Entra con la cuenta autorizada para tu negocio.'});
+      if (!user) return;
+      accountEmail = user.email || '';
+      const raw = await data.team.businesses();
+      const invites = await data.team.invites();
+      if (!Array.isArray(invites)) throw new Error('No se pudieron verificar las invitaciones.');
+      canSelectBusiness = raw.length > 1 || invites.length > 0;
+      const slug = qs('n');
+      const route = qs('team') === 'select' && !slug
+        ? {kind:'select',list:memberships(raw),unavailable:false}
+        : chooseMembership(raw,slug,invites.length>0);
+      if (route.kind === 'select') { mountMembershipPicker(data,route,invites); return; }
+      if (route.kind === 'admin') { mountAdmin(data,route.member,user.id); return; }
+      // Full owner data only after the server returned owner for this exact business.
+      state = await data.load(route.member.id);
+    } else {
+      const slug = qs('n');
+      state = slug ? await data.load(slug) : await data.loadActive();
     }
-    const slug = qs('n');
-    state = slug ? await data.load(slug) : await data.loadActive();
   } catch (err) {
     showBlocked(err.message || 'No se pudo abrir la agenda.');
     return;

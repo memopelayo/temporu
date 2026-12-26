@@ -1,0 +1,11 @@
+Crea tu contraseña de Temporu
+
+Ábrelo en tu teléfono. Ahí eliges la contraseña de tu cuenta. Nadie más la ve.
+Este correo no trae ninguna contraseña.
+
+Crear mi contraseña:
+{{ .SiteURL }}/alta/recuperar.html#type=recovery&token_hash={{ .TokenHash }}
+
+Si no pediste este correo, ignóralo. Temporu nunca te pide la contraseña por correo ni por mensaje.
+
+Hecho con Temporu

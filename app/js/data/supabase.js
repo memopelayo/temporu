@@ -4,12 +4,14 @@
  * El alta del cliente y el correo de resumen pasan por funciones: la llave
  * service_role no entra al navegador. La contraseña no se guarda aquí.
  */
-import { makeCode } from '../util.js';
 import {
-  appointmentToRow, authErrorMessage, blockToRow, businessPatch, classifyKey, clientToRow,
-  createPayload, isUuid, logoUrl, publicErrorMessage, serviceToRow, staffToRow, stateFromRows,
+  authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
 } from './map.js';
+import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js';
+import { normalizeBookingOrigin } from '../booking-origin.js';
+import { createTeamAccess } from '../team/connection.js';
+import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
 const ACTIVE_KEY = 'agenda-citas-v1:supabase-active';
@@ -29,6 +31,7 @@ export function createSupabaseAdapter(config) {
   }
 
   let clientPromise = null;
+  const snapshots = new WeakMap();
 
   function ensure() {
     if (!clientPromise) {
@@ -46,6 +49,8 @@ export function createSupabaseAdapter(config) {
     }
     return clientPromise;
   }
+
+  const media=config?.businessMediaEnabled===true?createMediaAccess({base:url,anonKey,ensure}):null;
 
   function userOf(session) {
     const user = session && session.user;
@@ -123,7 +128,13 @@ export function createSupabaseAdapter(config) {
       if (part.error) throw fail(part.error);
     }
     const logo = logoUrl(url, business.logo_path);
-    return stateFromRows(business, staff.data, services.data, clients.data, appointments.data, blocks.data, logo);
+    const state = stateFromRows(business, staff.data, services.data, clients.data, appointments.data, blocks.data, logo);
+    await applyBusinessMedia(state,media);
+    snapshots.set(state, saveSnapshot(state, {
+      businesses: [business], staff: staff.data || [], services: services.data || [],
+      clients: clients.data || [], appointments: appointments.data || [], blocks: blocks.data || [],
+    }));
+    return state;
   }
 
   async function loadActive() {
@@ -142,7 +153,7 @@ export function createSupabaseAdapter(config) {
     const { data, error } = await client.rpc('public_business', { p_slug: slug });
     if (error) throw fail(error);
     if (!data) return null;
-    return withLogo(data, url);
+    return applyBusinessMedia(withLogo(data, url),media);
   }
 
   async function findPublic(code) {
@@ -152,7 +163,7 @@ export function createSupabaseAdapter(config) {
     });
     if (error) throw fail(error);
     if (!data || !data.state || !data.appt) return null;
-    return { state: withLogo(data.state, url), appt: data.appt };
+    return { state: await applyBusinessMedia(withLogo(data.state, url),media), appt: data.appt };
   }
 
   async function bookPublic(input) {
@@ -167,6 +178,17 @@ export function createSupabaseAdapter(config) {
       p_name: input.name,
       p_whatsapp: input.whatsapp,
     };
+    // Attribution never blocks an older deployment: retry only when the new endpoint is absent.
+    // A network or business error is NOT retried (the booking may already exist).
+    const origin=normalizeBookingOrigin(input.bookingOrigin);
+    if(origin!=='unknown'){
+      const attributed=await client.rpc('public_book_attributed',{...args,p_email:email||null,p_origin:origin});
+      if(!attributed.error){
+        if(!attributed.data)throw new Error('No se pudo apartar ese horario.');
+        return attributed.data;
+      }
+      if(attributed.error.code!=='PGRST202')throw fail(attributed.error);
+    }
     // Sin correo no se manda p_email: la función que ya está en línea no lo conoce.
     if (!email) {
       const { data, error } = await client.rpc('public_book', args);
@@ -242,23 +264,27 @@ export function createSupabaseAdapter(config) {
   }
 
   async function resolveLogo(client, business) {
+    // Versioned R2 media is managed only by its authorized gateway.
+    // An unrelated settings save must preserve the legacy pointer.
+    if (media) return business.logoPath || null;
     const current = business.logoDataUrl || '';
     if (current.startsWith('data:')) return uploadLogo(client, business.id, current);
     if (!current) return null;
     return business.logoPath || null;
   }
 
-  async function save(state) {
+  async function save(state, options) {
     if (!state || !state.business) throw new Error('El negocio no tiene id');
     await requireUser();
     const client = await ensure();
     if (!isUuid(state.business.id)) {
       if (!isUuid(state.business.ownerId)) throw new Error('Falta la cuenta del cliente.');
-      const { data: id, error } = await client.rpc('create_business', { p: createPayload(state) });
+      const { data: id, error } = await client.rpc(state.teamOnboarding ? 'team_create_business' : 'create_business', { p: createPayload(state) });
       if (error) throw fail(error);
       if (!isUuid(id)) throw new Error('No se pudo crear el negocio.');
       state.business.id = id;
-      if (state.business.logoDataUrl && String(state.business.logoDataUrl).startsWith('data:')) {
+      delete state.teamOnboarding;
+      if (!media && state.business.logoDataUrl && String(state.business.logoDataUrl).startsWith('data:')) {
         try {
           const path = await uploadLogo(client, id, state.business.logoDataUrl);
           const { error: logoError } = await client.rpc('set_business_logo', { p_id: id, p_path: path });
@@ -273,27 +299,14 @@ export function createSupabaseAdapter(config) {
     }
 
     const businessId = state.business.id;
-    const logoPath = await resolveLogo(client, state.business);
-    const { data: updated, error: updateError } = await client.from('businesses')
-      .update(businessPatch(state, logoPath))
-      .eq('id', businessId)
-      .select('id');
-    if (updateError) throw fail(updateError);
-    if (!updated || !updated.length) throw new Error('No se pudo guardar este negocio.');
-
-    const idMap = new Map();
-    const staffIds = await syncRows(client, 'staff', businessId, state.staff || [], (row) => staffToRow(row, businessId), idMap);
-    const serviceIds = await syncRows(client, 'services', businessId, state.services || [], (row) => serviceToRow(row, businessId), idMap);
-    const clientIds = await syncRows(client, 'clients', businessId, state.clients || [], (row) => clientToRow(row, businessId), idMap);
-    const apptIds = await syncAppointments(client, businessId, state.appointments || [], idMap);
-    const blockIds = await syncRows(client, 'blocks', businessId, state.blocks || [], (row) => blockToRow(row, businessId, idMap), idMap);
-    await removeMissing(client, 'appointments', businessId, apptIds);
-    await removeMissing(client, 'blocks', businessId, blockIds);
-    await removeMissing(client, 'clients', businessId, clientIds);
-    await removeMissing(client, 'staff', businessId, staffIds);
-    await removeMissing(client, 'services', businessId, serviceIds);
+    const snapshot = snapshots.get(state);
+    // Una copia ya usada no se reintenta a ciegas: la respuesta puede perderse después del commit.
+    snapshots.delete(state);
+    await saveExistingBusinessAtomic(client, state, snapshot, resolveLogo, options);
     await setActive(businessId);
-    return load(businessId);
+    const fresh = await load(businessId);
+    if (!fresh) throw new Error('No se pudo volver a abrir la agenda.');
+    return fresh;
   }
 
   async function remove(id) {
@@ -325,7 +338,6 @@ export function createSupabaseAdapter(config) {
     const client = await ensure();
     const body = { action: action };
     if (payload && payload.email) body.email = String(payload.email).trim().toLowerCase();
-    if (action === 'start' && payload && typeof payload.password === 'string') body.password = payload.password;
     const { data, error } = await client.functions.invoke('alta-cliente', { body });
     const parsed = await readFunction(data, error);
     if (error && functionMissing(error, parsed)) {
@@ -346,6 +358,7 @@ export function createSupabaseAdapter(config) {
       email: parsed.email || body.email || '',
       pending: !!parsed.pending,
       confirmed: !!parsed.confirmed,
+      passwordPending: !!parsed.passwordPending,
       passwordChanged: parsed.passwordChanged,
     };
   }
@@ -374,6 +387,8 @@ export function createSupabaseAdapter(config) {
   return {
     kind: 'supabase',
     connected: true,
+    team: createTeamAccess(ensure,url),
+    media,
     session,
     signIn,
     signUp,
@@ -429,61 +444,4 @@ function parseLogo(dataUrl) {
   const type = match[1].toLowerCase();
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   return { bytes, type, ext };
-}
-
-async function syncRows(client, table, businessId, items, toRow, idMap) {
-  const kept = [];
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const row = toRow(item);
-    const id = await writeRow(client, table, item.id, row, businessId);
-    if (item.id) idMap.set(item.id, id);
-    kept.push(id);
-  }
-  return kept;
-}
-
-async function syncAppointments(client, businessId, items, idMap) {
-  const kept = [];
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const row = appointmentToRow(item, businessId, idMap);
-    let id = null;
-    let error = null;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const written = await writeRow(client, 'appointments', attempt === 0 ? item.id : null, row, businessId, true);
-      id = written.id;
-      error = written.error;
-      if (!error) break;
-      if (attempt === 0 && isUuid(item.id)) break;
-      if (!/appointments_code_key|duplicate key/i.test(String(error.message || '')) || !/code/i.test(String(error.message || ''))) break;
-      row.code = makeCode();
-    }
-    if (error) throw fail(error);
-    if (item.id) idMap.set(item.id, id);
-    kept.push(id);
-  }
-  return kept;
-}
-
-async function writeRow(client, table, itemId, row, businessId, soft) {
-  if (isUuid(itemId)) {
-    const { error } = await client.from(table).update(row).eq('id', itemId).eq('business_id', businessId);
-    if (soft) return { id: itemId, error };
-    if (error) throw fail(error);
-    return itemId;
-  }
-  const { data, error } = await client.from(table).insert(row).select('id').single();
-  if (soft) return { id: data ? data.id : null, error };
-  if (error) throw fail(error);
-  return data.id;
-}
-
-async function removeMissing(client, table, businessId, kept) {
-  const { data, error } = await client.from(table).select('id').eq('business_id', businessId);
-  if (error) throw fail(error);
-  const drop = (data || []).map((row) => row.id).filter((id) => kept.indexOf(id) < 0);
-  if (!drop.length) return;
-  const { error: delError } = await client.from(table).delete().in('id', drop).eq('business_id', businessId);
-  if (delError) throw fail(delError);
 }

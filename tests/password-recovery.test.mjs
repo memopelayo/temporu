@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRecovery, parseRecovery, recoveryRedirect} from '../app/js/password-recovery.js';
+const origin='https://temporu-booking-router-test.memopelayo.workers.dev';
+const config={url:'https://rtvtfhdwfemyjfqjpnrm.supabase.co',anonKey:'sb_publishable_fake_test'};
+test('recovery is bound to matching project origin',()=>{
+  assert.equal(recoveryRedirect(config,origin),origin+'/alta/recuperar.html');
+  assert.throws(()=>recoveryRedirect(config,'https://temporu.com'));
+  assert.throws(()=>recoveryRedirect({...config,anonKey:'sb_secret_fake'},origin));
+});
+test('accept only explicit recovery and reject error, signup and malformed hash',()=>{
+  assert.equal(parseRecovery('').kind,'request');
+  assert.equal(parseRecovery('#type=signup&access_token=a&refresh_token=b').kind,'invalid');
+  assert.equal(parseRecovery('#type=recovery&error_code=otp_expired').kind,'invalid');
+  assert.equal(parseRecovery('#type=recovery&token_hash=abc').kind,'invalid');
+  assert.equal(parseRecovery('#type=recovery&token_hash=abcdefghijklmnopqrstuvwxyz').kind,'otp');
+  assert.equal(parseRecovery('#type=recovery&access_token=a&refresh_token=b').kind,'session');
+});
+test('use isolated session, provider recovery and local signout; no explicit user ID',async()=>{
+  let options; const calls=[];
+  const factory=(_u,_k,o)=>{
+    options=o;
+    return {
+      auth:{
+        resetPasswordForEmail:async(...args)=>{calls.push(args);return {error:null}},
+        verifyOtp:async(args)=>{calls.push(args);return {data:{session:{}},error:null}},
+        updateUser:async(args)=>{calls.push(args);return {error:null}},
+        signOut:async(args)=>{calls.push(args);return {error:null}}
+      },
+      functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null}}}
+    };
+  };
+  const r=await createRecovery(config,origin,factory);
+  assert.equal(options.auth.persistSession,false);
+  assert.equal(options.auth.detectSessionInUrl,false);
+  await r.request('test@example.invalid');
+  await r.verify(parseRecovery('#type=recovery&token_hash=abcdefghijklmnopqrstuvwxyz'));
+  await r.update('MockPassword8');
+  await r.completeAlta();
+  await r.finish();
+  assert.deepEqual(calls,[['test@example.invalid',{redirectTo:origin+'/alta/recuperar.html'}],{token_hash:'abcdefghijklmnopqrstuvwxyz',type:'recovery'},{password:'MockPassword8'},['alta-cliente',{body:{action:'complete'}}],{scope:'local'}]);
+});
+test('failed recovery cannot be treated as verified',async()=>{
+  const r=await createRecovery(config,origin,()=>({auth:{verifyOtp:async()=>({error:{message:'expired'}})}}));
+  await assert.rejects(r.verify({kind:'otp',tokenHash:'test'}),/no es válido/);
+});

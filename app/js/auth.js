@@ -101,6 +101,7 @@ export function promptAuth(data, options) {
         + '<input id="auth-pass" data-testid="auth-pass" type="password" autocomplete="current-password"></div></div>'
         + '<p class="err" id="err" hidden></p>'
         + '<button type="submit" class="btn primary" data-testid="auth-submit">Entrar</button></form>'
+        + (data.kind === 'supabase' ? '<a class="btn ghost" href="/alta/recuperar.html" data-testid="forgot-password">Olvidé mi contraseña</a>' : '')
         + '</div></div>';
     }
 
