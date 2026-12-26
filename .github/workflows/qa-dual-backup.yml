@@ -15,8 +15,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Install distribution rclone
-        run: sudo apt-get update -qq && sudo apt-get install -y rclone
+      - name: Install rclone
+        run: |
+          curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o /tmp/rclone.zip
+          unzip -q /tmp/rclone.zip -d /tmp/rclone-unpack
+          sudo install -m 0755 /tmp/rclone-unpack/rclone-*-linux-amd64/rclone /usr/local/bin/rclone
+          rclone version | head -n 1
       - name: Run V34 runner on both cloud destinations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
