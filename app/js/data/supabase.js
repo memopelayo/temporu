@@ -399,6 +399,30 @@ export function createSupabaseAdapter(config) {
     proMyLocations: () => proRpc('pro_my_locations'),
     proOperationPermissions: local => proRpc('pro_operation_permissions',{p_local:local}),
     proListAccess: brand => proRpc('pro_list_access',{p_brand:brand}),
+    proListInvites: brand => proRpc('pro_list_invites',{p_brand:brand}),
+    proCreateInvite: args => proRpc('pro_create_invite',args),
+    proRevokeInvite: (brand,id) => proRpc('pro_revoke_invite',{p_brand:brand,p_id:id}),
+    proMyInvites: () => proRpc('pro_my_invites'),
+    proAcceptInvite: id => proRpc('pro_accept_invite',{p_id:id}),
+    async proDeliverInvite(brandId,inviteId){
+      const client=await ensure();const {data,error}=await client.functions.invoke('pro-invite-delivery',{body:{brandId,inviteId}});
+      if(error||!data?.ok)throw Error('No se confirmó el envío. Revisa antes de reenviar.');
+      return data;
+    },
+    async proVerifyInviteToken(hash){
+      if(!/^[A-Za-z0-9_-]{30,256}$/.test(hash))throw Error('Enlace inválido.');
+      const client=await ensure();
+      const {data,error}=await client.auth.verifyOtp({token_hash:hash,type:'email'});
+      if(error||!data?.user?.id)throw Error('El enlace venció o no es válido. Pide otro.');
+      return {id:data.user.id,email:data.user.email||''};
+    },
+    async proSetInvitePassword(expected,password){
+      const client=await ensure();
+      const before=await client.auth.getUser();
+      if(before.error||before.data.user?.id!==expected)throw Error('La sesión cambió.');
+      const {data,error}=await client.auth.updateUser({password});
+      if(error||data?.user?.id!==expected)throw Error('No se confirmó la contraseña. Revisa e intenta de nuevo.');
+    },
     proGrantAccess: args => proRpc('pro_access_by_email',args),
     proRevokeAccess: (brand,user) => proRpc('pro_set_access',{p_brand:brand,p_user:user,p_local:null,p_seat:1,p_permissions:null}),
     proDashboard: args => proRpc('pro_dashboard', args),

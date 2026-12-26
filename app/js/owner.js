@@ -12,6 +12,7 @@ import { statisticsRequest, createStatisticsLoader } from './statistics-remote.j
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
 import { mountProDashboard, mountProEntry } from './team/pro-dashboard.js';
+import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js';
 import { mountProLocations } from './team/pro-locations.js';
 import { mountOwnerTeam } from './team/owner-panel.js';
 import {mountBusinessMedia} from './team/business-media.js';
@@ -1135,12 +1136,26 @@ async function main() {
   if (data.kind === 'blocked') { showBlocked(data.message); return; }
   try {
     if (data.kind === 'supabase') {
+      const proLink=readProInviteLink(location.href);
+      if(proLink.hash){
+        history.replaceState(null,'',location.pathname+location.search);
+        await mountProTokenSetup(document.getElementById('app'),data,proLink);
+        return;
+      }
       const session = await data.session();
       const user = session.user || await promptAuth(data,{eyebrow:'Tu negocio',subtitle:'Entra con la cuenta autorizada para tu negocio.'});
       if (!user) return;
       accountEmail = user.email || '';
       const raw = await data.team.businesses();
       const requestedPro=qs('pro');
+      let proInvites=[];
+      if(data.proMyInvites&&(proLink.id||raw.length===0||requestedPro)){
+        try{proInvites=await data.proMyInvites();}catch(error){if(proLink.id)throw error;}
+      }
+      if(proLink.id||proInvites.length&&!requestedPro&&raw.length===0&&qs('proSkipInvites')!=='1'){
+        mountProInvites(document.getElementById('app'),data,proInvites,proLink.id);
+        return;
+      }
       if (data.proScope && (requestedPro || raw.length===0)) {
         // Legacy Solo/Team login remains the normal entry for conventional memberships.
         let scope=[];
