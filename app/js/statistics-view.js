@@ -2,8 +2,11 @@ import {plannedOccupancy} from './occupancy.js';
 import {observations} from './statistics-observations.js';
 import {ORIGIN_DISCLOSURE} from './booking-origin.js';
 import {calculateStats,hasAdvancedStats,statsRange} from './statistics.js';
-import {esc,money} from './util.js';
+import {esc,money,parseISO,MON_S} from './util.js';
 import {ic} from './icons.js';
+const dayLabel=iso=>{const d=parseISO(iso);return d.getDate()+' '+MON_S[d.getMonth()];};
+const periodLabel=(from,to)=>from===to?dayLabel(from):dayLabel(from)+' al '+dayLabel(to);
+const shownLabel=label=>/^\d{4}-\d{2}-\d{2}$/.test(label)?dayLabel(label):label;
 const kpi=(name,value,accent=false)=>'<div class="kc'+(accent?' dark':'')+'"><div class="kl">'+esc(name)+'</div><div class="v">'+esc(value)+'</div></div>';
 export function statCards(s) {
   return '<div class="kgrid stats-kgrid">'+kpi('Valor de citas confirmadas',money(s.value),true)+kpi('Citas confirmadas',s.count)+kpi('Importe promedio',money(s.average))+kpi('Cancelaciones',s.cancelled)+kpi('Próximos 7 días',money(s.nextValue))+'</div><p class="helper">Valor de reservas, no dinero cobrado. Datos de ejemplo excluidos.</p>';
@@ -18,13 +21,13 @@ function originsCard(rows) {
 const hours=n=>Math.round(n/60*10)/10+' h';
 function occupancyLine(r){
   const pct=r.availableMinutes?Math.round(r.reservedMinutes/r.availableMinutes*100):null;
-  return '<div class="stats-ranking"><div class="sr"><span>'+esc(r.label)+'</span><b>'+(pct===null?'Sin horario':pct+'%')+'</b></div>'+(pct===null?'':'<div class="stats-track"><i style="width:'+pct+'%"></i></div><p class="helper">'+hours(r.reservedMinutes)+' reservadas de '+hours(r.availableMinutes)+'</p>')+'</div>';
+  return '<div class="stats-ranking"><div class="sr"><span>'+esc(shownLabel(r.label))+'</span><b>'+(pct===null?'Sin horario':pct+'%')+'</b></div>'+(pct===null?'':'<div class="stats-track"><i style="width:'+pct+'%"></i></div><p class="helper">'+hours(r.reservedMinutes)+' reservadas de '+hours(r.availableMinutes)+'</p>')+'</div>';
 }
 function occupancyCard(o,filtered){
   const title='<div class="chart"><h3>Ocupación · próximos 7 días</h3>';
   if(filtered)return title+'<p class="sub">Selecciona Todos en Servicio para consultar la capacidad de agenda.</p></div>';
   if(!o)return title+'<p class="sub">Capacidad no disponible.</p></div>';
-  return title+'<p class="sub">'+esc(o.from)+' al '+esc(o.to)+'</p>'+occupancyLine({...o,label:'Capacidad programada'})+
+  return title+'<p class="sub">'+esc(periodLabel(o.from,o.to))+'</p>'+occupancyLine({...o,label:'Capacidad programada'})+
     '<div class="sr"><span>Horas sin reservar</span><b>'+hours(o.freeMinutes)+'</b></div>'+
     '<details class="stats-detail"><summary>Por día</summary>'+o.byDay.map(occupancyLine).join('')+'</details>'+
     '<details class="stats-detail"><summary>Por profesional</summary>'+o.byStaff.map(occupancyLine).join('')+'</details>'+
@@ -52,15 +55,15 @@ export function renderStatistics(state,ui,today,remote=undefined) {
   const buttons='<div class="segm stats-period">'+periods.map(([id,label])=>'<button type="button" data-stats-period="'+id+'" class="'+(ui.statsPeriod===id?'on':'')+'">'+label+'</button>').join('')+'</div>';
   const dateFields=advanced&&ui.statsPeriod==='custom'?'<div class="stats-filters"><label>Desde<input type="date" id="stats-from" value="'+esc(r.from)+'"></label><label>Hasta<input type="date" id="stats-to" value="'+esc(r.to)+'"></label><button type="button" class="btn outline sm" data-stats-apply>Aplicar fechas</button></div>':'';
   const filters=advanced?'<div class="stats-filters"><label>Profesional<select id="stats-staff">'+options(state.staff||[],ui.statsStaff)+'</select></label><label>Servicio<select id="stats-service">'+options(state.services||[],ui.statsService)+'</select></label></div>':'';
-  let report='<h1 class="h1" style="font-size:28px">Estadísticas</h1><p class="sub">'+esc(state.business.name)+' · '+esc(r.from)+' al '+esc(r.to)+' · MXN</p>'+buttons+dateFields+filters;
+  let report='<h1 class="h1" style="font-size:28px">Estadísticas</h1><p class="sub">'+esc(state.business.name)+' · '+esc(periodLabel(r.from,r.to))+' · MXN</p>'+buttons+dateFields+filters;
   if(!s)return report+statsRemoteMessage(remote);
-  report+=statCards(s)+(!online&&(state.appointments||[]).length>=1000?'<p class="note">El historial cargado puede estar incompleto. Las cifras son parciales; la exportación está deshabilitada.</p>':'');
+  report+=statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas en este periodo.</p>':'')+(!online&&(state.appointments||[]).length>=1000?'<p class="note">El historial cargado puede estar incompleto. Las cifras son parciales; la exportación está deshabilitada.</p>':'');
   if(!advanced) return report+'<div class="chart"><h3>'+ic('lock',16)+' Reportes detallados</h3><p class="sub">Servicios, equipo, comparativas y descargas disponibles en Temporu Team.</p></div>';
   const pct=s.previousValue>0?Math.round((s.value-s.previousValue)/s.previousValue*100):null;
-  report+='<div class="chart"><h3>Comparación con periodo anterior</h3><div class="sr"><span>'+esc(s.previous.from)+' al '+esc(s.previous.to)+'</span><b>'+money(s.previousValue)+'</b></div><p class="sub">'+(pct===null?'No hay base anterior para calcular una variación.':(pct>0?'+':'')+pct+'% en valor de citas confirmadas')+'</p></div>';
+  report+='<div class="chart"><h3>Comparación con periodo anterior</h3><div class="sr"><span>'+esc(periodLabel(s.previous.from,s.previous.to))+'</span><b>'+money(s.previousValue)+'</b></div><p class="sub">'+(pct===null?'No hay base anterior para calcular una variación.':(pct>0?'+':'')+pct+'% en valor de citas confirmadas')+'</p></div>';
   report+=occupancyCard(s.occupancy,ui.statsService)+(online||(state.appointments||[]).length<1000?observationsCard(s):'');
-  report+=details('Servicios con mayor valor',s.services,true)+details('Rendimiento del equipo',s.staff,true)+details('Días con mayor valor',s.days)+details('Valor por hora de inicio',s.hours)+details('Canal de agenda',s.channels)+originsCard(s.origins);
+  report+=details('Servicios con mayor valor',s.services,true)+details('Profesionales con mayor valor',s.staff,true)+details('Días con mayor valor',s.days)+details('Valor por hora de inicio',s.hours)+details('Canal de agenda',s.channels)+originsCard(s.origins);
   report+='<div class="chart"><h3>Clientes en el periodo</h3><div class="sr"><span>Sin reserva anterior en historial</span><b>'+s.newClients+'</b></div><div class="sr"><span>Con reserva anterior en historial</span><b>'+s.returningClients+'</b></div><p class="helper">Recurrencia de reservas, no de visitas realizadas.</p></div>';
   const disabled=!online&&(state.appointments||[]).length>=1000?' disabled':'';
-  return report+'<p class="helper">'+(online?'Reporte consolidado desde el servidor.':'Reporte local sobre la agenda de este dispositivo.')+' Ocupación histórica pendiente.</p><button type="button" class="btn outline" data-stats-export'+disabled+'>Descargar CSV</button><button type="button" class="btn outline" data-stats-print'+disabled+'>Imprimir / guardar PDF</button>';
+  return report+'<button type="button" class="btn outline" data-stats-export'+disabled+'>Descargar CSV</button><button type="button" class="btn outline" data-stats-print'+disabled+'>Imprimir / guardar PDF</button>';
 }

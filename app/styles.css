@@ -553,6 +553,8 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
 .kc { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
 .chart { margin-top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
 .chart h3 { font-size: 14px; margin-bottom: 10px; }
+.chart ul { padding-left: 18px; }
+.chart li { margin-top: 6px; }
 .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end; height: 120px; }
 .bc { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
 .bc i { display: block; width: 100%; max-width: 16px; border-radius: 4px 4px 2px 2px; background: var(--ink); min-height: 2px; }
@@ -718,7 +720,7 @@ body.owner .toast { bottom: calc(var(--nav-h) + 8px); }
 .stats-filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .stats-filters label{flex:1 1 120px;min-width:0;color:var(--muted);font-size:12px}
 .stats-filters input,.stats-filters select{display:block;width:100%;min-height:42px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;color:var(--ink);font:inherit}
-.stats-detail summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;list-style:none;gap:8px;min-height:32px}
+.stats-detail summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;list-style:none;gap:8px;min-height:44px}
 .stats-detail summary::-webkit-details-marker{display:none}
 .stats-detail[open] summary .ic{transform:rotate(90deg)}
 .stats-ranking .sr span{overflow-wrap:anywhere}
