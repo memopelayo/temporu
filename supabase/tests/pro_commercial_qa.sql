@@ -1,20 +1,26 @@
 begin;
 do $test$
-declare brand uuid:=gen_random_uuid(); own uuid:=gen_random_uuid(); master uuid:=gen_random_uuid(); adm uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); loc uuid; j jsonb; req uuid:=gen_random_uuid(); expiry date:=public.city_today()+365;
+declare brand uuid:=gen_random_uuid(); own uuid:=gen_random_uuid(); master uuid:=gen_random_uuid(); adm uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); loc uuid; pending uuid; j jsonb; payload jsonb; req uuid:=gen_random_uuid(); expiry date:=public.city_today()+365;
 begin
  insert into auth.users(id,email,email_confirmed_at) values(own,own||'@example.invalid',now()),(master,master||'@example.invalid',now()),(adm,adm||'@example.invalid',now()),(outsider,outsider||'@example.invalid',now());
  insert into public.platform_masters(email) values(master||'@example.invalid');
+ insert into public.alta_clientes(user_id,email,master_id,confirmed_at) values(own,own||'@example.invalid',master,now());
  insert into public.businesses(id,slug,name,giro_id,hours,plan,created_by) select brand,'qa-'||left(replace(brand::text,'-',''),18),'Fixture commercial',b.giro_id,b.hours,'barberia',master from public.businesses b limit 1;
  insert into public.business_members(business_id,user_id,role) values(brand,own,'owner'),(brand,adm,'admin');
+ insert into temporu_team_private.invitations(business_id,email,display_name,invited_by) values(brand,'pending-'||brand||'@example.invalid','Pending',own) returning id into pending;
+ insert into temporu_team_private.onboarding_admin_drafts(business_id,email,display_name) values(brand,'draft-'||brand||'@example.invalid','Draft');
  perform set_config('request.jwt.claim.sub',outsider::text,true);
  begin perform public.pro_commercial_preview(brand); raise exception 'outsider preview'; exception when insufficient_privilege then null; end;
  begin perform public.pro_commercial_apply(brand,'activate',2::smallint,expiry,'QA only',req); raise exception 'outsider activation'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub',master::text,true);
+ payload:=jsonb_build_object('ownerId',own,'name','QA Pro legacy','slug','qa-legacy-'||left(replace(brand::text,'-',''),18),'giroId','salon','plan','pro');
+ begin perform public.create_business(payload); raise exception 'Legacy create accepted Pro'; exception when raise_exception then if sqlerrm<>'Usa la gestión comercial Pro' then raise; end if; end;
+ begin perform public.team_create_business(payload); raise exception 'Team create accepted Pro'; exception when raise_exception then if sqlerrm<>'Usa la gestión comercial Pro' then raise; end if; end;
  begin perform public.installer_set_plan(brand,'pro','activo'); raise exception 'legacy bypass'; exception when raise_exception then if sqlerrm<>'Usa la gestión comercial Pro' then raise; end if; end;
  begin perform public.pro_commercial_apply(brand,'activate',2::smallint,expiry,'QA only',req); raise exception 'consent bypass'; exception when raise_exception then if sqlerrm<>'El dueño debe autorizar el cambio a Pro' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',own::text,true);
  j:=public.pro_commercial_preview(brand);
- if (j->>'admin_count')::int<>1 or jsonb_array_length(j->'admins')<>1 then raise exception 'preview'; end if;
+ if (j->>'admin_count')::int<>1 or jsonb_array_length(j->'admins')<>1 or (j->>'invite_count')::int<>1 or (j->>'draft_count')::int<>1 then raise exception 'preview'; end if;
  perform public.pro_commercial_approve(brand,j->>'fingerprint',true);
  update public.business_members set suspended_at=now() where business_id=brand and user_id=adm;
  perform set_config('request.jwt.claim.sub',master::text,true);
@@ -28,11 +34,13 @@ begin
  perform set_config('request.jwt.claim.sub',master::text,true);
  j:=public.pro_commercial_apply(brand,'activate',2::smallint,expiry,'QA only',req);
  if j->>'plan'<>'pro' or (j->>'capacity')::int<>2 or exists(select from public.business_members where business_id=brand and role='admin') then raise exception 'activation'; end if;
+ if (select status from temporu_team_private.invitations where id=pending)<>'revoked' or exists(select from temporu_team_private.onboarding_admin_drafts where business_id=brand) then raise exception 'legacy pending cleanup'; end if;
  perform public.pro_commercial_apply(brand,'activate',2::smallint,expiry,'QA only',req);
  if (select count(*) from temporu_pro.commercial_events where id=req)<>1 then raise exception 'idempotency'; end if;
  perform set_config('request.jwt.claim.sub',adm::text,true);
  if exists(select from public.pro_scope()) or temporu_team_private.has_permission(brand,'agenda.view') then raise exception 'admin inherited privilege'; end if;
  perform set_config('request.jwt.claim.sub',own::text,true);
+ begin perform public.team_create_invite(brand,'new-'||brand||'@example.invalid','New'); raise exception 'legacy invite'; exception when insufficient_privilege then null; end;
  loc:=public.pro_create_location(brand,'Centro','centro','','',null);
  perform set_config('request.jwt.claim.sub',master::text,true);
  perform public.pro_commercial_apply(brand,'capacity',3::smallint,expiry,'QA extra',gen_random_uuid());

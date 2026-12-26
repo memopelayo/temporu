@@ -23,7 +23,7 @@ jobs:
           npx --no-install playwright install --with-deps chromium
       - name: Existing and Pro regression without keys
         run: |
-          node --test --test-concurrency=1 tests/booking-routes.test.mjs tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/team-browser.test.mjs tests/team-onboarding-browser.test.mjs tests/team-onboarding.test.mjs tests/temporu-runtime.test.mjs tests/pro-invites-browser.test.mjs tests/pro-routes.test.mjs tests/pro-invite-mail.test.mjs tests/adapter-integration.test.mjs tests/team-access.test.mjs tests/team-mfa.test.mjs tests/team-owner.test.mjs tests/occupancy.test.mjs tests/statistics.test.mjs tests/statistics-remote.test.mjs
+          node --test --test-concurrency=1 tests/booking-routes.test.mjs tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/team-browser.test.mjs tests/team-onboarding-browser.test.mjs tests/team-onboarding.test.mjs tests/temporu-runtime.test.mjs tests/pro-invites-browser.test.mjs tests/pro-commercial-browser.test.mjs tests/pro-routes.test.mjs tests/pro-invite-mail.test.mjs tests/adapter-integration.test.mjs tests/team-access.test.mjs tests/team-mfa.test.mjs tests/team-owner.test.mjs tests/occupancy.test.mjs tests/statistics.test.mjs tests/statistics-remote.test.mjs
       - name: Build QA-only static shell (synthetic browser key, not deployable)
         env:
           QA_PUBLIC_ORIGIN: https://temporu-pro-test.memopelayo.workers.dev

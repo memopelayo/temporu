@@ -32,3 +32,6 @@ Los accesos de Team se retiran mediante consentimiento del dueño (vigente siete
 
 ## Seguridad de publicación
 No pegar claves, tokens de invitación ni secretos en GitHub, chat o ZIP. No habilitar envío de Brevo ni desplegar la rama automáticamente sin aprobación. Revisar el diff contra main actualizado de Grok y conciliar cambios del producto y diseño, no reemplazar archivos a ciegas. El código exacto está versionado en GitHub, no hay que copiarlo de este documento.
+
+### Actualización siguiente
+El CI de e3f7e0886a2d3454b2087451b5446ea1eff85d2e aprobó (52020224662). Se amplió la candidata comercial para cerrar alta Pro huérfana por las dos funciones legacy, y bloquear nueva invitación/draft Team en marcas Pro. Se añadió prueba browser de consentimiento y reintento, fixture de alta y revocación Team y restauración de la sexta tabla comercial. Revisar resultado de CI del commit más reciente. La ejecución SQL transaccional volvió a interrumpirse y no se confirmó aplicación en QA. No saltar el paso de validación; no desplegar ni fusionar.
