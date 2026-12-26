@@ -29,8 +29,19 @@ export function legacyBookingPath(slug){
 // A GitHub Pages custom 404 fallback. It cannot produce a clean 200 response;
 // preserve legacy single-segment links and clean business links without inventing a business.
 export function fallbackBookingPath(path){
+ const pro=parseProBookingPath(path);if(pro)return '/reservar.html?n='+encodeURIComponent(pro.brand)+'&s='+encodeURIComponent(pro.local);
  const clean=parseBookingPath(path);
  if(clean)return clean.category==='negocios'?legacyBookingPath(clean.slug):null;
  const old=/^\/([^/]+)\/?$/.exec(path)?.[1];
  return validBookingSlug(old)&&!RESERVED_ROOT.has(old)?legacyBookingPath(old):null;
+}
+
+// A nested Pro route resolves via the public brand catalog, not slug concatenation.
+export function parseProBookingPath(path,search=''){
+ const match=/^\/negocios\/([^/]+)\/([^/]+)\/?$/.exec(path);
+ if(match&&validBookingSlug(match[1])&&validBookingSlug(match[2]))return {brand:match[1],local:match[2]};
+ if(!/(?:^|\/)reservar\.html$/.test(path))return null;
+ const p=new URLSearchParams(search), n=p.getAll('n'), s=p.getAll('s');
+ if(n.length===1&&s.length===1&&validBookingSlug(n[0])&&validBookingSlug(s[0]))return {brand:n[0],local:s[0]};
+ return null;
 }

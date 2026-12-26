@@ -11,6 +11,7 @@ import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
+import { mountProLocations } from './team/pro-locations.js';
 import { mountOwnerTeam } from './team/owner-panel.js';
 import {mountBusinessMedia} from './team/business-media.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
@@ -370,7 +371,7 @@ function screenNegocio() {
   const s=onlineStats()?statsEntry()?.report:reportFor(state,{statsPeriod:'month'},todayISO());
   return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
     + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas este mes.</p>':''):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
-    + '<div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
+    + '<div class="setl">'+(state.business.plan==='pro'&&data.kind==='supabase'?businessRow('store','Sucursales','Administra tus ubicaciones','proSucursales'):'')+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
 }
 function screenCuenta() {
@@ -609,6 +610,7 @@ function render() {
     equipo: screenEquipo,
     bloqueos: screenBloqueos,
     negocio: screenNegocio,
+    proSucursales: () => shell('<div class="pad" id="pro-location-root"></div>', {sub:'Sucursales',tab:'negocio'}),
     cuenta: screenCuenta,
     ayuda: screenAyuda,
     ajustes: screenAjustes,
@@ -618,6 +620,7 @@ function render() {
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
   document.getElementById('app').innerHTML = fn();
+  if(ui.screen==='proSucursales'&&data.proScope) mountProLocations(document.getElementById('pro-location-root'),data,state.business.id);
   if(ui.screen==='imagenes'&&data.media){
     const bid=state.business.id;
     mediaDispose=mountBusinessMedia({root:document.getElementById('business-media-root'),media:data.media,bid,legacyLogo:state.business.logoDataUrl,onBack:()=>{ui.screen='ajustes';render();},onChanged:async()=>{const fresh=await data.load(bid);if(fresh&&state.business.id===bid&&ui.screen==='imagenes')state=fresh;}});

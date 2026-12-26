@@ -12,6 +12,7 @@ import {roleAvatar} from './team/role-avatar.js';
 import { isReadOnly } from './plans.js';
 import { clientCitaUrl } from './paths.js';
 import {bookingSlugFromLocation} from './booking-routes.js';
+import {parseProBookingPath} from './booking-routes.js';
 import { destroyMap, mountPlaceView, placeViewHtml } from './place.js';
 import {
   addDays, addMinutes, cap, digits, DOW_S, dow, durTxt, esc, longDate, money, phoneOk, qs, t12, todayISO, uid, uniqueCode,
@@ -623,7 +624,20 @@ async function openPage() {
     render(renderCita());
     return;
   }
-  const slug = bookingSlugFromLocation(location.pathname,location.search);
+  const nested = parseProBookingPath(location.pathname,location.search);
+  let slug = nested?.brand || bookingSlugFromLocation(location.pathname,location.search);
+  if (slug && data.proPublicLocations) {
+    const locations = await data.proPublicLocations(slug);
+    if (nested) {
+      const local = locations.find(row => row.local_slug === nested.local);
+      if (!local) { missing('No encontramos esa sucursal.'); return; }
+      slug = local.slug;
+    } else if (locations.length > 1) {
+      applyTheme(getGiro('barberia'),null);
+      render('<div class="scroll"><div class="pad"><h1 class="h1">Elige tu sucursal</h1>'+locations.map(row=>'<div class="hcard"><h3>'+esc(row.name)+'</h3><p class="sub">'+esc(row.address||'')+'</p><a class="btn primary" href="/negocios/'+encodeURIComponent(slug)+'/'+encodeURIComponent(row.local_slug)+'">Reservar</a></div>').join('')+'</div></div>');
+      return;
+    }
+  } else if(nested) {missing('No encontramos esa sucursal.');return;}
   state = slug ? await (data.kind === 'supabase' ? data.loadPublic(slug) : data.load(slug)) : null;
   if (!state) { missing('Revisa la liga que te compartieron. Cada negocio tiene la suya.'); return; }
   giro = getGiro(state.business.giroId);

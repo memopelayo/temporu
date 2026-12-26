@@ -384,7 +384,21 @@ export function createSupabaseAdapter(config) {
     if (error) throw fail(error);
   }
 
+  async function proRpc(name, args = {}) {
+    const client = await ensure();
+    const { data, error } = await client.rpc(name, args);
+    if (error) {
+      if (name === 'pro_public_locations' && error.code === 'PGRST202') return [];
+      throw fail(error);
+    }
+    return data;
+  }
+
   return {
+    proScope: () => proRpc('pro_scope'),
+    proLocations: brand => proRpc('pro_locations', { p_brand: brand }),
+    proCreateLocation: args => proRpc('pro_create_location', args),
+    proPublicLocations: slug => proRpc('pro_public_locations', { p_slug: slug }),
     kind: 'supabase',
     connected: true,
     team: createTeamAccess(ensure,url),
