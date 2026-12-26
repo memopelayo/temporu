@@ -1,0 +1,75 @@
+name: Cloudflare QA readiness
+on:
+  push:
+    branches: [desarrollo/team-test]
+    paths: ['.github/workflows/cloudflare-qa-readiness.yml']
+permissions: {}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/desarrollo/team-test' && github.repository == 'memopelayo/temporu'
+    environment: temporu-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify Cloudflare read-only access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.error, urllib.request
+          token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+          if not token:
+              sys.exit("FAIL: environment secret not configured")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          def get(path, label):
+              request = urllib.request.Request(
+                  "https://api.cloudflare.com/client/v4" + path,
+                  headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
+                  method="GET",
+              )
+              try:
+                  with opener.open(request, timeout=20) as response:
+                      data = json.load(response)
+              except urllib.error.HTTPError as error:
+                  sys.exit(f"FAIL: {label}: HTTP {error.code}")
+              except Exception:
+                  sys.exit(f"FAIL: {label}: connection or response error")
+              if data.get("success") is not True:
+                  sys.exit(f"FAIL: {label}: unsuccessful API response")
+              return data
+          verification = get("/user/tokens/verify", "token verification")
+          if verification.get("result", {}).get("status") != "active":
+              sys.exit("FAIL: token not active")
+          print("PASS: Cloudflare token active")
+          account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+          if not account_id:
+              accounts = get("/accounts?per_page=2", "account discovery")
+              rows = accounts.get("result")
+              if not isinstance(rows, list) or len(rows) != 1 or accounts.get("result_info", {}).get("total_count", 1) != 1:
+                  sys.exit("PASS token; account selection required: set CLOUDFLARE_ACCOUNT_ID environment variable")
+              account_id = rows[0].get("id", "")
+          if not re.fullmatch(r"[0-9a-f]{32}", account_id):
+              sys.exit("FAIL: invalid account ID")
+          base = "/accounts/" + account_id
+          get(base + "/workers/workers", "Workers list")
+          print("PASS: Workers list access")
+          get(base + "/r2/buckets?name_contains=temporu&per_page=100", "R2 list")
+          print("PASS: R2 bucket list access")
+          for name in ("temporu-media-test", "temporu-qa-backups"):
+              path = base + "/r2/buckets/" + name
+              bucket = get(path, name + " metadata").get("result", {})
+              if bucket.get("name") != name or bucket.get("storage_class") != "Standard":
+                  sys.exit(f"FAIL: {name}: expected Standard bucket")
+              print(f"PASS: {name} exists, Standard")
+              managed = get(path + "/domains/managed", name + " managed domain").get("result", {})
+              custom = get(path + "/domains/custom", name + " custom domains").get("result", {})
+              if managed.get("enabled") is not False or custom.get("domains") != []:
+                  sys.exit(f"FAIL: {name}: expected no public domains")
+              print(f"PASS: {name}: no public domains")
+          print("Read-only connection verified; no resources created or changed.")
+          PY

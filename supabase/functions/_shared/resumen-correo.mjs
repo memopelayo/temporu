@@ -116,23 +116,50 @@ function staffSentence(giro, staff) {
 
 function safeUrl(url) {
   const value = String(url || '').trim();
-  if (!/^https:\/\/temporu\.com\//.test(value)) return '';
-  return value;
+  if (/^https:\/\/temporu\.com\//.test(value)) return value;
+  if (/^https:\/\/temporu-booking-router-test\.memopelayo\.workers\.dev\//.test(value)) return value;
+  return '';
+}
+
+function planLabel(id) {
+  if (id === 'solo') return 'Solo';
+  if (id === 'barberia') return 'Team';
+  if (id === 'pro') return 'Pro';
+  return '';
 }
 
 function asset(base, file) {
   return String(base || 'https://temporu.com/app/assets/brand').replace(/\/$/, '') + '/' + file;
 }
 
-function img(src, alt, width) {
-  return '<img src="' + esc(src) + '" alt="' + esc(alt) + '" width="' + width + '" style="width:' + width + 'px;max-width:100%;height:auto;display:block;border:0;margin:0 auto;">';
+const FONT = '\'Plus Jakarta Sans\',\'Segoe UI\',Helvetica,Arial,sans-serif';
+
+function img(src, alt, width, height) {
+  return '<img src="' + esc(src) + '" alt="' + esc(alt) + '" width="' + width + '" height="' + height + '" bgcolor="#FFFFFF" style="width:' + width + 'px;height:auto;display:block;border:0;margin:0 auto;background:#FFFFFF;">';
 }
 
-function button(href, label, bg) {
-  return '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 10px;"><tr>'
-    + '<td bgcolor="' + bg + '" style="border-radius:14px;">'
-    + '<a href="' + esc(href) + '" style="display:inline-block;padding:14px 22px;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:15px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;">'
+function button(href, label, outline) {
+  const cell = outline
+    ? '<td align="center" bgcolor="#FFFFFF" style="background:#FFFFFF;border:1px solid #1B4332;border-radius:10px;">'
+    : '<td align="center" bgcolor="#1B4332" style="background:#1B4332;border-radius:10px;">';
+  const color = outline ? '#1B4332' : '#FFFFFF';
+  const pad = outline ? '12px 22px' : '13px 24px';
+  return '<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;"><tr>'
+    + cell
+    + '<a href="' + esc(href) + '" style="display:inline-block;padding:' + pad + ';font-family:' + FONT + ';font-size:15px;line-height:1.2;font-weight:600;color:' + color + ';text-decoration:none;border-radius:10px;">'
     + esc(label) + '</a></td></tr></table>';
+}
+
+function breakUrl(url) {
+  return esc(url).replace(/([/:?#=&])/g, '$1<wbr>');
+}
+
+function footer() {
+  return '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:520px;">'
+    + '<tr><td align="center" style="padding:22px 16px 8px;">'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.5;letter-spacing:0.01em;color:#8A8F8B;">Temporu · Agenda para negocios</p>'
+    + '<p style="margin:3px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.5;color:#8A8F8B;"><a href="mailto:hola@temporu.com" style="color:#8A8F8B;text-decoration:none;">hola@temporu.com</a></p>'
+    + '</td></tr></table>';
 }
 
 function pulledSecrets(input) {
@@ -163,6 +190,7 @@ export function renderResumenEmail(input, options) {
   const giro = giroOf(raw.giroId);
   const name = String(raw.name || 'Tu negocio').trim().slice(0, 80);
   const email = String(raw.email || '').trim().slice(0, 320);
+  const plan = planLabel(raw.planId);
   const address = String(raw.address || '').trim().slice(0, 200);
   const ownerUrl = safeUrl(raw.ownerUrl);
   const bookUrl = safeUrl(raw.bookUrl);
@@ -179,77 +207,86 @@ export function renderResumenEmail(input, options) {
   const subject = 'Ya quedó la agenda de ' + name;
 
   const serviceRows = shown.map((s) => '<tr>'
-    + '<td style="padding:10px 0;border-bottom:1px solid #E6E4DF;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:15px;color:#162A22;">' + esc(s.name) + '</td>'
-    + '<td style="padding:10px 0 10px 12px;border-bottom:1px solid #E6E4DF;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:13px;color:#5A5E5B;text-align:right;white-space:nowrap;">'
+    + '<td style="padding:10px 0;border-bottom:1px solid #EAE7E1;font-family:' + FONT + ';font-size:15px;line-height:1.4;color:#162A22;">' + esc(s.name) + '</td>'
+    + '<td style="padding:10px 0 10px 12px;border-bottom:1px solid #EAE7E1;font-family:' + FONT + ';font-size:13px;line-height:1.4;color:#6E7470;text-align:right;white-space:nowrap;">'
     + esc(durTxt(s.durationMin != null ? s.durationMin : s.duration_min)) + ' · ' + esc(money(s.price != null ? s.price : s.price_mxn))
     + '</td></tr>').join('');
   const more = extra > 0
-    ? '<p style="margin:10px 0 0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:13px;line-height:1.45;color:#5A5E5B;">Y ' + extra + ' más, en la agenda.</p>'
+    ? '<p style="margin:10px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.45;color:#6E7470;">Y ' + extra + ' más, en la agenda.</p>'
+    : '';
+
+  const rule = '<tr><td class="px" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;">'
+    + '<div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div></td></tr>';
+  const body = (content) => '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.55;color:#33413B;">' + content + '</p>';
+  const linkLine = (url) => url
+    ? '<p style="margin:12px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#5A6B63;word-break:normal;overflow-wrap:normal;text-align:center;"><a href="' + esc(url) + '" style="color:#5A6B63;text-decoration:underline;text-decoration-color:#D5D1C9;">' + breakUrl(url) + '</a></p>'
     : '';
 
   const addressBlock = address
-    ? section('Dirección', '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:16px;line-height:1.45;color:#162A22;">Tu dirección quedó como ' + esc(address) + '.</p>')
+    ? '<tr><td style="padding:0 0 16px;">' + section('Dirección', body('Tu dirección quedó como ' + esc(address) + '.')) + '</td></tr>'
     : '';
 
   const html = '<!doctype html><html lang="es-MX"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<meta name="color-scheme" content="light only">'
+    + '<meta name="supported-color-schemes" content="light only">'
     + '<title>' + esc(subject) + '</title>'
-    + '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">'
+    + '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">'
+    + '<style>:root{color-scheme:light only}@media only screen and (max-width:480px){.shell{width:100%!important}.px{padding-left:24px!important;padding-right:24px!important}}a{color:#5A6B63}</style>'
     + (opts.extraHead || '')
-    + '</head><body style="margin:0;padding:0;background:#F9F9F7;">'
-    + '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Tu cuenta, la liga de tu agenda y la liga para tus clientes. La contraseña no viene en este correo.</div>'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F9F9F7;margin:0;padding:0;">'
-    + '<tr><td align="center" style="padding:28px 12px;">'
-    + '<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:28px;overflow:hidden;border:1px solid #E6E4DF;">'
-    + '<tr><td style="background:#1B4332;padding:28px 28px 8px;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>'
-    + '<td style="vertical-align:middle;">'
-    + '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#D4AF6A;">Temporu · ' + esc(giro.label) + '</p>'
-    + '<h1 style="margin:10px 0 0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:30px;line-height:1.15;font-weight:500;color:#ffffff;">' + esc(name) + '</h1>'
-    + '</td>'
-    + '<td width="56" style="vertical-align:top;text-align:right;">'
-    + img(asset(base, 'app-icon-temporu-192.png'), 'Temporu', 48)
-    + '</td></tr></table>'
-    + '<p style="margin:14px 0 0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:16px;line-height:1.5;color:#E4EFE8;">' + esc(lead) + '</p>'
+    + '</head><body style="margin:0;padding:0;background:#F9F9F7;-webkit-text-size-adjust:100%;">'
+    + '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F9F9F7;">Tu cuenta, la liga de tu agenda y la liga para tus clientes. La contraseña no viene en este correo.</div>'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;margin:0;padding:0;">'
+    + '<tr><td align="center" style="padding:28px 14px 20px;">'
+    + '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="width:100%;max-width:520px;background:#FFFFFF;border:1px solid #EAE7E1;border-radius:16px;">'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:30px 32px 22px;background:#FFFFFF;border-radius:16px 16px 0 0;">'
+    + img(asset(base, 'logo-temporu-email.png'), 'Temporu', 132, 41)
     + '</td></tr>'
-    + '<tr><td style="background:#1B4332;padding:8px 28px 0;"><div style="height:4px;background:#D4AF6A;border-radius:99px;line-height:4px;font-size:0;">&nbsp;</div></td></tr>'
-    + '<tr><td align="center" style="background:#F9F9F7;padding:18px 28px 6px;">'
-    + img(asset(base, giro.hero), giro.heroAlt, 168)
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:0 32px;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div></td></tr>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:28px 32px 0;background:#FFFFFF;">'
+    + img(asset(base, 'mascota-avisos-email.png'), giro.midAlt, 100, 102)
     + '</td></tr>'
-    + '<tr><td style="padding:8px 28px 8px;">'
-    + '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:16px;line-height:1.55;color:#162A22;">Hola. ' + esc(lead) + ' Esta es tu cuenta y desde aquí la vas a abrir.</p>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 32px 0;background:#FFFFFF;">'
+    + '<p style="margin:0 0 8px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">' + esc(giro.label) + '</p>'
+    + '<h1 style="margin:0;font-family:' + FONT + ';font-size:23px;line-height:1.28;font-weight:600;letter-spacing:-0.02em;color:#162A22;">' + esc(subject) + '</h1>'
     + '</td></tr>'
-    + '<tr><td style="padding:8px 28px 28px;">'
-    + section('Tu cuenta', '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:18px;line-height:1.4;font-weight:600;color:#1B4332;">' + esc(email) + '</p>'
-      + '<p style="margin:8px 0 0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:14px;line-height:1.5;color:#5A5E5B;">La contraseña no va en este correo. Es la que elegiste al dar de alta.</p>')
-    + section('Tu agenda', '<p style="margin:0 0 12px;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:15px;line-height:1.5;color:#162A22;">Esta es tu liga de administrador. Entra con tu correo y la contraseña que elegiste.</p>'
-      + button(ownerUrl, 'Abrir mi agenda', '#1B4332')
-      + '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:13px;line-height:1.45;color:#5A5E5B;word-break:break-all;">' + esc(ownerUrl) + '</p>')
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;"><tr>'
-    + '<td width="104" style="vertical-align:middle;padding-right:8px;">' + img(asset(base, giro.mid), giro.midAlt, 96) + '</td>'
-    + '<td style="vertical-align:middle;">'
-    + '<p style="margin:0 0 6px;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#D4AF6A;">Para tus clientes</p>'
-    + '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:15px;line-height:1.45;color:#162A22;">Esta es la liga que compartes para que agenden. Ellos no crean cuenta ni dejan tarjeta.</p>'
-    + '</td></tr></table>'
-    + button(bookUrl, 'Liga para clientes', '#E07A5F')
-    + '<p style="margin:0 0 18px;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:13px;line-height:1.45;color:#5A5E5B;word-break:break-all;">' + esc(bookUrl) + '</p>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:12px 36px 0;background:#FFFFFF;">'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:#33413B;">Hola. ' + esc(lead) + ' Esta es tu cuenta y desde aquí la vas a abrir.</p>'
+    + '</td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;">'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE7E1;border-radius:12px;"><tr><td style="padding:18px 18px 16px;">'
+    + section('Tu cuenta', '<p style="margin:0;font-family:' + FONT + ';font-size:16px;line-height:1.4;font-weight:600;color:#1B4332;">' + esc(email) + '</p>'
+      + (plan ? '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:14px;line-height:1.5;color:#33413B;">Plan: ' + esc(plan) + '</p>' : '')
+      + '<p style="margin:8px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:#6E7470;">La contraseña no va en este correo. Es la que creaste en tu teléfono.</p>')
+    + '</td></tr></table></td></tr>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;">'
+    + section('Tu agenda', '<p style="margin:0 0 14px;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:#33413B;">Esta es tu liga de administrador. Entra con tu correo y la contraseña que creaste.</p>'
+      + button(ownerUrl, 'Abrir mi agenda', false)
+      + linkLine(ownerUrl))
+    + '</td></tr>'
+    + rule
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 32px 0;background:#FFFFFF;">'
+    + section('Para tus clientes', '<p style="margin:0 0 14px;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:#33413B;">Esta es la liga que compartes para que agenden. Ellos no crean cuenta ni dejan tarjeta.</p>'
+      + button(bookUrl, 'Liga para clientes', true)
+      + linkLine(bookUrl))
+    + '</td></tr>'
+    + rule
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 32px 4px;background:#FFFFFF;">'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">'
     + addressBlock
-    + section('Equipo', '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:16px;line-height:1.5;color:#162A22;">' + esc(staffLine) + '</p>')
-    + section('Horario', '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:16px;line-height:1.5;color:#162A22;">' + esc(hours) + '</p>')
+    + '<tr><td style="padding:0 0 16px;">' + section('Equipo', body(esc(staffLine))) + '</td></tr>'
+    + '<tr><td style="padding:0 0 18px;">' + section('Horario', body(esc(hours))) + '</td></tr>'
     + (shown.length
-      ? section('Servicios', '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + serviceRows + '</table>' + more)
+      ? '<tr><td>' + section('Servicios', '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + serviceRows + '</table>' + more) + '</td></tr>'
       : '')
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:8px;background:#F4EFE6;border-radius:18px;"><tr>'
-    + '<td width="88" style="vertical-align:middle;padding:14px 0 14px 14px;">' + img(asset(base, giro.foot), 'Mascota de Temporu', 72) + '</td>'
-    + '<td style="vertical-align:middle;padding:14px 16px;">'
-    + '<p style="margin:0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:15px;line-height:1.5;color:#1B4332;">Todo esto lo puedes editar después desde tu agenda: el nombre, el horario, los servicios, el equipo, el color y el logo.</p>'
-    + '</td></tr></table>'
-    + '</td></tr>'
-    + '<tr><td align="center" style="padding:8px 28px 28px;background:#F9F9F7;">'
-    + img(asset(base, 'logo-temporu-verde.webp'), 'Temporu', 120)
-    + '<p style="margin:8px 0 0;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:12px;color:#8E928F;">Hecho con Temporu</p>'
-    + '</td></tr>'
-    + '</table></td></tr></table></body></html>';
+    + '</table></td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 32px 30px;background:#FFFFFF;border-radius:0 0 16px 16px;">'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;border-radius:12px;"><tr><td style="padding:16px 18px;">'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.6;color:#33413B;">Todo esto lo puedes editar después desde tu agenda: el nombre, el horario, los servicios, el equipo, el color y el logo.</p>'
+    + '</td></tr></table></td></tr>'
+    + '</table>'
+    + footer()
+    + '</td></tr></table></body></html>';
 
   const text = [
     subject,
@@ -259,10 +296,11 @@ export function renderResumenEmail(input, options) {
     '',
     'Tu cuenta',
     email,
-    'La contraseña no va en este correo. Es la que elegiste al dar de alta.',
+    plan ? 'Plan: ' + plan : null,
+    'La contraseña no va en este correo. Es la que creaste en tu teléfono.',
     '',
     'Tu agenda',
-    'Esta es tu liga de administrador. Entra con tu correo y la contraseña que elegiste.',
+    'Esta es tu liga de administrador. Entra con tu correo y la contraseña que creaste.',
     ownerUrl,
     '',
     'Para tus clientes',
@@ -295,5 +333,5 @@ export function renderResumenEmail(input, options) {
 }
 
 function section(label, inner) {
-  return '<p style="margin:18px 0 6px;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#D4AF6A;">' + esc(label) + '</p>' + inner;
+  return '<p style="margin:0 0 6px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#8A8478;">' + esc(label) + '</p>' + inner;
 }

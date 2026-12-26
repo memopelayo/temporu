@@ -1,0 +1,22 @@
+name: Temporu QA browser
+on:
+  push:
+    branches: [desarrollo/team-test]
+    paths: ['.github/workflows/qa-browser.yml', 'tests/team-browser.test.mjs', 'tests/team-onboarding-browser.test.mjs']
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/team-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install pinned Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          npx --no-install playwright install --with-deps chromium
+      - name: Run previously blocked browser scenarios
+        run: node --test --test-concurrency=1 tests/team-browser.test.mjs tests/team-onboarding-browser.test.mjs

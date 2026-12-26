@@ -21,6 +21,8 @@ import { renderCitaEmail } from '../_shared/cita-correo.mjs';
 import { citaSendPlan, deliverCitaEmail } from '../_shared/cita-envio.mjs';
 import { corsOk, json } from '../_shared/http.js';
 
+import { temporuRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/;
 
 Deno.serve(async (req) => {
@@ -40,8 +42,9 @@ Deno.serve(async (req) => {
   if (!CODE.test(code)) return json({ ok: true, sent: false, reason: 'not_found' });
 
   const url = Deno.env.get('SUPABASE_URL') || '';
+  const runtime = temporuRuntime(url);
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-  if (!url || !serviceKey) return json({ ok: true, sent: false, reason: 'not_configured' });
+  if (!runtime || !serviceKey) return json({ ok: true, sent: false, reason: 'not_configured' });
 
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -51,7 +54,7 @@ Deno.serve(async (req) => {
   if (loaded.error) return json({ ok: true, sent: false, reason: 'not_configured' });
 
   const env = {
-    CITA_EMAIL_ENABLED: Deno.env.get('CITA_EMAIL_ENABLED') || '',
+    CITA_EMAIL_ENABLED: deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, Deno.env.get('QA_EMAIL_ALLOWLIST')) ? 'true' : 'false',
     BREVO_API_KEY: Deno.env.get('BREVO_API_KEY') || '',
     BREVO_SENDER_EMAIL: Deno.env.get('BREVO_SENDER_EMAIL') || '',
     BREVO_SENDER_NAME: Deno.env.get('BREVO_SENDER_NAME') || '',
@@ -63,7 +66,7 @@ Deno.serve(async (req) => {
 
   let mail;
   try {
-    mail = renderCitaEmail(loaded.payload);
+    mail = renderCitaEmail(loaded.payload, { publicOrigin: runtime.origin, assetBase: runtime.origin + '/app/assets/brand' });
   } catch (_err) {
     return json({ ok: true, sent: false, reason: 'not_configured' });
   }

@@ -1,4 +1,4 @@
-/** Planes como permisos. El precio es un pago único y no se cobra dentro de la app. */
+/** Planes como permisos. Pago anual en MXN; no se cobra dentro de la app. */
 
 export const PLANS = [
   {
@@ -14,7 +14,7 @@ export const PLANS = [
   },
   {
     id: 'barberia',
-    name: 'Equipo',
+    name: 'Team',
     italic: false,
     priceLabel: '$4,500',
     summary: 'Para un equipo chico.',
@@ -32,11 +32,10 @@ export const PLANS = [
     points: [
       'Personas sin límite',
       'Varias sucursales, próximamente',
-      'Recordatorios automáticos, próximamente',
     ],
     maxStaff: Infinity,
     branches: 'proximamente',
-    autoReminders: 'proximamente',
+    autoReminders: false,
   },
 ];
 
@@ -49,10 +48,10 @@ export function planNameHtml(plan) {
   return p.italic ? '<i>' + p.name + '</i>' : p.name;
 }
 
-/** Misma frase que la página pública de precios: un solo pago, sin suscripción. */
+/** Misma frase que la página pública de precios: pago anual en MXN. */
 export function planPriceLine(plan) {
   const p = typeof plan === 'string' ? getPlan(plan) : plan;
-  return 'Un solo pago de ' + p.priceLabel + ', sin suscripciones';
+  return 'Pago anual de ' + p.priceLabel + ' MXN';
 }
 
 /** Nunca se bloquea el acceso: si el plan está en pausa, solo se consulta. */

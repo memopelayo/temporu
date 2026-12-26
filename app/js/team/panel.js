@@ -1,0 +1,274 @@
+import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js';
+import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js';
+import { ic } from '../icons.js';
+import {roleAvatar} from './role-avatar.js';
+import { applyTheme } from '../dom.js';
+import { getGiro } from '../giros/index.js';
+import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js';
+import { mountSettingsManager, mayViewSettings } from './settings-panel.js';
+import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js';
+import { mountServiceManager, mayViewServices } from './services-panel.js';
+import { mountStaffManager, mayViewStaff } from './staff-panel.js';
+import { mountClientManager } from './clients-panel.js';
+import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js';
+
+const app=()=>document.getElementById('app');
+const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
+const quit='<button type="button" class="btn ghost" data-team-quit>Cerrar sesión</button>';
+const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'var(--ink)';
+const clock=m=>Number.isInteger(m)&&m>=0&&m<=1440?(m===1440?'12:00 a.m.':t12(hhmm(m))):'—';
+function heading(name,label) {
+  return '<div class="topbar">'+roleAvatar('admin',null,40)+'<div class="who"><b>'+esc(name)+'</b><small>'+esc(label)+'</small></div></div>';
+}
+function routeTo(slug) {
+  const url=new URL(location.href);
+  url.searchParams.set('n',slug);
+  location.assign(url.href);
+}
+function choosePage() {
+  const url=new URL(location.href);url.searchParams.delete('n');
+  // Explicit selector is required even for a single active membership.
+  url.searchParams.set('team','select'); location.assign(url.href);
+}
+function signOut(data) {
+  app().innerHTML=frame('<h1 class="h1">Cerrando sesión…</h1>');
+  return data.signOut().then(()=>location.reload()).catch(()=>{
+    app().innerHTML=frame('<h1 class="h1">No se pudo cerrar sesión</h1><p class="sub">Intenta de nuevo.</p>'+quit);
+    app().querySelector('[data-team-quit]').onclick=e=>{e.stopPropagation();signOut(data);};
+  });
+}
+export function mountMembershipPicker(data,route,invites) {
+  const root=app(); applyTheme(getGiro('barberia'),null);
+  let busy=false;
+  function render(message='') {
+    root.innerHTML=frame('<div class="eyebrow">Temporu</div><h1 class="h1">Tus negocios</h1>'
+      +(route.unavailable?'<p class="sub">Esta liga no está disponible para tu cuenta.</p>':'')
+      +(message?'<p class="err">'+esc(message)+'</p>':'')
+      +(route.list.length?route.list.map(m=>'<button class="row" type="button" data-team-open="'+esc(m.id)+'"'+(m.suspended?' disabled':'')+'><span class="t"><span class="n">'+esc(m.name)+'</span><span class="d">'+(m.suspended?'Acceso suspendido':m.role==='owner'?'Dueño':'Administrador')+'</span></span></button>').join(''):'<p class="sub">No hay negocios disponibles.</p>')
+      +(invites.length?'<h2 class="h2">Invitaciones pendientes</h2>'+invites.map(i=>'<button class="btn outline" type="button" data-team-accept="'+esc(i.id)+'">Aceptar invitación a '+esc(i.business_name)+'</button>').join(''):'')
+      +quit);
+  }
+  root.addEventListener('click',async e=>{
+    const t=e.target.closest('button');if(!t||busy)return;
+    if(t.hasAttribute('data-team-quit')){await signOut(data);return;}
+    const m=route.list.find(x=>x.id===t.dataset.teamOpen&&!x.suspended);
+    if(m){routeTo(m.slug);return;}
+    const i=invites.find(x=>x.id===t.dataset.teamAccept);
+    if(!i)return;
+    busy=true;t.disabled=true;
+    try{await data.team.accept(i.id); choosePage();}
+    catch{render('No se pudo aceptar. Recarga para verificar si el acceso ya se concedió.');}
+    finally{busy=false;}
+  });
+  render();
+}
+export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message}) {
+  const b=agenda.business,giro=getGiro(b.giro_id);
+  const people=agenda.staff.filter(s=>s.active);
+  const staffName=id=>agenda.staff.find(s=>s.id===id)?.name||'';
+  const color=id=>safeColor(agenda.staff.find(s=>s.id===id)?.color);
+  const rows=[];
+  for(const a of agenda.appointments) {
+    if(filter!=='all'&&a.staff_id!==filter)continue;
+    const ca=a.status==='cancelada';
+    let action='';
+    if(mayCancel(perms,agenda,a)){
+      action=confirmId===a.id
+        ? '<div class="btn-row"><button type="button" class="btn danger sm" data-team-cancel="'+esc(a.id)+'">Confirmar cancelación</button><button type="button" class="btn outline sm" data-team-back>Volver</button></div>'
+        : '<button class="btn ghost sm" type="button" data-team-confirm="'+esc(a.id)+'">Cancelar cita</button>';
+    }
+    if(confirmId!==a.id&&mayReschedule(perms,agenda,a))action+='<button class="btn ghost sm" type="button" data-team-move="'+esc(a.id)+'">Cambiar horario</button>';
+    const html='<div class="ap"><div class="tm">'+clock(a.start_min)+'</div><div class="ln"></div><div class="card'+(ca?' cancel':'')+'" style="border-left-color:'+color(a.staff_id)+'"><div><div class="c">'+esc(a.client_name)+'</div>'
+      +(ca?'<span class="pill bad">Cancelada</span>':'')+(a.example?'<span class="pill">Ejemplo</span>':'')
+      +'<div class="s">'+esc(a.service_name)+' · '+clock(a.start_min)+' a '+clock(a.end_min)+'</div>'+action+'</div><div class="who">'+roleAvatar('professional',giro.id,32)+esc(firstName(a.staff_name||staffName(a.staff_id)))+'</div></div></div>';
+    rows.push({m:a.start_min,html});
+  }
+  for(const v of agenda.blocks) {
+    if(filter!=='all'&&v.staff_id!=null&&v.staff_id!==filter)continue;
+    const label=v.kind==='dia'?'Día libre':v.kind==='comida'?'Comida':'Bloqueado';
+    rows.push({m:v.kind==='dia'?-1:v.start_min,html:'<div class="ap"><div class="tm">'+(v.kind==='dia'?'—':clock(v.start_min))+'</div><div class="ln"></div><div class="card"><div><div class="c">'+label+' · '+esc(v.staff_id?staffName(v.staff_id):'Todo el equipo')+'</div><div class="s">'+(v.kind==='dia'?'Todo el día':clock(v.start_min)+' a '+clock(v.end_min))+'</div></div></div></div>'});
+  }
+  rows.sort((a,b)=>a.m-b.m);
+  const filterButton=(id,name)=>'<button type="button" class="'+(filter===id?'on':'')+'" data-team-filter="'+esc(id)+'">'+esc(name)+'</button>';
+  return (b.read_only?'<div class="banner">'+ic('info',18)+'<div><strong>Modo consulta</strong>El plan no permite cambios.</div></div>':'')
+    +'<div class="scroll pad-nav">'+heading(b.name,giro.kicker+' · Administrador')+'<div class="pad">'
+    +'<div class="hd-row"><div><div class="eyebrow">Agenda</div><h1 class="h1" style="font-size:26px">'+esc(longDate(date))+'</h1></div><div class="datenav"><button type="button" data-team-shift="-1" aria-label="Día anterior">'+ic('caret-left',16)+'</button><button type="button" data-team-shift="1" aria-label="Día siguiente">'+ic('caret-right',16)+'</button></div></div>'
+    +'<div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="st"><div class="k">Citas</div><div class="v">'+agenda.appointments.filter(a=>a.status!=='cancelada').length+'</div></div><div class="st"><div class="k">'+esc(giro.vocab.staffMany)+'</div><div class="v">'+people.length+'</div></div></div>'
+    +(mayBook(perms,agenda)&&date>=cityClock().date?'<div class="btn-row"><button type="button" class="btn primary" data-team-new>'+ic('plus',18)+' '+esc(giro.vocab.newAppointment)+'</button>'+(date===cityClock().date?'<button type="button" class="btn outline" data-team-walk>'+esc(giro.vocab.walkInShort)+'</button>':'')+'</div>':'')
+    +'<div class="filters">'+filterButton('all','Todos')+people.map(s=>filterButton(s.id,s.name)).join('')+'</div>'
+    +(message?'<p class="sub" role="status">'+esc(message)+'</p>':'')
+    +(rows.length?'<div class="tl">'+rows.map(x=>x.html).join('')+'</div>':'<div class="empty"><p>Sin citas este día.</p></div>')
+    +financeButtons(perms)+(mayViewSettings(perms)?'<button type="button" class="btn outline" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(perms)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(perms)?'<button type="button" class="btn outline" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
+}
+export function mountAdmin(data,member,userId) {
+  const root=app();
+  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='';
+  function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;clientPage=null;clientCursors=[];
+    root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
+  function render(){if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note});}
+  async function readAccess(id) {
+    const access=chooseMembership(await data.team.businesses(),member.id);
+    if(id!==request||disposed)return null;
+    if(access.kind!=='admin')throw new Error('access');
+    const p=effectivePermissions(await data.team.permissions(member.id,userId));
+    if(id!==request||disposed)return null;
+    return p;
+  }
+  async function readDay(wanted,id) {
+    const p=await readAccess(id);
+    if(!p)return null;
+    if(!p.has('agenda.view'))throw new Error('view');
+    const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
+    return id!==request||disposed?null:{a,p};
+  }
+  async function refresh() {
+    if(disposed||busy)return;
+    const id=++request,wanted=date;
+    clear('Cargando agenda…');
+    try {
+      const p=await readAccess(id);
+      if(!p)return;
+      if(!p.has('agenda.view')){
+        if(!p.has('clients.manage')&&!mayViewStaff(p)&&!mayViewServices(p)&&!mayViewAvailability(p)&&!mayViewSettings(p)&&!mayViewFinance(p))throw Error('view');
+        perms=p;root.innerHTML=frame(roleAvatar('admin',null,40)+'<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+financeButtons(p)+(mayViewSettings(p)?'<button type="button" class="btn outline" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);return;
+      }
+      const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
+      if(id!==request||disposed)return;
+      const read={a,p};
+      agenda=read.a;perms=read.p;
+      if(filter!=='all'&&!agenda.staff.some(s=>s.active&&s.id===filter))filter='all';
+      applyTheme(getGiro(agenda.business.giro_id),null);
+      document.title=agenda.business.name+' · Temporu';render();
+    }catch{if(id===request&&!disposed)clear('No se pudo abrir la agenda o tu acceso cambió.');}
+  }
+  async function cancel(id) {
+    const a=agenda?.appointments.find(x=>x.id===id);
+    if(busy||confirmId!==id||!mayCancel(perms,agenda,a))return;
+    busy=true;++request;clear('Guardando…');
+    try {await data.team.cancel(member.id,a.id,a.updated_at);note='Cita cancelada.';}
+    catch {note='No se confirmó el cambio. Se actualizará la agenda; revisa antes de repetir.';}
+    finally{busy=false;if(!disposed)await refresh();}
+  }
+  function captureEditor(){
+    if(!editor)return;
+    for(const [selector,key] of [['team-ed-name','name'],['team-ed-phone','phone'],['team-ed-service','serviceId'],['team-ed-staff','staffId'],['team-ed-start','startMin']]){
+      const input=root.querySelector('#'+selector);if(input)editor[key]=input.value;
+    }
+  }
+  async function loadEditorDay(wanted){
+    if(!editor||busy)return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(wanted)||wanted<cityClock().date){note='Selecciona una fecha vigente.';render();return;}
+    captureEditor();const draft={...editor,date:wanted,startMin:''};
+    const id=++request;busy=true;clear('Buscando horarios…');
+    try{
+      const read=await readDay(wanted,id);if(!read)return;
+      const permitted=draft.kind==='book'?mayBook(read.p,read.a):mayReschedule(read.p,read.a,draft.original);
+      if(!permitted)throw new Error('access');
+      agenda=read.a;perms=read.p;editor=draft;note='';render();
+    }catch{if(!disposed&&id===request)clear('No se pudo abrir la agenda o tu acceso cambió.');}
+    finally{busy=false;}
+  }
+  async function loadClients(cursors=[null]){
+    const after=cursors.at(-1);
+    if(!editor||editor.kind!=='book'||busy||!mayBook(perms,agenda))return;
+    captureEditor();const draft={...editor};const id=++request;
+    busy=true;clear('Consultando clientes…');
+    try{
+      const read=await readDay(draft.date,id);
+      if(!read||!mayBook(read.p,read.a))throw Error('access');
+      const rows=clientPageProjection(await data.team.clients(member.id,after,50));
+      if(id!==request||disposed)return;
+      agenda=read.a;perms=read.p;editor=draft;clientPage=rows;clientCursors=cursors;note='';render();
+    }catch{if(id===request&&!disposed)clear('No se pudo consultar clientes o tu acceso cambió.');}
+    finally{busy=false;}
+  }
+  async function saveEditor(){
+    if(busy||!editor||!agenda)return;
+    captureEditor();let payload;
+    try{payload=validateEditor(editor,agenda,perms);}catch(err){note=err.message;render();return;}
+    const kind=editor.kind,target=editor.date;busy=true;++request;clear('Guardando…');
+    try{
+      const saved=kind==='book'?await data.team.book(payload):await data.team.reschedule(payload);
+      validateSavedAppointment(saved,payload,kind);
+      date=target;note=kind==='book'?'Cita registrada.':'Horario actualizado.';
+    }catch(err){
+      // Do not repeat an uncertain mutation. Check both days if a move was attempted.
+      date=target;note=mutationFeedback(err,kind);
+    }finally{busy=false;if(!disposed)await refresh();}
+  }
+  root.addEventListener('click',async e=>{
+    const t=e.target.closest('button');if(!t||busy||disposed||clientMode)return;
+    if(t.hasAttribute('data-team-quit')){disposed=true;++request;clear('Cerrando sesión…');await signOut(data);return;}
+    if(t.hasAttribute('data-team-select')){disposed=true;++request;clear('Cargando…');choosePage();return;}
+    if(t.hasAttribute('data-team-refresh')){note='';refresh();return;}
+    if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}
+    if(['reports','income'].includes(t.dataset.teamFinance)&&perms.has(t.dataset.teamFinance==='reports'?'finance.reports':'finance.income')){
+      clientMode=true;++request;clear('Cargando información…');
+      mountFinanceManager({root,data,member,userId,mode:t.dataset.teamFinance,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
+    if(t.hasAttribute('data-team-manage-settings')&&mayViewSettings(perms)){
+      clientMode=true;++request;clear('Cargando ajustes…');
+      mountSettingsManager({root,data,member,userId,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
+    if(t.hasAttribute('data-team-manage-availability')&&mayViewAvailability(perms)){
+      const ro=agenda?.business.read_only??null,giro=agenda?.business.giro_id||null;
+      clientMode=true;++request;clear('Cargando disponibilidad…');
+      mountAvailabilityManager({root,data,member,userId,readOnly:ro,giroId:giro,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
+    if(t.hasAttribute('data-team-manage-services')&&mayViewServices(perms)){
+      const ro=agenda?.business.read_only??null,giro=agenda?.business.giro_id||null;
+      clientMode=true;++request;clear('Cargando servicios…');
+      mountServiceManager({root,data,member,userId,readOnly:ro,giroId:giro,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
+    if(t.hasAttribute('data-team-manage-staff')&&mayViewStaff(perms)){
+      const ro=agenda?.business.read_only??null,giro=agenda?.business.giro_id||null;
+      clientMode=true;++request;clear('Cargando equipo…');
+      mountStaffManager({root,data,member,userId,readOnly:ro,giroId:giro,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
+    if(t.hasAttribute('data-team-manage-clients')&&perms.has('clients.manage')){
+      const ro=agenda?.business.read_only??null;clientMode=true;++request;clear('Cargando clientes…');
+      mountClientManager({root,data,member,userId,readOnly:ro,onBack:()=>{clientMode=false;note='';refresh();}});return;
+    }
+    if(!agenda)return;
+    if(editor){
+      if(clientPage){
+        if(t.hasAttribute('data-team-clients-back')){clientPage=null;clientCursors=[];render();return;}
+        if(t.hasAttribute('data-team-clients-next')&&clientPage.length===50){await loadClients([...clientCursors,clientPage.at(-1).id]);return;}
+        if(t.hasAttribute('data-team-clients-prev')&&clientCursors.length>1){await loadClients(clientCursors.slice(0,-1));return;}
+        const c=clientPage.find(x=>x.id===t.dataset.teamClientId);
+        if(c){editor.clientId=c.id;editor.clientLabel=c.name;editor.clientHasPhone=c.hasPhone;editor.name='';editor.phone='';clientPage=null;clientCursors=[];note='';render();}
+        return;
+      }
+      if(t.hasAttribute('data-team-clients')){await loadClients();return;}
+      if(t.hasAttribute('data-team-client-clear')){delete editor.clientId;delete editor.clientLabel;delete editor.clientHasPhone;note='';render();return;}
+      if(t.hasAttribute('data-team-editor-back')){note='';refresh();return;}
+      if(t.hasAttribute('data-team-editor-save'))await saveEditor();
+      return;
+    }
+    if((t.hasAttribute('data-team-new')||t.hasAttribute('data-team-walk'))&&mayBook(perms,agenda)){
+      const source=t.hasAttribute('data-team-walk')?'sincita':'local';
+      if(date<cityClock().date||source==='sincita'&&date!==cityClock().date)return;
+      try{editor=newEditor(agenda,date,source);note='';confirmId=null;render();}
+      catch{note='No se pudo iniciar la cita. Actualiza la agenda.';render();}
+      return;
+    }
+    if(t.dataset.teamMove){
+      const a=agenda.appointments.find(a=>a.id===t.dataset.teamMove);
+      if(mayReschedule(perms,agenda,a)){editor=moveEditor(agenda,date,a);note='';confirmId=null;render();}
+      return;
+    }
+    if(t.dataset.teamFilter){filter=t.dataset.teamFilter;confirmId=null;render();return;}
+    if(t.hasAttribute('data-team-back')){confirmId=null;render();return;}
+    if(t.dataset.teamConfirm&&mayCancel(perms,agenda,agenda.appointments.find(a=>a.id===t.dataset.teamConfirm))){confirmId=t.dataset.teamConfirm;render();return;}
+    if(t.dataset.teamCancel)await cancel(t.dataset.teamCancel);
+  });
+  root.addEventListener('change',e=>{
+    if(!editor||busy||disposed)return;
+    if(e.target.id==='team-ed-date'){loadEditorDay(e.target.value);return;}
+    if(['team-ed-service','team-ed-staff'].includes(e.target.id)){captureEditor();editor.startMin='';note='';render();}
+    else if(e.target.id==='team-ed-start')captureEditor();
+  });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!disposed&&!clientMode)refresh();});
+  // Refresh on return; no owner datasets or browser storage of agenda.
+  refresh();
+}

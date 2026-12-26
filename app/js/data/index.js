@@ -21,7 +21,7 @@ export function chooseAdapter(config) {
   if (!url && !anonKey) return createLocalAdapter();
   if (classifyKey(anonKey) === 'secret') return blocked(SECRET_MSG);
   if (classifyKey(anonKey) !== 'anon' || !supabaseUrlOk(url)) return blocked(BAD_MSG);
-  return createSupabaseAdapter({ url, anonKey });
+  return createSupabaseAdapter({ url, anonKey, businessMediaEnabled:config?.businessMediaEnabled===true });
 }
 
 function blocked(message) {

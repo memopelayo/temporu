@@ -1,0 +1,135 @@
+name: Temporu QA isolated Worker
+on:
+  push:
+    branches: [desarrollo/team-test]
+    paths:
+      - '.github/workflows/qa-worker-deploy.yml'
+      - 'alta/**'
+      - 'app/**'
+      - 'ops/qa/build_site.py'
+      - 'cloudflare/booking-router/**'
+      - 'tests/temporu-runtime.test.mjs'
+      - 'tests/password-recovery.test.mjs'
+      - 'tests/initial-password.test.mjs'
+      - 'app/js/auth-origin.js'
+      - 'tests/qa-email-allowlist.test.mjs'
+      - 'tests/alta-password.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: temporu-qa-worker
+  cancel-in-progress: false
+jobs:
+  deploy-qa:
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/team-test'
+    environment: temporu-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Consolidated acceptance (no deployment credentials)
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          npx --no-install playwright install --with-deps chromium
+          node --test --test-concurrency=1 tests/team-onboarding.test.mjs tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/temporu-runtime.test.mjs tests/password-recovery.test.mjs tests/initial-password.test.mjs tests/qa-email-allowlist.test.mjs tests/alta-password.test.mjs
+          node supabase/functions/_shared/check-resumen-correo.mjs
+          node supabase/functions/_shared/check-cita-correo.mjs
+      - name: Build isolated static site and validate QA key
+        env:
+          QA_PUBLIC_ORIGIN: https://temporu-booking-router-test.memopelayo.workers.dev
+          QA_MEDIA_ENABLED: 'true'
+          # Public browser key, verified against the QA project via Supabase connector; never a service key.
+          QA_SUPABASE_PUBLISHABLE_KEY: sb_publishable_uT2TEi9UwhD9dJ05WFYVog_tkhRAZO5
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ops/qa/build_site.py "$RUNNER_TEMP/temporu-qa-site"
+          python3 - <<'PY'
+          import os, urllib.request
+          url = 'https://rtvtfhdwfemyjfqjpnrm.supabase.co/auth/v1/settings'
+          req = urllib.request.Request(url, headers={'apikey': os.environ['QA_SUPABASE_PUBLISHABLE_KEY']})
+          with urllib.request.urlopen(req,timeout=20) as r:
+              assert r.status == 200
+          print('PASS: QA Auth endpoint accepts QA browser API key')
+          # Read-only preflight: valid synthetic business ID, never real data.
+          import urllib.error
+          for name,expected in [('business-media',401),('business-media-public',404)]:
+              url='https://rtvtfhdwfemyjfqjpnrm.supabase.co/functions/v1/'+name+'?bid=f3200000-0000-4000-8000-000000000046'
+              req=urllib.request.Request(url,headers={'apikey':os.environ['QA_SUPABASE_PUBLISHABLE_KEY']})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as r: status=r.status
+              except urllib.error.HTTPError as e: status=e.code
+              if status!=expected: raise SystemExit(f'QA media preflight {name}: HTTP {status}, expected {expected}')
+              print(f'PASS: {name} HTTP {status}')
+          PY
+          cat > .qa-wrangler.toml <<EOF
+          name = "temporu-booking-router-test"
+          main = "cloudflare/booking-router/src/qa-entry.mjs"
+          compatibility_date = "2026-12-24"
+          workers_dev = true
+          preview_urls = false
+          [assets]
+          directory = "$RUNNER_TEMP/temporu-qa-site"
+          binding = "ASSETS"
+          run_worker_first = true
+          html_handling = "none"
+          EOF
+      - name: Install pinned Wrangler without deployment secrets
+        run: npm install --no-save --package-lock=false wrangler@4.177.0
+      - name: Deploy isolated booking QA only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          READ_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Missing scoped deploy token'; exit 1; }
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            CLOUDFLARE_ACCOUNT_ID="$(python3 - <<'PY'
+          import json, os, re, sys, urllib.request
+          req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts?per_page=2',headers={'Authorization':'Bearer '+os.environ['READ_TOKEN']})
+          with urllib.request.urlopen(req,timeout=20) as response:
+              doc=json.load(response)
+          rows=doc.get('result')
+          if not doc.get('success') or not isinstance(rows,list) or len(rows)!=1 or doc.get('result_info',{}).get('total_count',1)!=1:
+              sys.exit('QA account must be explicitly selected')
+          print(rows[0]['id'])
+          PY
+            )"
+          fi
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 1
+          export CLOUDFLARE_ACCOUNT_ID
+          unset READ_TOKEN
+          # QA static shells only; existing Supabase authorization remains. Do not delete or rotate secrets.
+          npx --no-install wrangler deploy --config .qa-wrangler.toml
+          sleep 10
+          python3 - <<'PY'
+          import urllib.request, urllib.error
+          host='https://temporu-booking-router-test.memopelayo.workers.dev'
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(path):
+              req=urllib.request.Request(host+path)
+              try:
+                  with opener.open(req,timeout=25) as r: return r.status,r.read()
+              except urllib.error.HTTPError as e: return e.code,b''
+          root=get('/')[0]
+          config=get('/app/js/data/config.js')[0]
+          print(f'QA static: root HTTP {root}, asset HTTP {config}',flush=True)
+          if root==403 and config==403:
+              print('::warning::QA deploy succeeded; external runner access blocked (403). Owner browser validation remains required.')
+              raise SystemExit(0)
+          if root!=200 or config!=200: raise SystemExit('QA shell access not verified')
+          for path,code in [('/negocios/qa-fixture',200),('/reservar.html',200),('/qa-fixture',302),('/salud/qa-fixture',404),('/app/',200),('/alta/',200),('/alta/confirmacion.html',200),('/alta/recuperar.html',200)]:
+              actual,body=get(path)
+              assert actual==code, f'{path}: HTTP {actual}, expected {code}'
+              if path.startswith('/negocios/'): assert b'/app/js/public.js' in body
+          code,body=get('/app/js/data/config.js')
+          assert code==200 and b'rtvtfhdwfemyjfqjpnrm' in body and b'akykvhposjgtfuferewp' not in body and b'"businessMediaEnabled": true' in body
+          print('PASS: QA login and public booking shells without secondary password, canonical path, legacy path, reserved Salud, and QA-only config')
+          PY

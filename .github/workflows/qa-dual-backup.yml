@@ -1,0 +1,31 @@
+name: Temporu QA dual-provider encrypted backup smoke
+on:
+  push:
+    branches: [desarrollo/team-test]
+    paths: ['ops/backup/QA_DUAL_RUN.txt']
+permissions:
+  contents: read
+jobs:
+  dual:
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/team-test'
+    environment: temporu-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install rclone
+        run: |
+          curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o /tmp/rclone.zip
+          unzip -q /tmp/rclone.zip -d /tmp/rclone-unpack
+          sudo install -m 0755 /tmp/rclone-unpack/rclone-*-linux-amd64/rclone /usr/local/bin/rclone
+          rclone version | head -n 1
+      - name: Run V34 runner on both cloud destinations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          R2_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          DRIVE_RCLONE_CONFIG: ${{ secrets.DRIVE_RCLONE_CONFIG }}
+        run: python3 ops/backup/qa_dual_smoke.py
