@@ -37,9 +37,20 @@ test('view uses plan guard, escape hostile labels, no fabricated social attribut
  const state={business:{plan:'solo',name:'<script>'},appointments:rows,staff:[],services:[]};
  const ui={statsPeriod:'month'};
  let html=renderStatistics(state,ui,today);
- assert(html.includes('Reportes detallados'));assert(!html.includes('data-stats-export'));assert(!html.includes('stats-staff'));assert(!html.includes('Rendimiento del equipo'));
+ assert(html.includes('Reportes detallados'));assert(!html.includes('data-stats-export'));assert(!html.includes('stats-staff'));assert(!html.includes('Rendimiento del equipo'));assert(!html.includes('Profesionales con mayor valor'));
+ assert(html.includes('1 dic al 24 dic'));assert(!html.includes('2026-12-01 al 2026-12-24'));
+ assert(!html.includes('Ocupación histórica pendiente.'));assert(!html.includes('Reporte local sobre la agenda'));assert(!html.includes('Aún no hay citas confirmadas en este periodo.'));
  state.business.plan='barberia';html=renderStatistics(state,ui,today);
  assert(html.includes('data-stats-export'));assert(html.includes('stats-staff'));assert(html.includes('Estilista &lt;img&gt;'));assert(!html.includes('<script>'));assert(!html.includes('PRIVATE_'));assert(html.includes('En línea'));assert(!html.includes('WhatsApp'));
+ assert(html.includes('Profesionales con mayor valor'));assert(!html.includes('Rendimiento del equipo'));
+ assert(html.includes('1 dic al 24 dic'));assert(html.includes('7 nov al 30 nov'));assert(html.includes('25 dic al 31 dic'));assert(html.includes('25 dic'));
+ assert(!html.includes('2026-12-01 al 2026-12-24'));assert(!html.includes('2026-11-07 al 2026-11-30'));assert(!html.includes('2026-12-25 al 2026-12-31'));
+ assert(!html.includes('Ocupación histórica pendiente.'));assert(!html.includes('Reporte local sobre la agenda'));assert(!html.includes('Reporte consolidado desde el servidor.'));
  state.appointments=Array(1000).fill(rows[0]);html=renderStatistics(state,ui,today);
  assert(html.includes('datos')||html.includes('historial'));assert(html.includes('data-stats-export disabled'));
+});
+test('empty period shows a subtle line under the KPI cards',()=>{
+ const html=renderStatistics({business:{plan:'barberia',name:'Salón'},appointments:[],staff:[],services:[]},{statsPeriod:'month'},today);
+ assert(html.includes('Aún no hay citas confirmadas en este periodo.'));assert(html.includes('1 dic al 24 dic'));
+ assert(!html.includes('Ocupación histórica pendiente.'));assert(!html.includes('Reporte local sobre la agenda'));
 });

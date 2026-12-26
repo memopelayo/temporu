@@ -369,7 +369,7 @@ function businessRow(icon,title,desc,screen) {
 function screenNegocio() {
   const s=onlineStats()?statsEntry()?.report:reportFor(state,{statsPeriod:'month'},todayISO());
   return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
-    + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
+    + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas este mes.</p>':''):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
     + '<div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
 }
@@ -380,7 +380,7 @@ function screenCuenta() {
     +(data.kind==='supabase'?'<button type="button" class="btn outline" data-sign-out data-testid="sign-out">Cerrar sesión</button>':'')+'</div>',{sub:'Mi cuenta',tab:'negocio'});
 }
 function screenAyuda() {
-  return shell('<div class="pad"><h1 class="h1" style="font-size:28px">Ayuda</h1><div class="chart"><h3>Comparte tu agenda</h3><p class="sub">Copia la liga de tu negocio para que tus clientes reserven desde su teléfono.</p></div><div class="chart"><h3>Configura servicios y horarios</h3><p class="sub">En Configuración puedes editar precios, duración, equipo y disponibilidad.</p></div><div class="chart"><h3>Consulta tus estadísticas</h3><p class="sub">El valor de citas confirmadas es el importe reservado, no el dinero cobrado.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
+  return shell('<div class="pad"><div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div><div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
 }
 function dueClients() {
   const today = todayISO();

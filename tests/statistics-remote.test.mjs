@@ -23,7 +23,7 @@ test('online loading and error never display local estimates or export; verified
  const loading=renderStatistics(state,ui,day,null);assert(loading.includes('Cargando estadísticas'));assert(!loading.includes('data-stats-export'));
  const failed=renderStatistics(state,ui,day,{status:'error'});assert(failed.includes('Reintentar'));assert(!failed.includes('data-stats-export'));
  const ready=renderStatistics(state,ui,day,{status:'ready',report:projectStatistics(reply(),request)});
- assert(ready.includes('Reporte consolidado'));assert(ready.includes('data-stats-export>'));assert(!ready.includes('cifras son parciales'));
+ assert(!ready.includes('Reporte consolidado'));assert(!ready.includes('Reporte local sobre la agenda'));assert(!ready.includes('Ocupación histórica pendiente.'));assert(ready.includes('data-stats-export>'));assert(!ready.includes('cifras son parciales'));assert(ready.includes('1 dic al 24 dic'));assert(ready.includes('Profesionales con mayor valor'));
 });
 test('loader discards stale response on navigation and does not fallback after error',async()=>{
  const waiting=[];let notifications=0;
