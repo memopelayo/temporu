@@ -11,3 +11,11 @@ Rama desarrollo/pro, basada en el lanzamiento Solo/Team. Candidatas SQL de bloqu
 supabase/tests/pro_locations_qa.sql pasó en transacción rollback: copia independiente, dos locales, bloqueo de tercero sin capacidad, acceso externo rechazado, bloqueo de profesional 13. Sintaxis JS y resolución de ruta anidada probadas localmente.
 ## Pendientes
 En QA está solo la migración, la rama web aún necesita despliegue específico y prueba de navegador. No fusionar con main sin completar permisos de lectura/escritura para gerente y admin local, permisos de estadísticas/exportación, expiración y revocación integral de accesos de locales secundarios, coherencia de slugs al editar, logo común y foto local, alta comercial, cambio de capacidad, respaldos, prueba de privacidad de enlaces y aceptación móvil. Los delegados Pro no reciben membresías Team automáticamente. Pro scope anterior está probado solo para alcance, no para operaciones. No publicar precios hasta listo.
+
+
+## Bloque 4 — dashboards y reportes
+- pro_dashboard en QA, con periodos de hasta 366 días, comparativo mensual, por servicio y profesional, ocupación de hoy mediante cálculo existente, anteriores y valor reservado. El status de la agenda no acredita realización o cobro; se usa horario transcurrido, citas confirmadas y canceladas.
+- Dueño desde Mi negocio > Resumen global. Gerente/administrador sin membresía convencional entra con su login habitual. Acceso explícito /app/?pro=<uuid de marca> para cuentas mixtas. Admin local queda limitado a su local. Delegados requieren statistics; exportación requiere export; los importes se omiten en todos los niveles si no tienen finance.
+- CSV consolidado de agregados por sucursal/mes/persona/servicio; sin información personal de clientes.
+- Prueba transaccional QA: dueño ve $600; gerente ve dos locales y ningún campo económico, sin exportación; administrador ve un local, puede exportar sus agregados sin importes; externo rechazado. 
+- Pendiente: despliegue web QA y revisión iPhone/desktop; operaciones de agenda del gerente/admin, selector de marcas con nombres si usuario tiene varias, flujo de alta de delegados, revocación por cambio de dueño y suspensión/renovación en todos los accesos, exportación de detalle de citas si se aprueba, gráficos visuales refinados, respaldo/recuperación.

@@ -396,6 +396,7 @@ export function createSupabaseAdapter(config) {
 
   return {
     proScope: () => proRpc('pro_scope'),
+    proDashboard: args => proRpc('pro_dashboard', args),
     proLocations: brand => proRpc('pro_locations', { p_brand: brand }),
     proCreateLocation: args => proRpc('pro_create_location', args),
     proPublicLocations: slug => proRpc('pro_public_locations', { p_slug: slug }),
