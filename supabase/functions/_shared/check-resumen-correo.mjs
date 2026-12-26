@@ -93,7 +93,7 @@ for (const [id, sample] of Object.entries(samples)) {
     expect(blob.includes('barberos'), 'barbería no nombra barberos');
     expect(blob.includes('Beto') && blob.includes('Chucho'), 'barbería no lista al equipo');
     expect(blob.includes('Calle Ejemplo 120'), 'barbería no trae la dirección');
-    expect(blob.includes('Plan: Equipo'), 'barbería no nombra el plan Equipo');
+    expect(blob.includes('Plan: Team'), 'barbería no nombra el plan Team');
     expect(!blob.includes('Plan: barberia'), 'barbería no debe mostrar el id interno del plan');
     expect(mail.html.includes('mascota-avisos-email.png') && mail.html.includes('logo-temporu-email.png'), 'barbería no cambia la mascota');
     expect(mail.html.includes('mascota-avisos-email.png') && mail.html.includes('logo-temporu-email.png'), 'barbería no trae la segunda pose');

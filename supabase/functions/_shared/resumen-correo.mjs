@@ -123,7 +123,7 @@ function safeUrl(url) {
 
 function planLabel(id) {
   if (id === 'solo') return 'Solo';
-  if (id === 'barberia') return 'Equipo';
+  if (id === 'barberia') return 'Team';
   if (id === 'pro') return 'Pro';
   return '';
 }
