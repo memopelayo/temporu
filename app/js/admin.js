@@ -266,16 +266,16 @@ function renderHome() {
     const book = bookUrl(b.slug);
     const paused = b.planStatus === 'consulta';
     return '<article class="biz" data-testid="business-card" data-id="' + esc(b.id) + '">'
-      + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + (paused ? ' · modo consulta' : '') + '</div></div>'
+      + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + (paused ? ' · pausado' : '') + '</div></div>'
       + '<div class="mark" style="width:42px;height:42px">' + esc(initials(b.name)) + '</div></header>'
       + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select">'
-      + PLANS.map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('')
+      + PLANS.map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.id === 'barberia' ? 'Team' : p.name) + '</option>').join('')
       + '</select></div></div>'
       + '<div class="actions">'
       + '<a class="btn primary sm" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + (data.kind === 'supabase' ? 'Liga del administrador' : 'Abrir agenda') + '</a>'
       + '<a class="btn outline sm" href="' + esc(book) + '">' + ic('link', 18) + 'Página de clientes</a>'
       + '<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
-      + (paused ? ic('check', 16) + 'Reactivar plan' : ic('eye', 16) + 'Poner en modo consulta') + '</button>'
+      + (paused ? ic('check', 16) + 'Reactivar negocio' : ic('eye', 16) + 'Pausar negocio') + '</button>'
       + '<button type="button" class="btn ghost sm" data-remove="' + esc(b.id) + '">' + ic('trash', 16)
       + (data.kind === 'supabase' ? 'Quitar negocio' : 'Quitar de este aparato') + '</button>'
       + '</div></article>';
@@ -478,13 +478,63 @@ async function setConsulta(id) {
   await refresh();
 }
 
+function restorePlanSelector(id, plan) {
+  const sel = document.getElementById('plan-' + id);
+  if (sel) sel.value = plan;
+}
+
+function activeStaffCountFromState(state) {
+  const staff = state && (state.staff || (state.state && state.state.staff));
+  if (!Array.isArray(staff)) return null;
+  return staff.filter((s) => s && s.active !== false).length;
+}
+
+async function readActiveStaffCount(business) {
+  try {
+    const state = await data.load(business.id);
+    const count = activeStaffCountFromState(state);
+    if (count != null) return count;
+  } catch (err) { /* La cuenta master no lee las tablas del dueño. */ }
+  if (typeof data.loadPublic === 'function' && business.slug) {
+    const pub = await data.loadPublic(business.slug);
+    const count = activeStaffCountFromState(pub);
+    if (count != null) return count;
+  }
+  throw new Error('No se pudo revisar el equipo de este negocio.');
+}
+
+function planLabel(planId) {
+  return planId === 'barberia' ? 'Team' : getPlan(planId).name;
+}
+
 async function setPlan(id, plan) {
   const current = list.find((b) => b.id === id);
-  const status = current && current.planStatus === 'consulta' ? 'consulta' : 'activo';
+  if (!current) return;
+  if (plan === current.plan) {
+    restorePlanSelector(id, current.plan);
+    return;
+  }
+  const status = current.planStatus === 'consulta' ? 'consulta' : 'activo';
+  let activeCount = 0;
+  try {
+    activeCount = await readActiveStaffCount(current);
+  } catch (err) {
+    toast(esc(err.message || 'No se pudo guardar.'));
+    restorePlanSelector(id, current.plan);
+    return;
+  }
+  const target = getPlan(plan);
+  const room = staffRoom(plan, activeCount);
+  if (activeCount > 0 && (!planFits(plan, activeCount, 'self') || (Number.isFinite(room) && activeCount > target.maxStaff))) {
+    toast(esc('Este negocio tiene ' + activeCount + ' personas activas; primero desactiva el equipo excedente antes de cambiar a ' + planLabel(plan) + '.'));
+    restorePlanSelector(id, current.plan);
+    return;
+  }
   try {
     await data.setBusinessPlan(id, plan, status);
   } catch (err) {
     toast(esc(err.message || 'No se pudo guardar.'));
+    restorePlanSelector(id, current.plan);
     return;
   }
   await refresh();
