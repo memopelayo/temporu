@@ -22,7 +22,7 @@ test('self management clears invitation, names and emails validated',()=>{
  assert.throws(()=>buildTeam(base,[]));
 });
 test('plan limits, Solo incompatible with help, explicit selection',()=>{
- assert(planFits('solo',1,'self'));assert(!planFits('solo',1,'help'));assert(planFits('barberia',1,'help'));assert(planFits('barberia',4,'self'));assert(!planFits('barberia',5,'self'));assert(planFits('pro',30,'help'));assert(!planFits('pro',31,'self'));assert(!planFits(null,1,'self'));
+ assert(planFits('solo',1,'self'));assert(!planFits('solo',1,'help'));assert(planFits('barberia',1,'help'));assert(planFits('barberia',4,'self'));assert(!planFits('barberia',5,'self'));assert(planFits('pro',12,'help'));assert(!planFits('pro',13,'self'));assert(!planFits(null,1,'self'));
 });
 test('three giro labels, no professional credentials, safe escaping',()=>{
  for(const role of ['Barbero','Estilista','Manicurista'])assert(renderTeamFields({...help,ownerAttends:true,ownerName:'<img>'},role,true).includes('Yo también atiendo clientes'));

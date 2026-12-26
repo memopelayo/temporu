@@ -2,10 +2,12 @@
 import {createRouter} from './index.mjs';
 import {fallbackBookingPath} from '../../../app/js/booking-routes.js';
 
-const HOST='temporu-booking-router-test.memopelayo.workers.dev';
+const QA_HOSTS=new Set(['temporu-booking-router-test.memopelayo.workers.dev','temporu-pro-test.memopelayo.workers.dev']);
 const dirs=new Set(['/app','/alta','/demo-barberia','/demo-salon','/demo-unas','/precios','/preguntas','/privacidad','/que-incluye','/app/admin']);
 const redirect=location=>new Response(null,{status:302,headers:{location,'cache-control':'private, no-store','x-robots-tag':'noindex, nofollow'}});
-export default {
+export function createQaEntry(HOST){
+ if(!QA_HOSTS.has(HOST))throw Error('Invalid QA host');
+ return {
   async fetch(request, env) {
     const url=new URL(request.url);
     if (url.protocol!=='https:' || url.hostname!==HOST || url.port) return new Response('Not found',{status:404});
@@ -27,4 +29,6 @@ export default {
     headers.set('x-robots-tag','noindex, nofollow');
     return new Response(request.method==='HEAD'?null:res.body,{status:res.status,headers});
   }
-};
+ };
+}
+export default createQaEntry('temporu-booking-router-test.memopelayo.workers.dev');

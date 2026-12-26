@@ -27,7 +27,7 @@ def build(target):
     media_flag = os.environ.get('QA_MEDIA_ENABLED', 'false')
     if media_flag not in ('true', 'false'):
         raise ValueError('QA_MEDIA_ENABLED must be true or false')
-    if not re.fullmatch(r'https://temporu-booking-router-test\.[a-z0-9-]+\.workers\.dev', origin):
+    if origin not in ('https://temporu-booking-router-test.memopelayo.workers.dev', 'https://temporu-pro-test.memopelayo.workers.dev'):
         raise ValueError('Expected the named QA Worker hostname, not production')
     if not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]{16,}', key):
         raise ValueError('QA publishable key required; never use a service or secret key')
@@ -65,9 +65,9 @@ def build(target):
             if not (stage / required).is_file():
                 raise ValueError('Missing required entry: ' + required)
         paths = (stage / 'app/js/paths.js').read_text()
-        if origin not in paths or not re.search(r'CLEAN_BOOKING_URLS_ENABLED\s*=\s*false\b', paths):
+        if origin not in paths or not re.search(r'CLEAN_BOOKING_URLS_ENABLED\s*=\s*(?:true|false)\b', paths):
             raise ValueError('Unexpected public origin or canonical link flag')
-        (stage / 'app/js/paths.js').write_text(re.sub(r'CLEAN_BOOKING_URLS_ENABLED\s*=\s*false\b', 'CLEAN_BOOKING_URLS_ENABLED=true', paths))
+        (stage / 'app/js/paths.js').write_text(re.sub(r'CLEAN_BOOKING_URLS_ENABLED\s*=\s*(?:true|false)\b', 'CLEAN_BOOKING_URLS_ENABLED=true', paths))
         (stage / 'robots.txt').write_text('User-agent: *\nDisallow: /\n')
         stage.rename(target)
     print('QA static site built; no deployment performed.')

@@ -26,7 +26,8 @@ Deno.serve(async(req)=>{
    if(link.error||!link.data?.properties?.hashed_token||link.data.user?.email?.toLowerCase()!==row.email)return json({ok:true,sent:false,reason:'auth_error'});
    hash=link.data.properties.hashed_token;
   }
-  const url=inviteUrl(runtime,id,hash),mail=renderProInvite(row.brand_name,url,!row.confirmed);
+  const origin=runtime.kind==='qa'&&Deno.env.get('PRO_QA_ORIGIN')==='https://temporu-pro-test.memopelayo.workers.dev'?'https://temporu-pro-test.memopelayo.workers.dev':runtime.origin;
+  const url=inviteUrl({...runtime,origin},id,hash),mail=renderProInvite(row.brand_name,url,!row.confirmed);
   const sent=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':key,'content-type':'application/json',accept:'application/json'},
    body:JSON.stringify({sender:{email:from,name:Deno.env.get('BREVO_SENDER_NAME')||'Temporu'},to:[{email:row.email}],subject:mail.subject,htmlContent:mail.html,textContent:mail.text})});
   return json({ok:true,sent:sent.ok,reason:sent.ok?'':'provider_error'});

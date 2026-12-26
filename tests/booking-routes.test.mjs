@@ -20,8 +20,9 @@ test('strict path validation; clean path wins over query, salud never falls back
   assert.equal(bookingSlugFromLocation(p,'?n=other'),null);
  }
  assert.equal(fallbackBookingPath('/salon-shamala-abc'),'/reservar.html?n=salon-shamala-abc');
+ assert.equal(fallbackBookingPath('/negocios/foo/bar'),'/reservar.html?n=foo&s=bar');
  assert.equal(fallbackBookingPath('/negocios/salon-shamala/'),'/reservar.html?n=salon-shamala');
- for(const p of ['/salud/salon-shamala','/salud','/precios','/app','/negocios/foo/bar','/foo.js'])assert.equal(fallbackBookingPath(p),null);
+ for(const p of ['/salud/salon-shamala','/salud','/precios','/app','/negocios/foo/bar/baz','/foo.js'])assert.equal(fallbackBookingPath(p),null);
 });
 test('router serves a 200 shell without forwarding query, cookie or authorization',async()=>{
  const calls=[],r=createRouter({fetcher:async(url,opts)=>{calls.push([url.href,opts]);return new Response('<html>shell</html>',{headers:{'content-type':'text/html; charset=utf-8','set-cookie':'should-not-forward'}});}});

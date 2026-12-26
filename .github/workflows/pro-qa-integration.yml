@@ -1,0 +1,39 @@
+name: Temporu Pro isolated integration
+on:
+  push:
+    branches: [desarrollo/pro]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: temporu-pro-integration
+  cancel-in-progress: true
+jobs:
+  integration:
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/pro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned browser harness
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          npx --no-install playwright install --with-deps chromium
+      - name: Existing and Pro regression without keys
+        run: |
+          node --test --test-concurrency=1 tests/booking-routes.test.mjs tests/qa-entry.test.mjs tests/qa-public-browser.test.mjs tests/team-browser.test.mjs tests/team-onboarding-browser.test.mjs tests/team-onboarding.test.mjs tests/temporu-runtime.test.mjs tests/pro-invites-browser.test.mjs tests/pro-routes.test.mjs tests/pro-invite-mail.test.mjs tests/adapter-integration.test.mjs tests/team-access.test.mjs tests/team-mfa.test.mjs tests/team-owner.test.mjs tests/occupancy.test.mjs tests/statistics.test.mjs tests/statistics-remote.test.mjs
+      - name: Build QA-only static shell (synthetic browser key, not deployable)
+        env:
+          QA_PUBLIC_ORIGIN: https://temporu-pro-test.memopelayo.workers.dev
+          QA_SUPABASE_PUBLISHABLE_KEY: sb_publishable_synthetic_no_network
+          QA_MEDIA_ENABLED: 'true'
+        run: |
+          python3 ops/qa/build_site.py "$RUNNER_TEMP/temporu-pro-preview"
+          test -f "$RUNNER_TEMP/temporu-pro-preview/app/js/team/pro-dashboard.js"
+          ! grep -RIl 'akykvhposjgtfuferewp' "$RUNNER_TEMP/temporu-pro-preview" --include='*.js' --include='*.html' | grep .
+      - name: Backup runner offline regression
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y rclone
+          python3 -m unittest discover -s ops/backup -p 'test_*.py'

@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {inviteUrl,renderProInvite} from '../supabase/functions/_shared/pro-invite-mail.mjs';
+import {temporuRuntime,deliveryAllowed} from '../supabase/functions/_shared/temporu-runtime.mjs';
+test('invitation mail uses approved origin, explicit verification, and escaped content',()=>{
+ const qa=temporuRuntime('https://rtvtfhdwfemyjfqjpnrm.supabase.co'), id='11111111-2222-3333-4444-555555555555', hash='a'.repeat(40);
+ const link=inviteUrl(qa,id,hash);
+ assert.equal(new URL(link).hash,'#proToken='+hash);
+ assert.equal(new URL(link).searchParams.has('proToken'),false);
+ assert.equal(deliveryAllowed(qa,'true','test@example.invalid','other@example.invalid'),false);
+ assert.equal(deliveryAllowed(qa,'true','TEST@example.invalid','test@example.invalid'),true);
+ assert.equal(deliveryAllowed(qa,'false','test@example.invalid','test@example.invalid'),false);
+ assert.throws(()=>inviteUrl({origin:'https://evil.invalid'},id,hash));
+ assert.throws(()=>inviteUrl(qa,id,'bad'));
+ const mail=renderProInvite('<script>alert(1)</script>',link,true);
+ assert(!mail.html.includes('<script>'));assert(mail.html.includes('&lt;script&gt;'));assert(mail.text.includes(link));
+ assert.equal(new URL(inviteUrl(qa,id)).hash,'');
+ const separate=inviteUrl({...qa,origin:'https://temporu-pro-test.memopelayo.workers.dev'},id,hash);
+ assert(renderProInvite('Marca',separate,true).text.includes(separate));
+});

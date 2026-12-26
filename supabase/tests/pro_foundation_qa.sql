@@ -5,7 +5,7 @@
 -- La activación comercial queda a cargo del instalador de confianza. Para una
 -- activación futura insertar la marca y enlazar su primer local en una transacción.
 -- Para delegar usar pro_set_access con la sesión del dueño. Un permiso financiero
--- requiere aal2. Para revocar pasar NULL como permisos. La cuenta del profesional
+-- requiere TOTP reciente. Para revocar pasar NULL como permisos. La cuenta del profesional
 -- no es necesaria. No crear membresías Team para delegados Pro.
 -- Siguiente bloque: alta guiada de sucursal y catálogo; usar pro_scope en el
 -- servidor, comprobar acción y local antes de cada consulta y cada escritura.
@@ -19,8 +19,8 @@ do $test$
 declare brand uuid:=gen_random_uuid(); loc uuid:=gen_random_uuid(); own uuid:=gen_random_uuid(); gm uuid:=gen_random_uuid(); adm uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
 begin
 insert into auth.users(id) values(own),(gm),(adm),(outsider);
-insert into public.businesses(id,slug,name,giro_id,hours)
-select x, 'qa-'||x::text,'Fixture Pro',b.giro_id,b.hours
+insert into public.businesses(id,slug,name,giro_id,hours,plan,plan_status)
+select x, 'qa-'||x::text,'Fixture Pro',b.giro_id,b.hours,'pro','activo'
 from (select giro_id,hours from public.businesses limit 1) b cross join unnest(array[brand,loc]) x;
 insert into public.business_members(business_id,user_id,role) values(brand,own,'owner'),(loc,own,'owner');
 insert into temporu_pro.brands(id) values(brand);

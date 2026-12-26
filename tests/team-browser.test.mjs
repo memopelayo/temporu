@@ -29,6 +29,7 @@ export function createClient() {
    rpc:async(name,args)=>{
      s.calls.push(name);
      if(name==='team_my_businesses')return {data:s.revoked?[]:[biz],error:null};
+     if(name==='pro_my_invites'||name==='pro_my_locations')return {data:[],error:null};
      if(name==='team_my_invites')return {data:[],error:null};
      if(name==='team_read_permissions')return {data:{suspended:false,permissions:[{key:'agenda.view',effective:true},{key:'agenda.manage',effective:s.manage}]},error:null};
      if(name==='team_admin_agenda')return {data:{business:{id:biz.id,name:biz.name,giro_id:s.giro,read_only:false},appointments:[{id:id(4),client_name:'Cliente ficticio',staff_name:'Persona ficticia',staff_id:id(3),service_name:'Servicio ficticio',date:args.p_from,start_min:600,end_min:630,status:s.cancelled?'cancelada':'confirmada',updated_at:'2026-12-24T12:00:00Z',price_mxn:987654,code:'PRIVATE-CODE'}],staff:[{id:id(3),name:'Persona ficticia',active:true,color:'#1B4332'}],blocks:[]},error:null};

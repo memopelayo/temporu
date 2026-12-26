@@ -90,6 +90,7 @@ export function mountProDashboard(root,data,scope){
   const allowed=member.permissions||[];
   const title=isOwner?'Resumen global':member.role_name==='general_manager'?'Gerencia general':'Tu sucursal';
   root.replaceChildren(el('h1',title,'h1'));
+  if(isOwner&&new URL(location.href).searchParams.has('pro'))root.append(button('Volver a mi agenda',()=>location.assign('/app/?n='+encodeURIComponent(scope.find(x=>x.local_id===brand)?.slug||''))));
   if(!isOwner)root.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
   if(isOwner){
     const access=el('details');access.append(el('summary','Administradores y permisos'));

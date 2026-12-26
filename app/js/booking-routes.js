@@ -19,7 +19,7 @@ export function bookingSlugFromLocation(path,search=''){
  // Legacy query accepted only on existing booking HTML, never in salud or wrong routes.
  if(path==='/salud'||path.startsWith('/salud/')||path.startsWith('/negocios/')||!/(?:^|\/)reservar\.html$/.test(path))return null;
  const p=new URLSearchParams(search);
- const slugs=p.getAll('n');if(slugs.length!==1)return null;
+ const slugs=p.getAll('n');if(slugs.length!==1||p.has('s'))return null;
  const value=slugs[0].trim().toLowerCase();
  return validBookingSlug(value)?value:null;
 }
@@ -40,7 +40,7 @@ export function fallbackBookingPath(path){
 export function parseProBookingPath(path,search=''){
  const match=/^\/negocios\/([^/]+)\/([^/]+)\/?$/.exec(path);
  if(match&&validBookingSlug(match[1])&&validBookingSlug(match[2]))return {brand:match[1],local:match[2]};
- if(!/(?:^|\/)reservar\.html$/.test(path))return null;
+ if(path!=='/reservar.html')return null;
  const p=new URLSearchParams(search), n=p.getAll('n'), s=p.getAll('s');
  if(n.length===1&&s.length===1&&validBookingSlug(n[0])&&validBookingSlug(s[0]))return {brand:n[0],local:s[0]};
  return null;

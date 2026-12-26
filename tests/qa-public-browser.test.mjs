@@ -15,12 +15,14 @@ export function createClient(url) {
  if(url!==${JSON.stringify(qa)})throw Error('wrong project');
  const bid='${id(1)}', st='${id(2)}', svc='${id(3)}';
  const giro=sessionStorage.getItem('qaGiro');
+ const pro=sessionStorage.getItem('qaPro')==='1';
  const load=()=>JSON.parse(sessionStorage.getItem('qaAppt')||'null');
  const calls=()=>JSON.parse(sessionStorage.getItem('qaCalls')||'[]');
- const state=()=>({business:{id:bid,slug:'salon-qa',name:'Negocio ficticio',giroId:giro,plan:'barberia',planStatus:'activo',cancelHours:2,hours:Array.from({length:7},(_,dow)=>({dow,closed:false,open:'09:00',close:'18:00'}))},staff:[{id:st,name:'Profesional',active:true},{id:'${id(4)}',name:'Segunda persona',active:true}],services:[{id:svc,name:'Servicio ficticio',price:250,durationMin:30,active:true}],appointments:load()?[load()]:[],clients:[],blocks:[]});
+ const state=()=>({business:{id:bid,slug:pro?'salon-qa-centro':'salon-qa',name:pro?'Sucursal Centro':'Negocio ficticio',giroId:giro,plan:pro?'pro':'barberia',planStatus:'activo',cancelHours:2,hours:Array.from({length:7},(_,dow)=>({dow,closed:false,open:'09:00',close:'18:00'}))},staff:[{id:st,name:'Profesional',active:true},{id:'${id(4)}',name:'Segunda persona',active:true}],services:[{id:svc,name:'Servicio ficticio',price:250,durationMin:30,active:true}],appointments:load()?[load()]:[],clients:[],blocks:[]});
  return {rpc:async(name,args)=>{
    sessionStorage.setItem('qaCalls',JSON.stringify([...calls(),name]));
-   if(name==='public_business'){if(args.p_slug!=='salon-qa')throw Error('wrong slug');return {data:state()};}
+   if(name==='pro_public_locations')return {data:pro&&args.p_slug==='salon-qa'?[{name:'Principal',slug:'salon-qa',local_slug:'principal',address:'Calle principal'},{name:'Centro',slug:'salon-qa-centro',local_slug:'centro',address:'Calle centro'}]:[]};
+   if(name==='public_business'){if(args.p_slug!==(pro?'salon-qa-centro':'salon-qa'))throw Error('wrong slug');return {data:state()};}
    if(name==='public_book_attributed'||name==='public_book'){
      await new Promise(r=>setTimeout(r,250));
      if(load())throw Error('duplicate request');
@@ -38,9 +40,10 @@ export function createClient(url) {
 `;
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true});
 try {
- for(const giro of ['barberia','salon','unas']){
+ for(const scenario of ['barberia','salon','unas','pro']){
+  const giro=scenario==='pro'?'salon':scenario;
   const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'America/Mexico_City'});
-  await page.addInitScript(g=>sessionStorage.setItem('qaGiro',g),giro);
+  await page.addInitScript(({g,pro})=>{sessionStorage.setItem('qaGiro',g);sessionStorage.setItem('qaPro',pro?'1':'0');},{g:giro,pro:scenario==='pro'});
   await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
    if(u.href.startsWith('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm'))return route.fulfill({contentType:'text/javascript',body:fakeSdk});
@@ -60,6 +63,12 @@ try {
    }catch{return route.fulfill({status:404,body:''});}
   });
   await page.goto(host+(giro==='barberia'?'/reservar.html?n=salon-qa':'/negocios/salon-qa'),{referer:'https://www.instagram.com/'});
+  if(scenario==='pro'){
+   await page.getByRole('heading',{name:'Elige tu sucursal'}).waitFor();
+   await page.getByRole('link',{name:'Reservar'}).nth(1).click();
+   await page.waitForURL('**/negocios/salon-qa/centro');
+   await page.getByText('Sucursal Centro',{exact:true}).first().waitFor();
+  }
   await page.getByTestId('book-cover').waitFor();
   await page.getByAltText('Foto del local').waitFor();
   await page.getByTestId('book-start').click();
@@ -96,7 +105,7 @@ try {
    return {logo:logo.size,photo:photo.size,lw:l.width,pw:p.width};
   });
   assert(sizes.logo<=128000&&sizes.photo<=300000&&sizes.lw<=384&&sizes.pw<=1200);
-  console.log('PASS mobile mock: '+giro+' booking, double tap, email disabled notice, modify/cancel, image compression');
+  console.log('PASS mobile mock: '+scenario+' booking, double tap, email disabled notice, modify/cancel, image compression');
   await page.close();
  }
 }finally{await browser.close();}
