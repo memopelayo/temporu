@@ -22,6 +22,7 @@ import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js';
 import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
 import { clientBookUrl, clientCitaUrl } from './paths.js';
 import { loadExample, wipeOperations } from './seed.js';
+import { createTourHost } from './tour.js';
 import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
   initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart,
@@ -35,7 +36,9 @@ let state = null;
 let giro = null;
 let ui = null;
 let accountEmail = '';
+let accountUserId = 'local';
 let canSelectBusiness = false;
+let tourHost = null;
 let saving = false;
 let reloadRequired = false;
 let mediaDispose=null;
@@ -176,7 +179,7 @@ function apptCard(a) {
     + (a.source === 'linea' ? '<span class="pill">En línea</span>' : '')
     + (cx ? '<span class="pill bad">Cancelada</span>' : '')
     + (a.example ? '<span class="pill">Ejemplo</span>' : '');
-  return '<button type="button" class="card' + (cx ? ' cancel' : '') + (a.source === 'sincita' ? ' walk' : '') + '" data-appt="' + a.id
+  return '<button type="button" class="card' + (cx ? ' cancel' : '') + (a.source === 'sincita' ? ' walk' : '') + '" data-tour="appt-card" data-appt="' + a.id
     + '" data-testid="appt" data-start="' + a.start + '" data-end="' + a.end + '" data-status="' + (a.status || 'confirmada')
     + '" data-client="' + esc(a.clientName) + '" style="border-left-color:' + staffColor(a.staffId) + '"><div><div class="c">'
     + esc(a.clientName) + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '')
@@ -238,10 +241,10 @@ function screenAgenda() {
     rows.sort((a, b) => a.m - b.m);
     const rel = date === todayISO() ? 'Hoy' : (date === addDays(todayISO(), 1) ? 'Mañana' : cap(DOW_L[dow(date)]));
     const d = date.split('-');
-    body = '<div class="hd-row"><div><div class="eyebrow">' + rel + '</div><h1 class="h1" style="font-size:26px">' + cap(DOW_L[dow(date)]) + ' ' + Number(d[2]) + '<br>de ' + MON[Number(d[1]) - 1] + '</h1></div>'
+    body = '<div data-tour="agenda-day"><div class="hd-row"><div><div class="eyebrow">' + rel + '</div><h1 class="h1" style="font-size:26px">' + cap(DOW_L[dow(date)]) + ' ' + Number(d[2]) + '<br>de ' + MON[Number(d[1]) - 1] + '</h1></div>'
       + '<div class="datenav"><button type="button" data-shift="-1" aria-label="Día anterior">' + ic('caret-left', 16) + '</button>'
       + '<button type="button" data-shift="1" aria-label="Día siguiente">' + ic('caret-right', 16) + '</button></div></div>'
-      + '<div class="oacts"><button type="button" class="btn primary sm" data-new data-testid="new-appt" data-check-visible="1"' + (ro() ? ' disabled' : '') + '>' + ic('plus', 18) + esc(v().newAppointment) + '</button>'
+      + '<div class="oacts"><button type="button" class="btn primary sm" data-new data-tour="new-appt" data-testid="new-appt" data-check-visible="1"' + (ro() ? ' disabled' : '') + '>' + ic('plus', 18) + esc(v().newAppointment) + '</button>'
       + (mod('sinCita') ? '<button type="button" class="btn outline sm" data-walk data-testid="walkin" data-check-visible="1"' + (ro() ? ' disabled' : '') + '>' + ic('clock-user', 18) + esc(v().walkInShort) + '</button>' : '<span></span>')
       + '</div>'
       + (state.exampleLoaded ? '<p class="example-flag" style="margin-top:12px">' + ic('info', 14) + ' Hay datos de ejemplo. No son clientes reales.</p>' : '')
@@ -249,9 +252,10 @@ function screenAgenda() {
       + '<div class="st"><div class="k">' + ic('calendar-check', 14) + ' Citas</div><div class="v">' + live.length + '</div><div class="s">activas</div></div>'
       + '<div class="st"><div class="k">' + ic('users', 14) + ' ' + esc(v().staffMany) + '</div><div class="v">' + people.length + '</div><div class="s">activos</div></div></div>'
       + view + filters
-      + (rows.length ? '<div class="tl" style="margin-top:12px">' + rows.map((r) => r.html).join('') + '</div>'
+      + (rows.length ? '<div class="tl" data-tour="appt-card" style="margin-top:12px">' + rows.map((r) => r.html).join('') + '</div>'
         : '<div class="empty with-mascot" data-testid="empty-day">' + mascotHtml(76, 'mascot-empty', 'poses/general-cafe-laptop.webp')
-          + '<p>' + (date === todayISO() ? 'Todavía no hay citas hoy' : 'Sin citas este día.') + '</p></div>');
+          + '<p>' + (date === todayISO() ? 'Todavía no hay citas hoy' : 'Sin citas este día.') + '</p></div>')
+      + '</div>';
   }
   return shell('<div class="pad">' + body + '</div>', { tab: 'agenda' });
 }
@@ -330,8 +334,8 @@ function screenDetail() {
     + '<div class="r"><span class="k">Estado</span><span class="v">' + (a.status === 'cancelada' ? 'Cancelada' : 'Confirmada') + (a.source === 'sincita' ? ' · sin cita' : '') + '</span></div>'
     + '</div></div>'
     + (a.notes ? '<p class="note">' + esc(a.notes) + '</p>' : '')
-    + '<div class="btn-row">'
-    + (confirmHref && a.status !== 'cancelada' ? '<a class="btn primary" data-testid="wa-confirm" href="' + esc(confirmHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Mandar confirmación</a>' : '')
+    + '<div class="btn-row" data-tour="appt-actions">'
+    + (confirmHref && a.status !== 'cancelada' ? '<a class="btn primary" data-tour="wa-confirm" data-testid="wa-confirm" href="' + esc(confirmHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Mandar confirmación</a>' : '')
     + (a.status !== 'cancelada' ? '<button type="button" class="btn outline" data-edit="' + a.id + '" data-testid="edit-appt"' + (ro() ? ' disabled' : '') + '>' + ic('arrows-clockwise', 18) + 'Cambiar horario</button>' : '')
     + (a.status !== 'cancelada' ? '<button type="button" class="btn danger" data-ask-cancel="' + a.id + '" data-testid="cancel-appt"' + (ro() ? ' disabled' : '') + '>' + ic('x-circle', 18) + esc(v().cancelAppointment) + '</button>' : '')
     + '</div></div>', { sub: 'Detalle', tab: 'agenda' });
@@ -360,7 +364,7 @@ function screenWalk() {
 }
 
 function screenResumen() {
-  return shell('<div class="pad stats-page">'+renderStatistics(state,ui,todayISO(),onlineStats()?statsEntry():undefined)+'</div>', {tab:'resumen'});
+  return shell('<div class="pad stats-page" data-tour="stats">'+renderStatistics(state,ui,todayISO(),onlineStats()?statsEntry():undefined)+'</div>', {tab:'resumen'});
 }
 
 function businessRow(icon,title,desc,screen) {
@@ -369,9 +373,9 @@ function businessRow(icon,title,desc,screen) {
 function screenNegocio() {
   const s=onlineStats()?statsEntry()?.report:reportFor(state,{statsPeriod:'month'},todayISO());
   return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
-    + '<p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas este mes.</p>':''):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')
+    + '<div data-tour="month-stats"><p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas este mes.</p>':''):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')+'</div>'
     + '<div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
-    + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
+    + '<div class="linkbox" data-tour="booking-link"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-tour="copy-link" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
 }
 function screenCuenta() {
   const plan=getPlan(state.business.plan);
@@ -379,8 +383,49 @@ function screenCuenta() {
     +(canSelectBusiness?'<button type="button" class="btn outline" data-team-switch-owner>Cambiar negocio</button>':'')
     +(data.kind==='supabase'?'<button type="button" class="btn outline" data-sign-out data-testid="sign-out">Cerrar sesión</button>':'')+'</div>',{sub:'Mi cuenta',tab:'negocio'});
 }
+function tourContext() {
+  return {
+    role: 'owner',
+    plan: state && state.business ? state.business.plan : 'solo',
+    surface: 'owner',
+    online: data.kind === 'supabase',
+    userId: accountUserId || 'local',
+    businessId: state && state.business ? state.business.id : 'negocio',
+    hasAppointments: Boolean(state && (state.appointments || []).some((a) => a.status !== 'cancelada')),
+  };
+}
+function ensureTourHost() {
+  if (tourHost) return tourHost;
+  tourHost = createTourHost({
+    getContext: tourContext,
+    navigate: async (step) => {
+      if (!step || !ui) return;
+      if (step.screen === 'detail') return;
+      if (ui.screen !== step.screen) {
+        ui.screen = step.screen;
+        if (step.screen === 'agenda') ui.mode = 'day';
+        render();
+      }
+    },
+    openFirstAppointment: async () => {
+      const live = (state.appointments || []).filter((a) => a.status !== 'cancelada')
+        .slice().sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
+      const pick = live.find((a) => a.date === todayISO()) || live[0];
+      if (!pick) return;
+      ui.draft = pick.id;
+      ui.back = 'agenda';
+      ui.date = pick.date;
+      ui.screen = 'detail';
+      render();
+    },
+    onStop: () => { if (ui && ui.screen === 'ayuda') render(); },
+  });
+  return tourHost;
+}
 function screenAyuda() {
-  return shell('<div class="pad"><div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div><div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
+  const tours = ensureTourHost().helpHtml();
+  return shell('<div class="pad">' + tours
+    + '<div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div><div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
 }
 function dueClients() {
   const today = todayISO();
@@ -507,7 +552,7 @@ function screenEquipo() {
     + '</div>').join('');
   return shell('<div class="pad"><div class="eyebrow">' + esc(v().teamTitle) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().staffMany) + '</h1>'
     + '<p class="sub">Plan ' + planNameHtml(state.business.plan) + ': ' + room + '. Hoy hay ' + active + ' ' + (active === 1 ? 'activa' : 'activas') + '.</p>'
-    + '<div class="list" style="margin-top:12px">' + rows + '</div>'
+    + '<div class="list" data-tour="staff-list" style="margin-top:12px">' + rows + '</div>'
     + '<div class="form"><div class="f"><label for="st-name">Nueva persona</label><div class="inp"><input id="st-name" data-testid="staff-name" placeholder="Nombre" maxlength="40"' + (ro() ? ' disabled' : '') + '></div></div></div>'
     + '<button type="button" class="btn outline" style="margin-top:10px" data-add-staff data-testid="add-staff"' + (ro() ? ' disabled' : '') + '>' + ic('plus', 18) + 'Agregar</button>'
     + '<p class="err" id="err" hidden></p></div>', { sub: v().teamTitle, tab: 'ajustes' });
@@ -562,7 +607,7 @@ function screenAjustes() {
   return shell('<div class="pad"><div class="hello">' + mascotHtml(46, 'mascot-settings', 'poses/general-maletin.webp')
     + '<div class="copy"><div class="eyebrow">Configuración</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(b.name) + '</h1></div></div>'
     + '<div class="setl" style="margin-bottom:8px">'
-    + '<button type="button" class="setr" data-go="servicios"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
+    + '<button type="button" class="setr" data-go="servicios" data-tour="services"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '<button type="button" class="setr" data-go="equipo"><span class="si">' + ic('users', 18) + '</span><span class="t"><b>' + esc(v().teamTitle) + '</b><small>' + activeStaff(state).length + ' ' + esc(v().staffMany.toLowerCase()) + '</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + (data.kind === 'supabase' ? '<button type="button" class="setr" data-go="administradores"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Administradores y permisos</b><small>Gestiona quién puede administrar tu negocio</small></span>' + ic('caret-right',16,'var(--muted2)') + '</button>' : '')
     + '<button type="button" class="setr" data-go="bloqueos"><span class="si">' + ic('lock', 18) + '</span><span class="t"><b>Bloqueos y descansos</b><small>' + (state.blocks || []).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
@@ -575,9 +620,9 @@ function screenAjustes() {
     + '<div class="f"><label for="set-slug">Liga corta</label><div class="inp"><input id="set-slug" value="' + esc(b.slug) + '"' + (ro() ? ' disabled' : '') + '></div></div>'
     + '<div class="f"><label for="set-cancel">Cambios del cliente</label><div class="inp"><select id="set-cancel"' + (ro() ? ' disabled' : '') + '>' + hours + '</select></div></div></div>'
     + (ro() ? placeViewHtml(b) : placeEditorHtml(ui.place))
-    + hoursEditor(b.hours)
+    + '<div data-tour="hours">' + hoursEditor(b.hours) + '</div>'
     + '<div class="sec"><h3>Color y logo</h3></div>'
-    + '<div class="logo-row">' + logoMark(64)
+    + '<div class="logo-row" data-tour="brand">' + logoMark(64)
     + (data.media?'<button type="button" class="btn outline sm" data-go="imagenes">Logo y foto del local</button>':'<label class="btn outline sm filebtn" style="width:auto;padding:0 14px">Cambiar logo<input id="set-logo" type="file" accept="image/*"' + (ro() ? ' disabled' : '') + '></label>')
     + colorPickerHtml('set-color', b.brandColor || giro.palette.acc, giro.accentChoices, ro()) + '</div>'
     + '<p class="err" id="err" hidden></p>'
@@ -613,7 +658,7 @@ function render() {
     ayuda: screenAyuda,
     ajustes: screenAjustes,
     imagenes: () => shell('<div id="business-media-root"></div>', {sub:'Imágenes',tab:'ajustes'}),
-    administradores: () => shell('<div class="pad team-pad" id="team-owner-root"></div>', {sub:'Administradores',tab:'ajustes'}),
+    administradores: () => shell('<div class="pad team-pad" id="team-owner-root" data-tour="team-access"></div>', {sub:'Administradores',tab:'ajustes'}),
   };
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
@@ -632,6 +677,7 @@ function render() {
     if (ro()) mountPlaceView();
     else mountPlaceEditor(ui.place);
   }
+  if (tourHost) tourHost.refresh();
 }
 
 function openNew() {
@@ -811,6 +857,7 @@ document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
   if (!ui) return;
+  if (tourHost && tourHost.handleHelpClick(e)) return;
   if (saving) { e.preventDefault(); toast('Espera a que termine el guardado.'); return; }
   if (t.hasAttribute('data-team-switch-owner')) {
     const url = new URL(location.href);
@@ -1125,6 +1172,7 @@ async function main() {
       const user = session.user || await promptAuth(data,{eyebrow:'Tu negocio',subtitle:'Entra con la cuenta autorizada para tu negocio.'});
       if (!user) return;
       accountEmail = user.email || '';
+      accountUserId = user.id || user.email || 'cuenta';
       const raw = await data.team.businesses();
       const invites = await data.team.invites();
       if (!Array.isArray(invites)) throw new Error('No se pudieron verificar las invitaciones.');
@@ -1152,6 +1200,7 @@ async function main() {
   document.title = state.business.name + ' · Temporu';
   ui = freshUi();
   render();
+  ensureTourHost().maybeAutoStart();
 }
 
 main();
