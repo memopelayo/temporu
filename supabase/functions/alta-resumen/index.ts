@@ -172,7 +172,7 @@ async function loadBusiness(admin, businessId, masterId, runtime) {
         price: row.price_mxn,
       })),
       ownerUrl: runtime.origin + '/app/?n=' + slug,
-      bookUrl: bookingUrl(runtime, business.slug, Deno.env.get('BOOKING_CLEAN_URLS_ENABLED') === 'true'),
+      bookUrl: bookingUrl(runtime, business.slug, runtime.kind === 'production' || Deno.env.get('BOOKING_CLEAN_URLS_ENABLED') === 'true'),
     },
   };
 }

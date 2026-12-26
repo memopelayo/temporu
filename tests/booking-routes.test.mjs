@@ -6,7 +6,8 @@ import {slugify} from '../app/js/util.js';
 import {createRouter} from '../cloudflare/booking-router/src/index.mjs';
 test('one clean business URL with explicit health namespace reserved; legacy flag and appointment URL preserved',()=>{
  assert.equal(clientBookUrl('salon-shamala',{clean:true}),'https://temporu.com/negocios/salon-shamala');
- assert.equal(clientBookUrl('salon-shamala'),'https://temporu.com/reservar.html?n=salon-shamala');
+ assert.equal(clientBookUrl('salon-shamala'),'https://temporu.com/negocios/salon-shamala');
+ assert.equal(clientBookUrl('salon-shamala',{clean:false}),'https://temporu.com/reservar.html?n=salon-shamala');
  assert.equal(bookingPath('consulta-uno','salud'),'/salud/consulta-uno');
  assert.equal(clientCitaUrl('ABCDEF123456'),'https://temporu.com/cita.html?codigo=ABCDEF123456');
  assert(validBookingSlug(slugify('a'.repeat(39)+' dos')));

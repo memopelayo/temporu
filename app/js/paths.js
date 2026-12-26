@@ -1,10 +1,9 @@
-/** Ligas públicas de Temporu. El router limpio se habilita solo tras QA de Cloudflare. */
+/** Ligas públicas de Temporu. Producción emite /negocios/<slug> y conserva el fallback de reservar.html. */
 import {bookingPath,legacyBookingPath} from './booking-routes.js';
 
 export const PUBLIC_ORIGIN = 'https://temporu.com';
 
-// Keep false in this branch until the Worker route returns a verified HTTP 200.
-export const CLEAN_BOOKING_URLS_ENABLED=false;
+export const CLEAN_BOOKING_URLS_ENABLED=true;
 export function clientBookUrl(slug,{clean=CLEAN_BOOKING_URLS_ENABLED}={}) {
   const path=clean?bookingPath(slug):legacyBookingPath(slug);
   return PUBLIC_ORIGIN+(path??'/reservar.html');
