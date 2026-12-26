@@ -208,4 +208,13 @@
 }
 @media(max-width:360px){.mk-appointment strong,.mk-member strong{font-size:13px}.mk-status{padding:4px;font-size:10px}.mk-preview-title span{font-size:11px}.mk-preview-tabs button{font-size:13px}}
 
-.mk-coming{font-size:.85em;color:#796441!important;background:#f8f1e2!important}
+
+/* V4: allow heading descenders to render without clipping. */
+.hero h1,.hero-copy h1{line-height:1.12}
+.hero h1 .line,.hero-copy h1 .line,h1 .line{overflow:visible;padding-bottom:.06em}
+.mk-v2 h1,.mk-v2 h2,.mk-v2 h3{overflow:visible}
+@media(max-width:600px){.hero .text-link{overflow-wrap:normal}.mk-steps h3{font-size:clamp(12px,3.7vw,17px);overflow-wrap:anywhere}}
+
+.hero h1 .line > span{transform:none;animation:mk-heading-fade .45s ease both}
+@keyframes mk-heading-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.hero h1 .line > span{animation:none}}
