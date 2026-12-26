@@ -380,7 +380,7 @@ function screenCuenta() {
     +(data.kind==='supabase'?'<button type="button" class="btn outline" data-sign-out data-testid="sign-out">Cerrar sesión</button>':'')+'</div>',{sub:'Mi cuenta',tab:'negocio'});
 }
 function screenAyuda() {
-  return shell('<div class="pad"><div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el valor de tus citas confirmadas.','resumen'):'')+businessRow('sliders-horizontal','Configuración','Edita servicios, horarios y datos del negocio.','ajustes')+businessRow('storefront','Mi negocio','Copia la liga para que tus clientes reserven.','negocio')+'</div></div>',{sub:'Ayuda',tab:'negocio'});
+  return shell('<div class="pad"><div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div><div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
 }
 function dueClients() {
   const today = todayISO();
