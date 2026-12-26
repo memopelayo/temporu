@@ -5,6 +5,8 @@ select jsonb_build_object(
  'locations',(select count(*) from temporu_pro.locations),
  'assignments',(select count(*) from temporu_pro.assignments),
  'invitations',(select count(*) from temporu_pro.invitations),
+ 'commercial_events',(select count(*) from temporu_pro.commercial_events),
+ 'authenticated_commercial_read',has_table_privilege('authenticated','temporu_pro.commercial_events','SELECT'),
  'invite_delivery',(select count(*) from temporu_pro.invite_delivery),
  'authenticated_invite_read',has_table_privilege('authenticated','temporu_pro.invitations','SELECT'),
  'anon_accept_invite',has_function_privilege('anon','public.pro_accept_invite(uuid)','EXECUTE'),

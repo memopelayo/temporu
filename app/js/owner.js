@@ -14,6 +14,7 @@ import { roleAvatar } from './team/role-avatar.js';
 import { mountProDashboard, mountProEntry } from './team/pro-dashboard.js';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js';
 import { mountProLocations } from './team/pro-locations.js';
+import { mountCommercialOwner } from './team/pro-commercial.js';
 import { mountOwnerTeam } from './team/owner-panel.js';
 import {mountBusinessMedia} from './team/business-media.js';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
@@ -572,7 +573,7 @@ function screenAjustes() {
     + '</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">' + esc(bookUrl()) + '</div>'
     + '<button type="button" class="btn outline sm" data-copy="' + esc(bookUrl()) + '">' + ic('link', 16) + 'Copiar</button></div>'
-    + '<div class="hcard"><div class="hh">Plan ' + planNameHtml(plan) + '</div><p class="sub" style="margin-top:0">' + esc(plan.summary) + ' ' + esc(planPriceLine(plan)) + '. Lo cambia quien te instaló la agenda.</p>' + pro + '</div>'
+    + '<div class="hcard"><div class="hh">Plan ' + planNameHtml(plan) + '</div><p class="sub" style="margin-top:0">' + esc(plan.summary) + ' ' + esc(planPriceLine(plan)) + '. Lo cambia quien te instaló la agenda.</p>' + pro + (data.kind==='supabase'&&b.plan!=='pro'?'<div id="pro-commercial-owner"></div>':'') + '</div>'
     + '<div class="form" id="settings-form"><div class="f"><label for="set-name">Nombre</label><div class="inp"><input id="set-name" value="' + esc(b.name) + '"' + (ro() ? ' disabled' : '') + '></div></div>'
     + '<div class="f"><label for="set-wa"><i>WhatsApp</i> del negocio</label><div class="inp"><span class="pre">+52</span><input id="set-wa" inputmode="numeric" value="' + esc(b.whatsapp || '') + '"' + (ro() ? ' disabled' : '') + '></div></div>'
     + '<div class="f"><label for="set-slug">Liga corta</label><div class="inp"><input id="set-slug" value="' + esc(b.slug) + '"' + (ro() ? ' disabled' : '') + '></div></div>'
@@ -644,6 +645,8 @@ function render() {
     });
   }
   if (ui.screen === 'ajustes') {
+    const commercialRoot=document.getElementById('pro-commercial-owner');
+    if(commercialRoot)mountCommercialOwner(commercialRoot,data,state.business.id);
     if (ro()) mountPlaceView();
     else mountPlaceEditor(ui.place);
   }

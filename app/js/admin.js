@@ -20,6 +20,8 @@ import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
 import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js';
 import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js';
 
+import { mountCommercialMaster } from './team/pro-commercial.js';
+
 const data = createData();
 const STEPS = 6;
 let list = [];
@@ -195,7 +197,7 @@ function renderEquipo() {
 }
 
 function renderPlan() {
-  const cards=PLANS.map(p=>'<button type="button" class="choice'+(alta.plan===p.id?' on':'')+'" data-plan="'+p.id+'" data-testid="plan-'+p.id+'"><span class="t"><b>'+(p.id==='barberia'?'Team':planNameHtml(p))+'</b><small>'+esc(p.points[0])+'</small></span><span class="radio">'+(alta.plan===p.id?ic('check',13,'#fff'):'')+'</span></button>').join('');
+  const cards=PLANS.filter(p=>data.kind!=='supabase'||p.id!=='pro').map(p=>'<button type="button" class="choice'+(alta.plan===p.id?' on':'')+'" data-plan="'+p.id+'" data-testid="plan-'+p.id+'"><span class="t"><b>'+(p.id==='barberia'?'Team':planNameHtml(p))+'</b><small>'+esc(p.points[0])+'</small></span><span class="radio">'+(alta.plan===p.id?ic('check',13,'#fff'):'')+'</span></button>').join('');
   return flowTop()+'<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 2 de '+STEPS+'</div><h1 class="h1" style="margin-top:8px">Elige el plan</h1><div class="plan-list">'+cards+'</div></div></div><div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next">Continuar '+ic('arrow-right',18)+'</button></div>';
 }
 
@@ -268,16 +270,17 @@ function renderHome() {
     return '<article class="biz" data-testid="business-card" data-id="' + esc(b.id) + '">'
       + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + (paused ? ' · pausado' : '') + '</div></div>'
       + '<div class="mark" style="width:42px;height:42px">' + esc(initials(b.name)) + '</div></header>'
-      + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select">'
-      + PLANS.map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.id === 'barberia' ? 'Team' : p.name) + '</option>').join('')
+      + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select" '+(b.plan==='pro'&&data.kind==='supabase'?'disabled':'')+'>'
+      + PLANS.filter(p=>data.kind!=='supabase'||p.id!=='pro'||b.plan==='pro').map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.id === 'barberia' ? 'Team' : p.name) + '</option>').join('')
       + '</select></div></div>'
       + '<div class="actions">'
       + '<a class="btn primary sm" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + (data.kind === 'supabase' ? 'Liga del administrador' : 'Abrir agenda') + '</a>'
       + '<a class="btn outline sm" href="' + esc(book) + '">' + ic('link', 18) + 'Página de clientes</a>'
-      + '<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
-      + (paused ? ic('check', 16) + 'Reactivar negocio' : ic('eye', 16) + 'Pausar negocio') + '</button>'
-      + '<button type="button" class="btn ghost sm" data-remove="' + esc(b.id) + '">' + ic('trash', 16)
-      + (data.kind === 'supabase' ? 'Quitar negocio' : 'Quitar de este aparato') + '</button>'
+      + (data.kind==='supabase'?'<button type="button" class="btn outline sm" data-pro-commercial="'+esc(b.id)+'">Gestión comercial Pro</button>':'')
+      + (b.plan==='pro'&&data.kind==='supabase'?'':'<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
+      + (paused ? ic('check', 16) + 'Reactivar negocio' : ic('eye', 16) + 'Pausar negocio') + '</button>')
+      + (b.plan==='pro'&&data.kind==='supabase'?'':'<button type="button" class="btn ghost sm" data-remove="' + esc(b.id) + '">' + ic('trash', 16)
+      + (data.kind === 'supabase' ? 'Quitar negocio' : 'Quitar de este aparato') + '</button>')
       + '</div></article>';
   }).join('');
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">' + mascotHtml(48, 'mascot-negocios', 'poses/general-maletin.webp')
@@ -669,6 +672,11 @@ document.getElementById('app').addEventListener('click', (e) => {
     if (idx >= 0) alta.staff.splice(idx, 1);
     render();
     return;
+  }
+  if (t.dataset.proCommercial) {
+    const id=t.dataset.proCommercial;
+    openSheet('<div id="pro-commercial-master"></div><button type="button" class="btn ghost" data-sheet-no>Cerrar</button>');
+    mountCommercialMaster(document.getElementById('pro-commercial-master'),data,id,async()=>{closeSheet();await refresh();});return;
   }
   if (t.dataset.consulta) { setConsulta(t.dataset.consulta); return; }
   if (t.dataset.remove) { askRemove(t.dataset.remove); return; }

@@ -395,6 +395,9 @@ export function createSupabaseAdapter(config) {
   }
 
   return {
+    proCommercialPreview: brand => proRpc('pro_commercial_preview',{p_brand:brand}),
+    proCommercialApprove: (brand,fingerprint,accept) => proRpc('pro_commercial_approve',{p_brand:brand,p_fingerprint:fingerprint,p_accept:accept}),
+    proCommercialApply: args => proRpc('pro_commercial_apply',args),
     proScope: () => proRpc('pro_scope'),
     proMyLocations: () => proRpc('pro_my_locations'),
     proOperationPermissions: local => proRpc('pro_operation_permissions',{p_local:local}),
