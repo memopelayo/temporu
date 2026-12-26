@@ -78,4 +78,3 @@ if __name__=="__main__":
     except Exception as exc:
         msg = str(exc) if isinstance(exc, (ValueError, RuntimeError)) and len(str(exc)) < 80 and not any(c in str(exc) for c in "={}[]\"'") else ""
         sys.exit(f"FAIL: QA dual cloud fixture not confirmed ({type(exc).__name__}{': ' + msg if msg else ''}); inspect configuration privately")
-"
