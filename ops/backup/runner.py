@@ -172,7 +172,7 @@ class Rclone:
         if exists is None:
             if local.stat().st_size!=size or sha_file(local)!=expected: raise RuntimeError("Local cipher mismatch")
             p=subprocess.run(self.cmd("copyto",str(local),self.dest(key),"--immutable"),capture_output=True,timeout=900)
-            if p.returncode: raise RuntimeError("Destination upload not confirmed")
+            if p.returncode: raise RuntimeError(f"Destination upload not confirmed ({self.prefix.split(':')[0]} rc={p.returncode})")
         if not self.retrieve(key,expected,size): raise RuntimeError("Destination missing after upload")
         return {"ref":self.dest(key),"sha256":expected,"verified_utc":now()}
 
