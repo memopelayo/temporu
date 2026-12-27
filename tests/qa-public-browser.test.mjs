@@ -86,6 +86,10 @@ try {
   assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qaCalls')).filter(x=>x==='public_book'||x==='public_book_attributed').length),1);
   const link=await page.getByTestId('manage-link').innerText();
   assert.equal(link,host+'/cita.html?codigo=0123456789ABCDEF0123456789ABCDEF');
+  const previousLookups=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qaCalls')).filter(x=>x==='public_appointment').length);
+  await page.goto(host+'/cita.html?codigo=K7QP2M');
+  await page.getByText('Esta referencia no permite abrir la cita.',{exact:false}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qaCalls')).filter(x=>x==='public_appointment').length),previousLookups);
   await page.goto(link);
   await page.getByTestId('manage-change').click();
   await page.locator('[data-slot="11:00"]').click();

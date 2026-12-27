@@ -1,0 +1,29 @@
+name: Temporu booking security hotfix checks
+on:
+  push:
+    branches: [hotfix/booking-security-prelaunch]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/hotfix/booking-security-prelaunch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned browser harness
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          npx --no-install playwright install --with-deps chromium
+      - name: Solo and Team regression, no real keys or external mail
+        run: |
+          node --test --test-concurrency=1 tests/bloque-correcciones.test.mjs tests/booking-routes.test.mjs tests/qa-public-browser.test.mjs tests/team-browser.test.mjs tests/team-onboarding-browser.test.mjs tests/team-onboarding.test.mjs tests/temporu-runtime.test.mjs tests/password-recovery.test.mjs tests/adapter-integration.test.mjs tests/alta-otp.test.mjs tests/alta-otp-browser.test.mjs tests/team-access.test.mjs tests/tour.test.mjs tests/booking-origin.test.mjs tests/qa-entry.test.mjs
+      - name: Cache version continuity
+        run: |
+          grep -F 'js/owner.js?v=20261227c' app/index.html
+          grep -F 'js/public.js?v=20261227c' reservar.html cita.html
+          grep -F "./data/index.js?v=20261227c" app/js/public.js app/js/owner.js
+          grep -F "./map.js?v=20261227c" app/js/data/index.js app/js/data/supabase.js

@@ -4,7 +4,7 @@ import {
 } from './availability.js';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
 import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js';
+import { createData } from './data/index.js?v=20261227c';
 import { chooseMembership, memberships } from './team/access.js';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
@@ -25,12 +25,12 @@ import { msgConfirm, msgDue, msgReminder, waHref } from './messages.js';
 import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js';
 import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
 import { clientBookUrl, clientCitaUrl } from './paths.js';
-import { loadExample, wipeOperations } from './seed.js';
+import { loadExample, wipeOperations } from './seed.js?v=20261227c';
 import { createTourHost } from './tour.js?v=20261227b';
 import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
   initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart, appointmentReference, makeReferenceCode,
-} from './util.js';
+} from './util.js?v=20261227c';
 import { appointmentOriginLabel } from './booking-origin.js';
 
 const data = createData();

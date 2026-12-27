@@ -9,7 +9,7 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=20261227a';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
 import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js?v=20261227a';
+import { createData } from './data/index.js?v=20261227c';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { mascotHtml } from './brand.js';
 import { GIROS, getGiro } from './giros/index.js';
