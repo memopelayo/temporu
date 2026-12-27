@@ -116,7 +116,7 @@ test('alta scripts cache-bust the OTP module chain so a stale supabase adapter c
   const admin = readFileSync(new URL('../app/js/admin.js', import.meta.url), 'utf8');
   const dataIndex = readFileSync(new URL('../app/js/data/index.js', import.meta.url), 'utf8');
   const adapter = readFileSync(new URL('../app/js/data/supabase.js', import.meta.url), 'utf8');
-  assert.match(alta, /admin\.js\?v=20261227a/);
+  assert.match(alta, /admin\.js\?v=20261227b/);
   assert.match(admin, /alta-otp\.js\?v=20261227a/);
   assert.match(admin, /data\/index\.js\?v=20261227a/);
   assert.match(dataIndex, /supabase\.js\?v=20261227a/);

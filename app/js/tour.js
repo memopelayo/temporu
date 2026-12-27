@@ -690,6 +690,7 @@ export function createTourHost(options) {
   let active = null;
   let root = null;
   let placing = 0;
+  let preparing = false;
 
   function ctx() {
     return normalizeContext(typeof opts.getContext === 'function' ? opts.getContext() : {});
@@ -773,9 +774,14 @@ export function createTourHost(options) {
   }
 
   async function prepareStep(step) {
-    if (typeof opts.navigate === 'function') await opts.navigate(step);
-    if (step && step.openFirstAppointment && typeof opts.openFirstAppointment === 'function') {
-      await opts.openFirstAppointment();
+    try {
+      preparing = true;
+      if (typeof opts.navigate === 'function') await opts.navigate(step);
+      if (step && step.openFirstAppointment && typeof opts.openFirstAppointment === 'function') {
+        await opts.openFirstAppointment();
+      }
+    } finally {
+      preparing = false;
     }
   }
 
@@ -834,11 +840,11 @@ export function createTourHost(options) {
       + '</div>';
   }
 
-  async function place() {
+  async function place(skipPrepare = false) {
     if (!active || active.done) return;
     const token = ++placing;
     const step = active.steps[active.index];
-    await prepareStep(step);
+    if (!skipPrepare) await prepareStep(step);
     if (!active || token !== placing) return;
     await new Promise((r) => raf(() => raf(r)));
     if (!active || token !== placing) return;
@@ -893,12 +899,13 @@ export function createTourHost(options) {
   }
 
   function refresh() {
+    if (preparing) return;
     if (!active || !canUseDom()) return;
     if (active.done) {
       renderDone();
       return;
     }
-    place();
+    place(true);
   }
 
   function handleHelpClick(e) {
