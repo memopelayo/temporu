@@ -100,3 +100,8 @@ El CI de e3f7e0886a2d3454b2087451b5446ea1eff85d2e aprobó (52020224662). Se ampl
 - `ops/backup/pro_pg_recovery_drill.py`: ensayo SQL real local sintético preparado para CI, con dos destinos locales simulados R2/Drive, cifrado, restore de roles/esquema/datos/historial/Storage/media y ACL. No es backup ni restore de proyecto Supabase vivo. Requiere verificar CI; captura real, copias cloud y destino adicional siguen pendientes.
 - `ops/PRO-LAUNCH-RUNBOOK.md`: criterios de aceptación, piloto, reversión y propuestas de política comercial. Transferencia y downgrade quedan bloqueados, no implementados; precio y condiciones pendientes de aprobación. `ops/qa/pro_release_gate.py` verifica completitud de manifiesto privado por commit, sin aprobar ni publicar nada; ejemplo intencionalmente pendiente. 
 - Producción y main intocados. Estado comercial NO GO: OTP/email, JWT, restore real independiente, revisión final y piloto. No habilitar Pro a clientes aún.
+
+### Evidencia CI verificada — 26 de diciembre (hora de México)
+- Candidato de código `18a7a70f67c0b6499a8ca991a393d6dc682f49e1`: [GitHub Actions 52051328165](https://github.com/memopelayo/temporu/actions/runs/52051328165), integración **SUCCESS**. Logs verificados: 106/106 Node/Playwright, 3 smoke offline, 2 backup runner, 3 JWT mock y 5 release gate unitarias.
+- Ensayo PostgreSQL sintético: **PASS** de ambos mirrors locales independientes, cada uno recuperado con pg_dump/psql, binarios media/Storage y ACL; origen y spool eliminados antes de la recuperación. No prueba copias cloud ni datos/Auth reales. El manifiesto release sigue bloqueado correctamente.
+- Este registro posterior es documental únicamente y no reemplaza la evidencia del candidato ni autoriza salida comercial.
