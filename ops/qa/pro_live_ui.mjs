@@ -2,6 +2,9 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createHmac} from 'node:crypto';
+function totp(secret){let acc=0,bits=0;const bytes=[];for(const ch of secret.toUpperCase().replace(/=+$/,'')){const n='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch);assert.ok(n>=0);acc=(acc<<5)|n;bits+=5;if(bits>=8){bits-=8;bytes.push((acc>>bits)&255)}}const msg=Buffer.alloc(8);msg.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));const mac=createHmac('sha1',Buffer.from(bytes)).update(msg).digest();return String((mac.readUInt32BE(mac[mac.length-1]&15)&0x7fffffff)%1000000).padStart(6,'0')}
+
 const origin='https://temporu-pro-test.memopelayo.workers.dev';
 const qa='https://rtvtfhdwfemyjfqjpnrm.supabase.co';
 const accounts=JSON.parse(await readFile(process.env.PRO_QA_ACCOUNTS,'utf8'));
@@ -42,8 +45,32 @@ try{
  check(await page.locator('.pro-locations-grid h3').count()===1,'owner filters to Centro');
  const contents=await csv(page);check(contents.includes('Valor MXN')&&contents.includes('400')&&!contents.includes('QA Flujo Principal'),'owner filtered financial CSV');
  await page.getByRole('button',{name:'Gestionar accesos'}).click();
- await page.getByText(accounts.manager.email,{exact:false}).first().waitFor({timeout:20000}).catch(()=>{});
- check(await page.getByText('Administradores y permisos',{exact:true}).isVisible(),'owner access management opens');
+ const card=page.locator('.pro-access .pro-card').filter({hasText:accounts.manager.email});
+ await card.getByRole('button',{name:'Editar'}).waitFor({timeout:20000});
+ check(await card.isVisible(),'owner access management loads real manager');
+ await card.getByRole('button',{name:'Editar'}).click();
+ await page.getByLabel('Importes financieros',{exact:true}).check();
+ await page.getByRole('button',{name:'Guardar permisos'}).click();
+ await page.getByRole('heading',{name:'Verificación de identidad'}).waitFor();
+ check(await page.getByRole('button',{name:'Configurar autenticador'}).isVisible(),'owner real additional verification prompt');
+ await page.getByRole('button',{name:'Configurar autenticador'}).click();
+ const key=await page.getByLabel('Clave manual del autenticador').inputValue({timeout:20000});
+ const code=totp(key);await page.getByLabel('Código de seis dígitos').fill(code);
+ await page.getByRole('button',{name:'Verificar y continuar'}).click();
+ await page.getByText('Permisos actualizados.',{exact:true}).waitFor({timeout:25000});
+ check(await card.getByText('Importes financieros',{exact:false}).isVisible(),'owner TOTP grant persisted in real UI');
+ await caseFor('manager',async mgr=>{
+ await label(mgr,'Gerencia general');await report(mgr);
+ await mgr.getByRole('button',{name:'Ejecutiva',exact:true}).click();await report(mgr);
+ await mgr.locator('.pro-kpi--value').getByText('$700',{exact:true}).waitFor();
+ check(true,'manager sees finance only after UI TOTP grant');
+ });
+ await card.getByRole('button',{name:'Editar'}).click();
+ await page.getByLabel('Importes financieros',{exact:true}).uncheck();
+ await page.getByRole('button',{name:'Guardar permisos'}).click();
+ await page.getByText('Permisos actualizados.',{exact:true}).waitFor({timeout:25000});
+ check(await card.getByText('Importes financieros',{exact:false}).count()===0,'owner removes finance in UI');
+
  await page.setViewportSize({width:390,height:844});
  check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'owner mobile width');
  });
