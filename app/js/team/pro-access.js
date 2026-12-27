@@ -1,15 +1,18 @@
+import {applyProUI} from './pro-ui.js';
 import {verifyProFinance} from './pro-mfa.js';
 const capabilities=[['appointments','Agenda y clientes'],['staff','Profesionales y horarios'],['catalog','Servicios y precios públicos'],['statistics','Estadísticas'],['finance','Importes financieros'],['export','Exportar reportes']];
 function el(tag,t){const node=document.createElement(tag);if(t!==undefined)node.textContent=t;return node;}
 function action(t,fn){const b=el('button',t);b.type='button';b.className='btn outline';b.onclick=fn;return b;}
 function option(select,value,label){const o=el('option',label);o.value=value;select.append(o);}
 export function mountProAccess(root,data,brand){
+ applyProUI(root,'pro-access');
  let busy=false,editing=null,locations=[];
  const status=el('p');status.setAttribute('role','status');const list=el('div'),invites=el('div'),step=el('div'),form=el('form'),email=el('input'),local=el('select'),seat=el('select');
  email.type='email';email.required=true;email.placeholder='Correo del administrador';email.setAttribute('aria-label','Correo');
  local.setAttribute('aria-label','Rol y sucursal');seat.setAttribute('aria-label','Puesto');
- const fields=new Map();form.append(email,local,seat);
- for(const [key,name] of capabilities){const label=el('label'),input=el('input');input.type='checkbox';label.append(input,document.createTextNode(' '+name));fields.set(key,input);form.append(label,el('div'));}
+ form.className='pro-form';const field=(text,node)=>{const label=el('label',text);label.className='pro-field';label.append(node);return label;};
+ const fields=new Map();form.append(field('Correo',email),field('Rol y sucursal',local),field('Puesto',seat));
+ for(const [key,name] of capabilities){const label=el('label'),input=el('input');input.type='checkbox';label.className='pro-check';label.append(input,document.createTextNode(' '+name));fields.set(key,input);form.append(label);}
  const submit=el('button','Crear invitación');submit.type='submit';submit.className='btn primary';
  const exit=action('Cancelar edición',()=>{if(!busy)reset();});exit.hidden=true;form.append(submit,exit);
  root.replaceChildren(el('p','Invita por correo. Los importes financieros se autorizan después de aceptar, con verificación adicional.'),status,list,invites,form,step);
@@ -29,15 +32,15 @@ export function mountProAccess(root,data,brand){
   local.replaceChildren();option(local,'','Gerente general');for(const l of locations)option(local,l.local_id,'Administrador · '+l.name);reset();
   list.replaceChildren(el('h3','Accesos activos'));
   for(const row of rows){
-   const card=el('div');card.className='hcard';card.append(el('b',row.email),el('p',label(row)),el('p',capabilities.filter(([k])=>row.permissions.includes(k)).map(([,v])=>v).join(' · ')||'Sin permisos'),action('Editar',()=>edit(row)),action('Revocar acceso',()=>{
+   const card=el('div');card.className='hcard pro-card';card.append(el('b',row.email),el('p',label(row)),el('p',capabilities.filter(([k])=>row.permissions.includes(k)).map(([,v])=>v).join(' · ')||'Sin permisos'),action('Editar',()=>edit(row)),action('Revocar acceso',()=>{
     if(window.confirm('¿Revocar el acceso de esta cuenta?'))mutate(()=>data.proRevokeAccess(brand,row.user_id),'Acceso revocado.');
    }));list.append(card);
   }
-  if(!rows.length)list.append(el('p','Sin administradores asignados.'));
-  invites.replaceChildren(el('h3','Invitaciones pendientes'));
   const pendingRows=pending.filter(x=>x.status==='pending');
+  if(!rows.length)list.append(el('p',pendingRows.length?'Sin administradores activos; hay invitaciones pendientes.':'Sin administradores asignados.'));
+  invites.replaceChildren(el('h3','Invitaciones pendientes'));
   for(const row of pendingRows){
-   const card=el('div');card.className='hcard';card.append(el('b',row.email),el('p',label(row)),action('Enviar correo',()=>deliver(row)),action('Copiar liga para cuenta existente',async()=>{
+   const card=el('div');card.className='hcard pro-card';card.append(el('b',row.email),el('p',label(row)),el('p','Pendiente de aceptación'),...(Array.isArray(row.permissions)?[el('p',capabilities.filter(([k])=>row.permissions.includes(k)).map(([,v])=>v).join(' · ')||'Sin permisos')]:[]),action('Enviar correo',()=>deliver(row)),action('Copiar liga para cuenta existente',async()=>{
     const url=new URL('/app/',location.origin);url.searchParams.set('proInvite',row.id);
     try{await navigator.clipboard.writeText(url.href);status.textContent='Liga copiada. La persona debe entrar con su correo confirmado.';}catch{status.textContent='No se pudo copiar la liga.';}
    }),action('Revocar invitación',()=>{if(window.confirm('¿Revocar invitación?'))mutate(()=>data.proRevokeInvite(brand,row.id),'Invitación revocada.');}));invites.append(card);

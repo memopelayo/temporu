@@ -108,3 +108,6 @@ El CI de e3f7e0886a2d3454b2087451b5446ea1eff85d2e aprobó (52020224662). Se ampl
 
 ## Auditoría de cierre
 Consultar [PRO-CLOSING-AUDIT.md](PRO-CLOSING-AUDIT.md). Fase 1 documental: cuatro correcciones acotadas, identidad actual a conservar; auditoría visual estática, capturas pendientes. No iniciar rediseño completo, no ampliar alcance.
+
+## Alineación con Grok / fase 2
+Ver [PRO-GROK-ALIGNMENT.md](PRO-GROK-ALIGNMENT.md). Se limita a interfaz exclusiva Pro, sin modificar módulos compartidos ni OTP. Precio Pro discrepante $5500 conceptual / $7900 referencia en rama; no cambiar hasta decisión de Guillermo. Pendientes compartidos quedan a Grok y conciliación posterior, no volver a implementar. Verificar CI candidato y capturas sintéticas. NO GO comercial continúa.

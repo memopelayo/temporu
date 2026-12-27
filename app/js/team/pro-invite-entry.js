@@ -1,3 +1,4 @@
+import {applyProUI} from './pro-ui.js';
 import {passwordRules,passwordRuleMessage} from '../auth.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readProInviteLink(href){
@@ -6,7 +7,7 @@ export function readProInviteLink(href){
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
 function btn(text,fn,cls='btn outline'){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;}
-function shell(root,title){const pad=el('div',undefined,'pad');pad.append(el('h1',title,'h1'));root.replaceChildren(pad);return pad;}
+function shell(root,title){const pad=el('div',undefined,'pad pro-entry pro-invite');applyProUI(pad);pad.append(el('h1',title,'h1'));root.replaceChildren(pad);return pad;}
 function route(brand){const url=new URL(location.href);url.hash='';url.search='';if(brand)url.searchParams.set('pro',brand);else url.searchParams.set('proSkipInvites','1');location.replace(url.href);}
 export function mountProInvites(root,data,rows,requested){
  const pad=shell(root,'Invitaciones a Temporu Pro'),status=el('p','','sub');
@@ -15,7 +16,7 @@ export function mountProInvites(root,data,rows,requested){
  if(!list.length)pad.append(el('p','No hay una invitación disponible para esta cuenta. Comprueba el correo o pide un enlace nuevo.','sub'));
  let busy=false;
  for(const r of list){
-  const card=el('div',undefined,'hcard');card.append(el('h2',r.brand_name,'h2'),el('p',r.role_name==='general_manager'?'Gerencia general':'Administración · '+r.local_name,'sub'));
+  const card=el('div',undefined,'hcard pro-card');card.append(el('h2',r.brand_name,'h2'),el('p',r.role_name==='general_manager'?'Gerencia general':'Administración · '+r.local_name,'sub'));
   const accept=btn('Aceptar invitación',async()=>{
    if(busy)return;busy=true;accept.disabled=true;
    try{const id=await data.proAcceptInvite(r.id);route(id);}catch(e){status.textContent=e.message||'No se confirmó la invitación.';busy=false;accept.disabled=false;}
@@ -33,7 +34,7 @@ export async function mountProTokenSetup(root,data,link){
    const available=await data.proMyInvites();if(!available.some(x=>x.id===link.id)){status.textContent='La invitación ya no está disponible.';return;}
   }catch(e){status.textContent=e.message;launch.disabled=false;return;}
   launch.remove();
-  const form=el('form'),first=el('input'),second=el('input');
+  const form=el('form',undefined,'pro-form'),first=el('input'),second=el('input');
   first.type=second.type='password';first.autocomplete=second.autocomplete='new-password';
   first.required=second.required=true;first.minLength=second.minLength=8;first.maxLength=second.maxLength=72;
   first.placeholder='Tu contraseña';second.placeholder='Repite tu contraseña';

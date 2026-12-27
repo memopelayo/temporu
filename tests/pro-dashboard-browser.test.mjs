@@ -8,8 +8,8 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stale responses',async()=>{
  const server=createServer(async(req,res)=>{
   try{
-   if(req.url.startsWith('/app/js/')){res.setHeader('Content-Type','text/javascript');res.end(await readFile(new URL('..'+req.url,import.meta.url)));}
-   else{res.setHeader('Content-Type','text/html');res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><main id="app"></main>');}
+   if(req.url.startsWith('/app/js/')||req.url==='/app/styles.css'){res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('..'+req.url,import.meta.url)));}
+   else{res.setHeader('Content-Type','text/html');res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app/styles.css"><main id="app"></main>');}
   }catch{res.statusCode=404;res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -17,6 +17,7 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
  try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+  const visual=async label=>{if(process.env.GITHUB_ACTIONS==='true'){const bytes=await page.screenshot({type:'jpeg',quality:50,animations:'disabled'});console.log('PRO_VISUAL_'+label+'='+bytes.toString('base64'));}};
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(async()=>{
    const {mountProDashboard,mountProEntry}=await import('/app/js/team/pro-dashboard.js');
@@ -47,6 +48,13 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByRole('heading',{name:'Resumen global'}).waitFor();
   await page.getByText('Valor de citas confirmadas',{exact:true}).waitFor();
   assert.equal(await page.getByText('$850',{exact:true}).count(),1);
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.pro-kpis')).display==='grid');
+  assert.equal(await page.getByRole('button',{name:'Ejecutiva'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.pro-kpis').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.setViewportSize({width:1280,height:900});
+  await visual('OWNER_DESKTOP');
+  await page.setViewportSize({width:390,height:844});
   assert.equal(await page.getByText('Por sucursal',{exact:true}).count(),1);
   await page.getByLabel('Sucursal').selectOption('local');
   await page.getByText('$350',{exact:true}).first().waitFor();
@@ -63,7 +71,12 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.evaluate(()=>mount('general_manager',['appointments','statistics'],false,false));
   await page.getByRole('heading',{name:'Gerencia general'}).waitFor();
   await page.getByText('Citas confirmadas hoy',{exact:true}).waitFor();
+  await page.getByText('Citas con horario transcurrido',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Periodo').isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Operativa'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.pro-kpis').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),3);
   await page.getByRole('button',{name:'Ejecutiva'}).click();
+  assert.equal(await page.getByLabel('Periodo').isVisible(),true);
   await page.getByText('Citas confirmadas',{exact:true}).waitFor();
   assert.equal(await page.getByText('Valor de citas confirmadas',{exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:'Descargar reporte CSV'}).count(),0);
@@ -85,6 +98,8 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByRole('heading',{name:'Tu sucursal'}).waitFor();
   await page.getByText('Citas confirmadas hoy',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Sucursal').isVisible(),false);
+  assert.equal(await page.getByLabel('Periodo').isVisible(),false);
+  await visual('LOCAL_MOBILE');
   assert.equal(await page.getByRole('button',{name:'Abrir Principal'}).count(),0);
   assert.equal(await page.evaluate(()=>calls[0].p_local),'local');
   await page.getByRole('button',{name:'Ejecutiva'}).click();
@@ -99,7 +114,19 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.evaluate(()=>mount('local_admin',['appointments'],false,false));
   await page.getByText('El dueño todavía no te ha autorizado a consultar estadísticas.').waitFor();
   assert.equal(await page.evaluate(()=>calls.length),0);
-  await page.evaluate(()=>invalid());
+  await page.setViewportSize({width:1280,height:900});
+  await page.evaluate(()=>{document.body.classList.add('owner');document.querySelector('#app').classList.add('app');invalid();});
   await page.getByText('No tienes acceso a esta marca.').waitFor();
+  assert.equal(await page.locator('#app').evaluate(e=>Math.round(e.getBoundingClientRect().left)),0);
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(async()=>{
+   const {mountProAccess}=await import('/app/js/team/pro-access.js');const root=document.querySelector('#app');
+   root.replaceChildren();mountProAccess(root,{proListAccess:async()=>[],proListInvites:async()=>[{id:'invite',email:'qa@example.invalid',local_id:'local',status:'pending',permissions:['statistics']}],proLocations:async()=>[{local_id:'local',name:'Centro'}]},'brand');
+  });
+  await page.getByText('Sin administradores activos; hay invitaciones pendientes.').waitFor();
+  const pending=page.locator('.pro-card').filter({hasText:'qa@example.invalid'});
+  assert.equal(await pending.getByText('Pendiente de aceptación').count(),1);
+  assert.equal(await pending.getByText('Estadísticas',{exact:true}).count(),1);
+  assert.equal(await page.getByLabel('Importes financieros').isDisabled(),true);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });

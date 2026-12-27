@@ -1,3 +1,4 @@
+import {applyProUI} from './pro-ui.js';
 import {mountAdmin} from './panel.js';
 import {mountProAccess} from './pro-access.js';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
@@ -27,7 +28,7 @@ function range(period){
 }
 function sum(rows,key){return rows.reduce((n,x)=>n+Number(x[key]||0),0);}
 function stat(label,value){
-  const box=el('div',null,'hcard');box.append(el('p',label,'sub'),el('h2',value));return box;
+  const box=el('div',null,'hcard pro-kpi'+(label==='Valor de citas confirmadas'?' pro-kpi--value':''));box.append(el('p',label,'sub'),el('h2',value));return box;
 }
 function occupancy(rows){
   const capacity=rows.reduce((n,r)=>n+Number(r.today_occupancy?.availableMinutes||0),0);
@@ -35,7 +36,7 @@ function occupancy(rows){
   return {capacity,reserved,pct:capacity?Math.round(100*reserved/capacity):null};
 }
 function bar(value,max){
-  const meter=el('progress');meter.max=Math.max(1,max);meter.value=Math.max(0,value);meter.style.width='100%';meter.style.accentColor='#204334';return meter;
+  const meter=el('progress');meter.max=Math.max(1,max);meter.value=Math.max(0,value);meter.style.width='100%';meter.style.accentColor='var(--forest,#1B4332)';return meter;
 }
 function csvCell(value){
   let s=String(value??'');if(/^[\s\u0000-\u001f]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';
@@ -52,7 +53,7 @@ function download(report){
   const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='Temporu-Pro-'+report.from+'-'+report.to+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export function mountProEntry(root,data,scope,requested,userId){
-  const pad=el('div',null,'pad');root.replaceChildren(pad);
+  const pad=el('div',null,'pad pro-entry');root.replaceChildren(pad);applyProUI(pad);
   pad.append(el('h1','Temporu Pro','h1'));
   const brands=[...new Set(scope.map(r=>r.brand_id))];
   const target=requested&&brands.includes(requested)?requested:!requested&&brands.length===1?brands[0]:null;
@@ -85,20 +86,21 @@ function openLocal(brand,local){
   const url=new URL(location.href);url.searchParams.set('pro',brand);url.searchParams.set('proLocal',local);url.searchParams.delete('n');url.searchParams.delete('team');location.assign(url.href);
 }
 export function mountProDashboard(root,data,scope){
+  applyProUI(root,'pro-dashboard');
   const member=scope[0];if(!member){root.textContent='No tienes acceso a esta marca.';return;}
   const brand=member.brand_id,localOnly=member.role_name==='local_admin',isOwner=member.role_name==='owner';
   const allowed=member.permissions||[];
   const title=isOwner?'Resumen global':member.role_name==='general_manager'?'Gerencia general':'Tu sucursal';
-  root.replaceChildren(el('h1',title,'h1'));
-  if(isOwner&&new URL(location.href).searchParams.has('pro'))root.append(button('Volver a mi agenda',()=>location.assign('/app/?n='+encodeURIComponent(scope.find(x=>x.local_id===brand)?.slug||''))));
-  if(!isOwner)root.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
+  const heading=el('div',null,'pro-heading');heading.append(el('h1',title,'h1 pro-entry-title'));root.replaceChildren(heading);
+  if(isOwner&&new URL(location.href).searchParams.has('pro'))heading.append(button('Volver a mi agenda',()=>location.assign('/app/?n='+encodeURIComponent(scope.find(x=>x.local_id===brand)?.slug||''))));
+  if(!isOwner)heading.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
   if(isOwner){
     const access=el('details');access.append(el('summary','Administradores y permisos'));
     const section=el('section');access.append(section);root.append(access);
     access.addEventListener('toggle',()=>{if(access.open&&!section.childNodes.length)mountProAccess(section,data,brand);});
   } else {
     const locals=scope.filter(canOperate);
-    if(locals.length){root.append(el('h2','Operar sucursales','h2'));for(const row of locals)root.append(button('Abrir '+(row.local_name||'sucursal'),()=>openLocal(brand,row.local_id)));}
+    if(locals.length){root.append(el('h2','Operar sucursales','pro-section'));const ops=el('div',null,'pro-ops');for(const row of locals)ops.append(button('Abrir '+(row.local_name||'sucursal'),()=>openLocal(brand,row.local_id)));root.append(ops);}
   }
   if(!allowed.includes('statistics')){root.append(el('p','El dueño todavía no te ha autorizado a consultar estadísticas.','sub'));return;}
   let mode=isOwner?'executive':'operational',local=localOnly?member.local_id:null;
@@ -108,16 +110,27 @@ export function mountProDashboard(root,data,scope){
     const opt=el('option',t);opt.value=v;period.append(opt);
   }
   period.value=isOwner?'month':'today';
-  const dates=el('div',null,'row');dates.hidden=true;
+  const dates=el('div',null,'pro-dates');dates.hidden=true;
   const from=el('input'),to=el('input');from.type=to.type='date';from.setAttribute('aria-label','Desde');to.setAttribute('aria-label','Hasta');
-  [from.value,to.value]=range(period.value);dates.append(from,to,button('Aplicar',refresh));
-  const controls=el('div',null,'btn-row');
-  controls.append(button('Ejecutiva',()=>{mode='executive';period.value='month';dates.hidden=true;refresh();}),button('Operativa',()=>{mode='operational';period.value='today';dates.hidden=true;refresh();}));
+  const field=(label,control)=>{const wrapper=el('label',label,'pro-field');wrapper.append(control);return wrapper;};
+  [from.value,to.value]=range(period.value);dates.append(field('Desde',from),field('Hasta',to),button('Aplicar',refresh));
+  const controls=el('div',null,'segm pro-modes');controls.setAttribute('role','group');controls.setAttribute('aria-label','Vista del resumen');
+  const executive=button('Ejecutiva',()=>setMode('executive'),'');const operational=button('Operativa',()=>setMode('operational'),'');
+  controls.append(executive,operational);
+  const filters=el('div',null,'pro-filters'),localField=field('Sucursal',select),periodField=field('Periodo',period);
+  localField.hidden=localOnly;filters.append(localField,periodField);
+  function syncMode(){
+    executive.setAttribute('aria-pressed',String(mode==='executive'));operational.setAttribute('aria-pressed',String(mode==='operational'));
+    periodField.hidden=mode==='operational';period.hidden=mode==='operational';filters.hidden=localOnly&&mode==='operational';
+    dates.hidden=mode==='operational'||period.value!=='custom';
+  }
+  function setMode(next){if(mode===next)return;mode=next;period.value=next==='executive'?'month':'today';syncMode();refresh();}
+  syncMode();
   const status=el('p',null,'sub');status.setAttribute('role','status');const content=el('div');
-  root.append(controls,select,period,dates,status,content);
+  root.append(controls,filters,dates,status,content);
   let sequence=0, locationsKnown=false;
   select.addEventListener('change',()=>{local=select.value||null;refresh();});
-  period.addEventListener('change',()=>{dates.hidden=period.value!=='custom';if(dates.hidden)refresh();});
+  period.addEventListener('change',()=>{if(mode!=='executive')return;syncMode();if(dates.hidden)refresh();});
   function args(exporting=false){
     const [start,end]=period.value==='custom'?[from.value,to.value]:range(period.value);
     return {p_brand:brand,p_local:local,p_from:start,p_to:end,p_export:exporting};
@@ -139,17 +152,20 @@ export function mountProDashboard(root,data,scope){
   function renderReport(report){
     const rows=report.locations;
     content.append(el('p',mode==='operational'?'Operación de hoy · '+report.today:report.from+' a '+report.to,'sub'));
+    const kpis=el('div',null,'pro-grid pro-kpis');content.append(kpis);
     if(mode==='operational'){
       const oc=occupancy(rows);
-      content.append(stat('Citas confirmadas hoy',num.format(sum(rows,'today_confirmed'))),stat('Horario transcurrido',num.format(sum(rows,'today_elapsed'))),stat('Citas por transcurrir',num.format(sum(rows,'today_upcoming'))),stat('Canceladas hoy',num.format(sum(rows,'today_cancelled'))),stat('Ocupación prevista hoy',oc.pct===null?'Sin capacidad':oc.pct+'%'));
+      kpis.append(stat('Citas confirmadas hoy',num.format(sum(rows,'today_confirmed'))),stat('Citas con horario transcurrido',num.format(sum(rows,'today_elapsed'))),stat('Citas por transcurrir',num.format(sum(rows,'today_upcoming'))),stat('Canceladas hoy',num.format(sum(rows,'today_cancelled'))),stat('Ocupación prevista hoy',oc.pct===null?'Sin capacidad':oc.pct+'%'));
     } else {
-      if(report.finance){const count=sum(rows,'confirmed'),value=sum(rows,'value');content.append(stat('Valor de citas confirmadas',money.format(value)),stat('Ticket promedio reservado',count?money.format(value/count):'—'));}
+      if(report.finance){const count=sum(rows,'confirmed'),value=sum(rows,'value');kpis.append(stat('Valor de citas confirmadas',money.format(value)),stat('Ticket promedio reservado',count?money.format(value/count):'—'));}
       const count=sum(rows,'confirmed'),previous=sum(rows,'previous_count');
-      content.append(stat('Citas confirmadas',num.format(count)),stat('Canceladas',num.format(sum(rows,'cancelled'))),stat('Profesionales activos',num.format(sum(rows,'professionals'))),stat('Cambio frente al periodo anterior',previous?Math.round((count-previous)*100/previous)+'%':'Sin comparación'));
+      kpis.append(stat('Citas confirmadas',num.format(count)),stat('Canceladas',num.format(sum(rows,'cancelled'))),stat('Profesionales activos',num.format(sum(rows,'professionals'))),stat('Cambio frente al periodo anterior',previous?Math.round((count-previous)*100/previous)+'%':'Sin comparación'));
     }
-    content.append(el('h2','Por sucursal','h1'));
+    content.append(el('h2','Por sucursal','pro-section'));
+    const locationGrid=el('div',null,'pro-grid pro-locations-grid');content.append(locationGrid);
+    if(!rows.length)locationGrid.append(el('p','No hay sucursales disponibles para este resumen.','sub'));
     for(const r of rows){
-      const card=el('div',null,'hcard');card.append(el('h3',r.name));
+      const card=el('div',null,'hcard pro-card');card.append(el('h3',r.name));
       if(mode==='operational'){
         const oc=occupancy([r]);card.append(el('p',r.today_confirmed+' confirmadas · '+r.today_upcoming+' por transcurrir · '+r.today_cancelled+' canceladas','sub'));
         card.append(el('p','Ocupación de hoy: '+(oc.pct===null?'Sin capacidad':oc.pct+'%'),'sub'));
@@ -158,13 +174,15 @@ export function mountProDashboard(root,data,scope){
         card.append(el('p',r.confirmed+' confirmadas · '+r.cancelled+' canceladas','sub'),bar(r.confirmed,Math.max(1,...rows.map(x=>Number(x.confirmed)))));
         if(report.finance)card.append(el('p',money.format(r.value)));
       }
-      content.append(card);
+      locationGrid.append(card);
     }
     if(mode==='executive'){
-      content.append(el('h2','Evolución mensual','h1'));
+      content.append(el('h2','Evolución mensual','pro-section'));
+      const trendGrid=el('div',null,'pro-grid pro-trend-grid');content.append(trendGrid);
+      if(!report.trend.length)trendGrid.append(el('p','No hay citas confirmadas en el periodo.','sub'));
       const names=new Map(rows.map(r=>[r.id,r.name]));
       const max=Math.max(1,...report.trend.map(r=>Number(r.confirmed)));
-      for(const r of report.trend){const card=el('div',null,'hcard');card.append(el('p',r.period_month.slice(0,7)+' · '+names.get(r.business_id)),el('p',num.format(r.confirmed)+' citas'+(report.finance?' · '+money.format(r.value):''),'sub'),bar(r.confirmed,max));content.append(card);}
+      for(const r of report.trend){const card=el('div',null,'hcard');card.append(el('p',r.period_month.slice(0,7)+' · '+names.get(r.business_id)),el('p',num.format(r.confirmed)+' citas'+(report.finance?' · '+money.format(r.value):''),'sub'),bar(r.confirmed,max));trendGrid.append(card);}
       for(const [kind,label] of [['staff','Profesionales'],['service','Servicios']]){
         const details=el('details');details.append(el('summary',label));
         for(const r of report.breakdown.filter(x=>x.kind===kind)){details.append(el('p',names.get(r.business_id)+' · '+r.label+' · '+r.confirmed+' citas'+(report.finance?' · '+money.format(r.value):''),'sub'));}

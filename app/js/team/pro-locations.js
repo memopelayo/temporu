@@ -1,3 +1,4 @@
+import {applyProUI} from './pro-ui.js';
 // Owner-only location management. All writes are validated in the database.
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -11,6 +12,7 @@ function link(text, href) {
   return node;
 }
 export async function mountProLocations(root, data, businessId) {
+  applyProUI(root,'pro-locations');
   root.textContent = 'Cargando sucursales…';
   try {
     const scope = await data.proScope();
@@ -21,20 +23,21 @@ export async function mountProLocations(root, data, businessId) {
     if (!root.isConnected) return;
     if (!rows.length) throw new Error('El plan Pro no está disponible.');
     const primary = rows.find(row => row.slot === 1);
-    root.replaceChildren(element('h1','Sucursales','h1'), element('p',rows.length+' de '+primary.capacity+' incluidas','sub'));
+    root.replaceChildren(element('h1','Sucursales','h1'), element('p',rows.length+' de '+primary.capacity+' sucursales contratadas','sub'));
     root.append(link('Ver página de la marca', '/negocios/'+primary.slug));
+    const grid=element('div',null,'pro-grid pro-locations-grid');root.append(grid);
     for (const row of rows) {
-      const card = element('div',null,'hcard');
+      const card = element('div',null,'hcard pro-card');
       card.append(element('h3',row.name), element('p',row.address||'Sin dirección','sub'));
       const local = row.slot === 1 ? 'principal' : row.slug.slice(primary.slug.length+1);
       card.append(link('Abrir agenda','/app/?n='+encodeURIComponent(row.slug)),link('Ver liga pública','/negocios/'+primary.slug+'/'+local));
-      root.append(card);
+      grid.append(card);
     }
     if (rows.length >= primary.capacity) return;
-    const form = element('form',null,'hcard');
+    const form = element('form',null,'hcard pro-form');
     form.append(element('h3','Nueva sucursal'));
     function field(label, name, required, max) {
-      const wrapper = element('label',label);
+      const wrapper = element('label',label,'pro-field');
       const input = element('input');
       input.name=name; input.required=required; input.maxLength=max;
       wrapper.append(input); form.append(wrapper); return input;
@@ -44,7 +47,7 @@ export async function mountProLocations(root, data, businessId) {
     slug.pattern='[a-z0-9]+(-[a-z0-9]+)*'; slug.placeholder='centro';
     field('Dirección','address',false,300);
     const phone=field('WhatsApp (solo números)','whatsapp',false,15); phone.inputMode='tel';
-    const label=element('label','Copiar servicios y horarios');
+    const label=element('label','Copiar servicios y horarios','pro-field');
     const select=element('select');select.name='copy';
     const empty=element('option','Empezar sin servicios');empty.value='';select.append(empty);
     for (const row of rows) {const opt=element('option',row.name);opt.value=row.local_id;select.append(opt);}

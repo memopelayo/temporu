@@ -1,0 +1,58 @@
+/* Temporu Pro only. Reuse Bosque & Coral tokens from styles.css; no Solo/Team overrides. */
+.pro-ui { min-width:0; color:var(--ink,#162A22); }
+.pro-ui .pro-form,.pro-ui .pro-field,.pro-ui .pro-actions { display:grid; gap:10px; min-width:0; }
+.pro-ui .pro-field { gap:5px; font-size:14px; font-weight:600; }
+.pro-ui :is(input:not([type=checkbox]):not([type=radio]),select) { display:block; width:100%; min-width:0; min-height:46px; padding:10px 12px; border:1px solid var(--line,#E6E4DF); border-radius:12px; background:var(--paper,#fff); font:inherit; color:inherit; }
+.pro-ui :is(input,select,button,a,summary):focus-visible { outline:2px solid var(--forest,#1B4332); outline-offset:3px; }
+.pro-ui .pro-check { display:flex; align-items:center; gap:10px; min-height:44px; font-size:14px; }
+.pro-ui .pro-check input { width:20px; height:20px; flex:none; accent-color:var(--forest,#1B4332); }
+.pro-ui .pro-check:has(input:disabled) { opacity:.65; }
+.pro-ui .pro-card { display:grid; gap:10px; min-width:0; overflow-wrap:anywhere; }
+.pro-ui .pro-card > .sub,.pro-ui .pro-card > .h2 { margin-top:0; }
+.pro-ui .pro-card .btn { margin:0; }
+.pro-ui .pro-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:12px 0 20px; }
+.pro-ui .pro-grid > .hcard { margin:0; min-width:0; }
+.pro-ui .pro-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pro-ui .pro-kpi { display:flex; flex-direction:column; justify-content:space-between; gap:8px; min-height:100px; overflow-wrap:anywhere; }
+.pro-ui .pro-kpi .sub { margin:0; }
+.pro-ui .pro-kpi h2 { font-size:clamp(19px,5vw,28px); font-weight:700; line-height:1.2; }
+.pro-ui .pro-kpi--value { grid-column:1/-1; }
+.pro-ui .pro-kpi--value h2 { font-size:clamp(25px,7vw,34px); }
+.pro-ui .pro-section { font-size:19px; font-weight:700; margin-top:20px; }
+.pro-ui .pro-filters { display:grid; gap:10px; margin:14px 0; }
+.pro-ui .pro-dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.pro-ui .pro-dates .btn { grid-column:1/-1; }
+.pro-ui .pro-modes { display:flex; margin:18px 0 12px; }
+.pro-ui .pro-modes button { flex:1; min-height:44px; font-weight:600; }
+.pro-ui .pro-modes button[aria-pressed=true] { color:var(--forest,#1B4332); background:var(--paper,#fff); box-shadow:0 1px 2px #162a221f; }
+.pro-ui .pro-heading { display:flex; flex-wrap:wrap; align-items:center; gap:10px; justify-content:space-between; }
+.pro-ui .pro-heading .btn { width:auto; min-height:44px; font-size:14px; }
+.pro-ui .pro-entry-title { margin:0; }
+.pro-ui details { margin:16px 0; border:1px solid var(--line,#E6E4DF); border-radius:14px; padding:12px; background:var(--paper,#fff); }
+.pro-ui details summary { cursor:pointer; font-weight:600; min-height:44px; display:list-item; padding:12px 0; }
+.pro-ui .pro-pending { color:var(--muted,#5A5E5B); font-size:13px; }
+.pro-ui .pro-ops { display:grid; gap:8px; margin:12px 0; }
+.pro-ui.pro-access,.pro-ui .pro-access { display:grid; gap:12px; min-width:0; }
+.pro-ui.pro-access form,.pro-ui .pro-access form { padding:12px; background:var(--soft2,#F7F4EE); border-radius:12px; }
+.pro-ui.pro-access h3,.pro-ui .pro-access h3 { font-size:16px; }
+.pro-ui .pro-invite .pro-actions { margin-top:10px; }
+.pro-ui .pro-note { margin:10px 0; font-size:14px; color:var(--muted,#5A5E5B); }
+@media (min-width:620px) {
+  .pro-ui .pro-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .pro-ui .pro-kpi--value { grid-column:auto; }
+  .pro-ui .pro-locations-grid,.pro-ui .pro-trend-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pro-ui .pro-filters,.pro-ui .pro-ops { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pro-ui .pro-actions { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+  .pro-ui .pro-dates { grid-template-columns:repeat(2,minmax(0,1fr)) auto; align-items:end; }
+  .pro-ui .pro-dates .btn { grid-column:auto; }
+}
+@media (min-width:900px) {
+  /* Standalone delegated Pro entry has no sidebar; never apply to an existing owner nav. */
+  body.owner:has(#app > .pro-entry):not(:has(.ownernav)) #app { margin-left:0; }
+  body.owner #app > .pro-entry { width:100%; max-width:1000px; margin:0 auto; padding:24px 32px; }
+}
+@media (max-width:370px) {
+  .pro-ui .pro-kpis { grid-template-columns:minmax(0,1fr); }
+}
+
+.pro-ui [hidden] { display:none !important; }
