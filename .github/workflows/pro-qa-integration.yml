@@ -1,7 +1,7 @@
 name: Temporu Pro isolated integration
 on:
   push:
-    branches: [desarrollo/pro, desarrollo/pro-integracion-grok, revision/pro-visual-20261227]
+    branches: [desarrollo/pro, desarrollo/pro-integracion-grok]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   integration:
-    if: github.repository == 'memopelayo/temporu' && (github.ref == 'refs/heads/desarrollo/pro' || github.ref == 'refs/heads/desarrollo/pro-integracion-grok' || github.ref == 'refs/heads/revision/pro-visual-20261227')
+    if: github.repository == 'memopelayo/temporu' && (github.ref == 'refs/heads/desarrollo/pro' || github.ref == 'refs/heads/desarrollo/pro-integracion-grok')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
