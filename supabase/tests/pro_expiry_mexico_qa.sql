@@ -1,0 +1,20 @@
+begin;
+set local time zone 'Pacific/Kiritimati';
+do $t$ declare b uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); l uuid; s text:='qa-expiry-'||left(replace(b::text,'-',''),12); d date:=public.city_today(); n int; begin
+if current_date=d then perform set_config('TimeZone','Etc/GMT+12',true);end if;
+if current_date=d then raise exception 'test needs a server date different from Mexico';end if;
+insert into auth.users(id,email,email_confirmed_at) values(o,o||'@example.invalid',now());
+insert into public.businesses(id,slug,name,giro_id,hours,plan,plan_status,plan_expires_at) values(b,s,'QA expiry fixture','barberia',(select jsonb_agg(jsonb_build_object('dow',i,'open','09:00','close','19:00','closed',false) order by i) from generate_series(0,6)i),'pro','activo',d);
+insert into public.business_members(business_id,user_id,role) values(b,o,'owner');
+perform public.pro_activate(b,2::smallint);
+perform set_config('request.jwt.claim.sub',o::text,true);
+l:=public.pro_create_location(b,'QA expiry child','centro','','',null);
+select count(*) into n from public.pro_public_locations(s);
+if n<>2 then raise exception 'expiry day prematurely hidden: %',n;end if;
+update public.businesses set plan_expires_at=d-1 where id=l;
+if (select count(*) from public.pro_public_locations(s))<>2 or (select plan_expires_at from public.businesses where id=l) is distinct from d then raise exception 'child did not inherit root expiry';end if;
+update public.businesses set plan_expires_at=d-1 where id=b;
+if exists(select 1 from public.pro_public_locations(s)) then raise exception 'expired brand still visible';end if;
+end $t$;
+select '3 timezone boundary checks passed' as result;
+rollback;
