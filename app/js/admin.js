@@ -20,6 +20,7 @@ import { clientBookUrl, ownerAgendaUrl } from './paths.js';
 import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
 import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js';
 import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js';
+import { readPermissionPicker } from './admin-permissions.js';
 
 import { mountCommercialMaster } from './team/pro-commercial.js';
 
@@ -59,6 +60,7 @@ function blank() {
     staff: [{ name: '' }],
     onboarding: onboardingDefaults(),
     address: '',
+    whatsapp: '',
     lat: null,
     lng: null,
     plan: 'solo',
@@ -84,6 +86,8 @@ function capture() {
     if (slug) alta.slug = slug.value;
     const addr = document.getElementById('place-address');
     if (addr) alta.address = addr.value.trim();
+    const wa = document.getElementById('biz-wa');
+    if (wa) alta.whatsapp = wa.value;
     alta.hours = readHours(alta.hours);
   }
   if (alta.step === 3) {
@@ -108,6 +112,7 @@ function capture() {
     }
     const attends=document.getElementById('team-owner-attends');
     if(attends) alta.onboarding.ownerAttends=attends.checked;
+    if (document.querySelector('[data-perm-list="alta"]')) alta.onboarding.adminPermissions = readPermissionPicker(document.getElementById('app'));
   }
 }
 
@@ -163,6 +168,13 @@ function renderNegocio() {
     + '<input id="biz-slug" data-testid="biz-slug" maxlength="40" autocapitalize="off" value="' + esc(alta.slug) + '" placeholder="navaja-norte"></div></div>'
     + '</div>'
     + placeEditorHtml(alta)
+    + '<div class="form"><div class="f"><label for="biz-wa"><i>WhatsApp</i> del negocio</label><div class="inp"><span class="pre">+52</span>'
+    + '<input id="biz-wa" data-testid="biz-wa" inputmode="numeric" maxlength="10" value="' + esc(alta.whatsapp || '') + '" placeholder="222 000 0000"></div></div>'
+    + '<p class="helper">10 dígitos. No se manda código por <i>WhatsApp</i>. Sirve para que el cliente avise al negocio.</p>'
+    + (String(alta.whatsapp || '').replace(/\D/g, '').length === 10
+      ? '<a class="btn outline sm" data-testid="try-wa" href="https://wa.me/52' + String(alta.whatsapp).replace(/\D/g, '') + '" target="_blank" rel="noopener">Probar número</a>'
+      : '')
+    + '</div>'
     + hoursEditor(alta.hours)
     + '<p class="err" id="err" hidden></p>'
     + '</div></div>'
@@ -191,15 +203,31 @@ function renderServicios() {
     + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
 }
 
+function agendaCount() {
+  if (alta.plan === 'solo') return 1;
+  const named = (alta.staff || []).filter((s) => String(s.name || '').trim()).length;
+  return named + (alta.onboarding.ownerAttends ? 1 : 0);
+}
+
 function renderEquipo() {
   const g = giro();
   const solo=alta.plan==='solo';
-  const rows = solo?'':alta.staff.map(s=>'<div class="hcard" data-person><div class="row"><div class="ibox">'+ic('user',18)+'</div><div class="t"><input data-f="name" aria-label="Nombre" maxlength="40" value="'+esc(s.name)+'" placeholder="Nombre" style="width:100%;border:0;background:transparent"></div><button type="button" class="xbtn" data-rm-person aria-label="Quitar">'+ic('x',16)+'</button></div>'+specialtyPicker(s.role,g.defaultStaffRole)+'</div>').join('');
+  const max = getPlan(alta.plan).maxStaff;
+  const used = agendaCount();
+  const left = Number.isFinite(max) ? Math.max(0, max - used) : Infinity;
+  const rows = solo?'':alta.staff.map(s=>'<div class="hcard" data-person><div class="row"><div class="ibox">'+ic('user',18)+'</div><div class="t"><input data-f="name" aria-label="Nombre" maxlength="40" value="'+esc(s.name)+'" placeholder="Nombre" style="width:100%;border:0;background:transparent"></div><button type="button" class="xbtn" data-rm-person aria-label="Quitar">'+ic('x',16)+'</button></div>'+specialtyPicker(s.role,g.defaultStaffRole,g.id)+'</div>').join('');
+  const cupo = Number.isFinite(max)
+    ? '<p class="note" data-testid="staff-quota">Este plan admite hasta ' + max + ' ' + (max === 1 ? 'persona' : 'personas') + ' en la agenda. '
+      + (left === 0 ? 'Ya no quedan lugares.' : ('Quedan ' + left + (left === 1 ? ' lugar.' : ' lugares.')))
+      + (alta.onboarding.ownerAttends ? ' Si el dueño también atiende, cuenta como 1.' : ' El dueño que no atiende y el administrador no cuentan.')
+      + '</p>'
+    : '';
   return flowTop() + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 5 de ' + STEPS + '</div>'
     + '<h1 class="h1" style="margin-top:8px">' + 'Configura tu equipo</h1>'
-    + renderTeamFields(alta.onboarding, g.defaultStaffRole, data.kind === 'supabase',solo)
+    + cupo
+    + renderTeamFields(alta.onboarding, g.defaultStaffRole, data.kind === 'supabase',solo,g.id)
     + '<div class="list" style="margin-top:14px">' + rows + '</div>'
-    + (solo?'':'<button type="button" class="btn outline" data-add-person style="margin-top:10px">' + ic('plus', 18) + 'Agregar persona</button>')
+    + (solo?'':'<button type="button" class="btn outline" data-add-person style="margin-top:10px"' + (left <= 0 ? ' disabled' : '') + '>' + ic('plus', 18) + 'Agregar persona</button>')
     + '<p class="err" id="err" hidden></p></div></div>'
     + '<div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1">Continuar ' + ic('arrow-right', 18) + '</button></div>';
 }
@@ -242,6 +270,16 @@ function linkCard(kicker, url, copyId, shareHref, shareId) {
     + '</div></div>';
 }
 
+function inviteNoteHtml(mail) {
+  if (mail && mail.sent) {
+    return '<p class="note" data-testid="invite-note">Se envió la invitación al administrador. También puedes copiar la liga desde Administradores y permisos.</p>';
+  }
+  if (mail && mail.reason === 'not_configured') {
+    return '<p class="note" data-testid="invite-note">La invitación quedó registrada. El envío de correo está desactivado en este servidor; el dueño puede copiar la liga en Ajustes.</p>';
+  }
+  return '<p class="note" data-testid="invite-note">La invitación del administrador quedó registrada. Si el correo no salió, el dueño puede reenviarla o copiar la liga en Ajustes → Administradores y permisos.</p>';
+}
+
 function renderListo() {
   const b = alta.saved.business;
   const owner = ownerUrl(b.slug);
@@ -257,7 +295,7 @@ function renderListo() {
     + '</p>'
     + (client ? mailNoteHtml(alta.mail, client) : '')
     + (alta.mediaErrors?.length ? '<p class="note">El negocio se creó, pero no se pudo guardar: '+esc(alta.mediaErrors.join(', '))+'. El dueño puede subir estas imágenes en Configuración; no repitas el alta.</p>' : '')
-    + (client && alta.onboarding.management==='help' ? '<p class="note">La propuesta de administrador quedó guardada. El dueño puede confirmarla o descartarla en Ajustes → Administradores y permisos. Todavía no tiene acceso.</p>' : '')
+    + (client && alta.onboarding.management==='help' ? inviteNoteHtml(alta.inviteMail) : '')
     + linkCard('Liga del administrador', owner, 'copy-owner', shareO, 'share-owner')
     + linkCard('Liga para clientes', book, 'copy-booking', shareB, 'share-booking')
     + '<div class="btn-row">'
@@ -347,6 +385,9 @@ async function goNext() {
     if (!alta.name) { showErr('Escribe el nombre del negocio.'); return; }
     const slug = slugify(alta.slug || alta.name);
     if (!slug) { showErr('La liga solo puede llevar letras, números y guiones.'); return; }
+    const waDigits = String(alta.whatsapp || '').replace(/\D/g, '');
+    if (waDigits && waDigits.length !== 10) { showErr('El WhatsApp del negocio lleva 10 dígitos, o déjalo vacío.'); return; }
+    alta.whatsapp = waDigits;
     if (await data.slugTaken(slug)) {
     showErr(data.kind === 'supabase' ? 'Esa liga ya la usa otro negocio.' : 'Esa liga ya la usa otro negocio en este aparato.');
     return;
@@ -399,7 +440,7 @@ async function createTeamBusiness(team) {
       address: (alta.address || '').trim(),
       lat: alta.lat == null || alta.lat === '' ? null : Number(alta.lat),
       lng: alta.lng == null || alta.lng === '' ? null : Number(alta.lng),
-      whatsapp: '',
+      whatsapp: String(alta.whatsapp || '').replace(/\D/g, ''),
       hours: alta.hours,
       cancelHours: 2,
       plan: alta.plan,
@@ -455,12 +496,20 @@ async function createTeamBusiness(team) {
     }
   }
   if (alta.saved && alta.saved.logoWarning) toast(esc(alta.saved.logoWarning));
-  alta.mail = null;
+    alta.mail = null;
+  alta.inviteMail = null;
   if (data.kind === 'supabase' && clientAccount) {
     try {
       alta.mail = await data.sendResumen(alta.saved.business.id);
     } catch (err) {
-      alta.mail = { sent: false, reason: 'unavailable' };
+      alta.mail = { sent: false, reason: 'error' };
+    }
+    if (team.adminDraft && data.inviteAdminFromAlta) {
+      try {
+        alta.inviteMail = await data.inviteAdminFromAlta(alta.saved.business.id);
+      } catch (err) {
+        alta.inviteMail = { sent: false, reason: 'error' };
+      }
     }
   }
   alta.step = 6;
@@ -675,6 +724,9 @@ document.getElementById('app').addEventListener('click', (e) => {
   }
   if (t.hasAttribute('data-add-person') && alta) {
     capture();
+    const max = getPlan(alta.plan).maxStaff;
+    const used = agendaCount();
+    if (Number.isFinite(max) && used >= max) { showErr('Este plan ya no admite más personas en la agenda.'); return; }
     alta.staff.push({ name: '' });
     render();
     return;

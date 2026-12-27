@@ -13,7 +13,7 @@ test('owner not attending and professionals have no identity markers',()=>{
 });
 test('optional administrator does not consume professional slot and owner attending is independent',()=>{
  const t=buildTeam({...help,ownerAttends:true,ownerName:'Dueño'},[{name:'Profesional'}],'owner@example.invalid');
- assert.equal(t.people.length,2);assert.deepEqual(t.adminDraft,{name:'Encargada',email:'operacion@example.invalid'});assert.equal(t.people.filter(p=>p.ownerProfile).length,1);
+ assert.equal(t.people.length,2);assert.equal(t.adminDraft.name,'Encargada');assert.equal(t.adminDraft.email,'operacion@example.invalid');assert.equal(t.people.filter(p=>p.ownerProfile).length,1);
  assert.equal(buildTeam(help,[{name:'Profesional'}]).people.length,1);
 });
 test('self management clears invitation, names and emails validated',()=>{

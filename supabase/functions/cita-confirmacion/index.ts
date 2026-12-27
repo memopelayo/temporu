@@ -23,7 +23,7 @@ import { corsOk, json } from '../_shared/http.js';
 
 import { requestRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
 
-const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/;
+const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})?$/;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();

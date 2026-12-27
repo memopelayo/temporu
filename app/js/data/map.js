@@ -340,7 +340,7 @@ export function appointmentToRow(appt, businessId, idMap) {
     reminder_sent_at: appt.reminderSentAt || null,
     example: !!appt.example,
   };
-  if (!/^[A-Z0-9]{12}$/.test(row.code)) throw new Error('La cita no tiene un código válido.');
+  if (!/^[A-Z0-9]{6}(?:[A-Z0-9]{6})?$/.test(row.code)) throw new Error('La cita no tiene un código válido.');
   if (appt.staffId && appt.staffId !== 'any' && !row.staff_id) throw new Error('Falta la persona de la cita.');
   return row;
 }

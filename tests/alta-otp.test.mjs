@@ -95,6 +95,17 @@ test('Auth templates keep Brand A colors, Spanish subjects, and an unsplit OTP',
     assert.match(html, /#1B4332/);
     assert.match(html, /lang="es-MX"/);
   }
+  assert.match(confirm, /border-radius:10px/);
+  const mascots = {
+    confirm_signup: 'mascota-avisos-email.png',
+    recovery: 'mascota-maletin-email.png',
+    email_change: 'mascota-libro-email.png',
+    invite: 'mascota-cafe-email.png',
+  };
+  for (const [file, mascot] of Object.entries(mascots)) {
+    const html = readFileSync(new URL('../supabase/templates/' + file + '.html', import.meta.url), 'utf8');
+    assert.match(html, new RegExp(mascot.replace('.', '\\.')));
+  }
   const subjects = Object.fromEntries(mapping.templates.map((row) => [row.key, row.subject]));
   assert.equal(subjects.confirm_signup, 'Tu código de verificación de Temporu');
   assert.equal(subjects.recovery, 'Crea tu contraseña de Temporu');
@@ -105,7 +116,7 @@ test('alta scripts cache-bust the OTP module chain so a stale supabase adapter c
   const admin = readFileSync(new URL('../app/js/admin.js', import.meta.url), 'utf8');
   const dataIndex = readFileSync(new URL('../app/js/data/index.js', import.meta.url), 'utf8');
   const adapter = readFileSync(new URL('../app/js/data/supabase.js', import.meta.url), 'utf8');
-  assert.match(alta, /admin\.js\?v=20261227a/);
+  assert.match(alta, /admin\.js\?v=20261227b/);
   assert.match(admin, /alta-otp\.js\?v=20261227a/);
   assert.match(admin, /data\/index\.js\?v=20261227a/);
   assert.match(dataIndex, /supabase\.js\?v=20261227a/);

@@ -18,6 +18,9 @@ verify_jwt = true
 [functions.cita-confirmacion]
 verify_jwt = false
 
+[functions.admin-invite]
+verify_jwt = true
+
 # Candidate only: own explicit getUser verification; public endpoint reads active images only.
 [functions.business-media]
 verify_jwt = false

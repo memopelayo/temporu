@@ -217,8 +217,8 @@ export function createSupabaseAdapter(config) {
       body: { code: String(code || '').trim().toUpperCase() },
     });
     const parsed = await readFunction(data, error);
-    if (error && functionMissing(error, parsed)) return { sent: false, reason: 'not_configured' };
-    if (error || !parsed) return { sent: false, reason: 'not_configured' };
+    if (error && functionMissing(error, parsed)) return { sent: false, reason: 'unavailable' };
+    if (error || !parsed) return { sent: false, reason: 'error' };
     return { sent: !!parsed.sent, reason: parsed.reason || '' };
   }
 
@@ -374,6 +374,32 @@ export function createSupabaseAdapter(config) {
     return { sent: false, reason: parsed.reason || 'not_configured' };
   }
 
+  async function inviteAdminFromAlta(businessId) {
+    const client = await ensure();
+    const created = await client.rpc('team_master_invite_admin', { p_bid: businessId });
+    if (created.error) throw fail(created.error);
+    const invite = created.data || {};
+    const { data, error } = await client.functions.invoke('admin-invite', {
+      body: { businessId, inviteId: invite.id },
+    });
+    const parsed = await readFunction(data, error);
+    const link = invite.id ? ('invite:' + invite.id) : '';
+    if (error && functionMissing(error, parsed)) return { sent: false, reason: 'unavailable', invite, link };
+    if (error || !parsed) return { sent: false, reason: 'error', invite, link };
+    return { sent: !!parsed.sent, reason: parsed.reason || '', invite, link: parsed.link || link };
+  }
+
+  async function sendAdminInvite(businessId, inviteId) {
+    const client = await ensure();
+    const { data, error } = await client.functions.invoke('admin-invite', {
+      body: { businessId, inviteId },
+    });
+    const parsed = await readFunction(data, error);
+    if (error && functionMissing(error, parsed)) return { sent: false, reason: 'unavailable' };
+    if (error || !parsed) return { sent: false, reason: 'error' };
+    return { sent: !!parsed.sent, reason: parsed.reason || '', link: parsed.link || '' };
+  }
+
   async function setBusinessPlan(id, plan, status) {
     await requireUser();
     const client = await ensure();
@@ -444,6 +470,8 @@ export function createSupabaseAdapter(config) {
     isMaster,
     provisionClient,
     sendResumen,
+    inviteAdminFromAlta,
+    sendAdminInvite,
     setBusinessPlan,
     list,
     load,

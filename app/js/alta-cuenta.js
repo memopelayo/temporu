@@ -51,8 +51,12 @@ function renderEspera(email, timedOut) {
     + '<h1 class="h1" style="margin-top:8px">' + title + '</h1></div></div>'
     + '<p class="sub">' + body + '</p>'
     + '<form class="form" id="otp-form">'
-    + '<div class="f"><label for="otp-code">Código de 6 dígitos</label><div class="inp">'
-    + '<input id="otp-code" class="otp" data-testid="otp-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" enterkeyhint="done" aria-describedby="otp-help"></div></div>'
+    + '<div class="f"><label for="otp-code">Código de 6 dígitos</label>'
+    + '<div class="otp-boxes" data-otp-boxes>'
+    + '<span data-otp-box aria-hidden="true">-</span><span data-otp-box aria-hidden="true">-</span><span data-otp-box aria-hidden="true">-</span>'
+    + '<span data-otp-box aria-hidden="true">-</span><span data-otp-box aria-hidden="true">-</span><span data-otp-box aria-hidden="true">-</span>'
+    + '<input id="otp-code" class="otp otp-hidden" data-testid="otp-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" enterkeyhint="done" aria-describedby="otp-help">'
+    + '</div></div>'
     + '<p class="helper" id="otp-help">Son solo números. Puedes pegar el código completo.</p>'
     + '<p class="err" id="err" hidden></p>'
     + '<button type="submit" class="btn primary" data-testid="verify-otp">Confirmar código</button>'
@@ -74,6 +78,10 @@ export function mailNoteHtml(mail, email) {
     return '<p class="note" data-testid="mail-note">' + ic('check', 16) + '<span>Le mandamos el resumen a ' + esc(email)
       + '. Lleva la cuenta, las ligas y lo que quedó del negocio. Si aún no crea su contraseña, le llega otro correo de Temporu para hacerlo en su teléfono.</span></p>';
   }
-  return '<p class="note" data-testid="mail-note">' + ic('info', 16) + '<span>El resumen para ' + esc(email)
-    + ' está preparado y no se mandó: el envío sigue apagado. Cuando se active, le llega la cuenta, las ligas, la dirección y lo que quedó configurado. La contraseña no va en ese correo.</span></p>';
+  if (mail.reason === 'not_configured') {
+    return '<p class="note" data-testid="mail-note">' + ic('info', 16) + '<span>El resumen para ' + esc(email)
+      + ' quedó listo, pero el envío de correo está desactivado en este servidor. Cuando se active, le llega la cuenta, las ligas y lo que quedó configurado. La contraseña no va en ese correo.</span></p>';
+  }
+  return '<p class="note" data-testid="mail-note">' + ic('info', 16) + '<span>No se pudo enviar el resumen a ' + esc(email)
+    + '. El negocio sí quedó creado. Revisa el correo más tarde o comparte las ligas a mano. La contraseña no va en ese correo.</span></p>';
 }
