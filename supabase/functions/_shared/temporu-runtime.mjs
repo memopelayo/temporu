@@ -58,3 +58,18 @@ export function recoveryRedirectTo(runtime) {
   if (!runtime) throw new Error('Unknown Temporu project');
   return runtime.origin + '/alta/recuperar.html';
 }
+
+// Only an explicitly configured, fixed Pro QA hostname can select the Pro origin.
+// Production ignores all request origin and QA settings; unknown origins cannot become redirects.
+const PRO_QA_ORIGIN = 'https://temporu-pro-test.memopelayo.workers.dev';
+export function requestRuntime(supabaseUrl, requestOrigin, configuredProOrigin) {
+  const runtime=temporuRuntime(supabaseUrl);
+  if (runtime?.kind !== 'qa' || requestOrigin !== PRO_QA_ORIGIN) return runtime;
+  if (configuredProOrigin !== PRO_QA_ORIGIN) return null;
+  return {...runtime, origin: PRO_QA_ORIGIN, cleanLinks:true};
+}
+export function inviteRuntime(supabaseUrl, configuredProOrigin) {
+  const runtime=temporuRuntime(supabaseUrl);
+  if (runtime?.kind !== 'qa') return runtime;
+  return requestRuntime(supabaseUrl,PRO_QA_ORIGIN,configuredProOrigin);
+}

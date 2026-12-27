@@ -19,7 +19,7 @@ import { renderResumenEmail } from '../_shared/resumen-correo.mjs';
 import { corsOk, json } from '../_shared/http.js';
 import { requireMaster } from '../_shared/master.js';
 
-import { temporuRuntime, bookingUrl, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+import { requestRuntime, bookingUrl, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   delete body.password;
   delete body.pass;
 
-  const runtime = temporuRuntime(Deno.env.get('SUPABASE_URL'));
+  const runtime = requestRuntime(Deno.env.get('SUPABASE_URL'), req.headers.get('origin'), Deno.env.get('PRO_QA_ORIGIN'));
   if (!runtime) return json({ ok: false, sent: false, message: 'Falta la configuración del servidor.' }, 503);
   const gate = await requireMaster(req);
   if (gate.error) return gate.error;

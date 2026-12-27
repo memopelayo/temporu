@@ -5,7 +5,9 @@ const origin='https://temporu-booking-router-test.memopelayo.workers.dev';
 const config={url:'https://rtvtfhdwfemyjfqjpnrm.supabase.co',anonKey:'sb_publishable_fake_test'};
 test('recovery is bound to matching project origin',()=>{
   assert.equal(recoveryRedirect(config,origin),origin+'/alta/recuperar.html');
-  assert.throws(()=>recoveryRedirect(config,'https://temporu.com'));
+  const pro='https://temporu-pro-test.memopelayo.workers.dev';
+  assert.equal(recoveryRedirect(config,pro),pro+'/alta/recuperar.html');
+  for (const bad of ['https://temporu.com',pro+'.evil.invalid',pro+'/',pro+':443','http://temporu-pro-test.memopelayo.workers.dev']) assert.throws(()=>recoveryRedirect(config,bad));
   assert.throws(()=>recoveryRedirect({...config,anonKey:'sb_secret_fake'},origin));
 });
 test('accept only explicit recovery and reject error, signup and malformed hash',()=>{

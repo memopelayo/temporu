@@ -3,14 +3,14 @@
 import { supabaseConfig } from './data/config.js';
 
 const QA_URL = 'https://rtvtfhdwfemyjfqjpnrm.supabase.co';
-const QA_ORIGIN = 'https://temporu-booking-router-test.memopelayo.workers.dev';
+const QA_ORIGINS = new Set(['https://temporu-booking-router-test.memopelayo.workers.dev','https://temporu-pro-test.memopelayo.workers.dev']);
 const PROD_ORIGIN = 'https://temporu.com';
 
 export function boundAuthOrigin(config, origin) {
   if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.anonKey || '')) {
     throw new Error('Entorno no disponible.');
   }
-  if (config?.url === QA_URL && origin === QA_ORIGIN) return origin;
+  if (config?.url === QA_URL && QA_ORIGINS.has(origin)) return origin;
   if (
     origin === PROD_ORIGIN
     && config?.url === supabaseConfig.url

@@ -56,13 +56,4 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
           npx --no-install wrangler deploy --config .pro-qa-wrangler.toml
-          python3 - <<'PY'
-          import urllib.request
-          host='https://temporu-pro-test.memopelayo.workers.dev'
-          for path in ('/app/','/negocios/qa-fixture/centro','/app/js/data/config.js'):
-              with urllib.request.urlopen(host+path,timeout=30) as r:
-                  assert r.status==200
-                  if path.endswith('config.js'):
-                      body=r.read()
-                      assert b'rtvtfhdwfemyjfqjpnrm' in body and b'akykvhposjgtfuferewp' not in body
-          PY
+          python3 ops/qa/pro_live_smoke.py

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { temporuRuntime, bookingUrl, signupResendArgs, deliveryFlag, deliveryAllowed } from '../supabase/functions/_shared/temporu-runtime.mjs';
+import { temporuRuntime, bookingUrl, signupResendArgs, deliveryFlag, deliveryAllowed, requestRuntime, inviteRuntime } from '../supabase/functions/_shared/temporu-runtime.mjs';
 import {renderCitaEmail} from '../supabase/functions/_shared/cita-correo.mjs';
 const qa=temporuRuntime('https://rtvtfhdwfemyjfqjpnrm.supabase.co');
 const prod=temporuRuntime('https://akykvhposjgtfuferewp.supabase.co');
@@ -29,4 +29,19 @@ test('appointment email uses the given verified QA origin',()=>{
  const mail=renderCitaEmail({businessName:'Salón ficticio',code:'ABCDEFGHJKLM',date:'2026-12-30'}, {publicOrigin:qa.origin,assetBase:qa.origin+'/app/assets/brand'});
  assert.equal(mail.manageUrl,qa.origin+'/cita.html?codigo=ABCDEFGHJKLM');
  assert.ok(!mail.html.includes('https://temporu.com'));
+});
+
+test('Pro QA origin is exact and configured; Team and production stay unchanged',()=>{
+ const q='https://rtvtfhdwfemyjfqjpnrm.supabase.co',p='https://akykvhposjgtfuferewp.supabase.co',pro='https://temporu-pro-test.memopelayo.workers.dev';
+ assert.equal(requestRuntime(q,pro,undefined),null);
+ assert.equal(requestRuntime(q,pro,pro+'.evil.invalid'),null);
+ const selected=requestRuntime(q,pro,pro);
+ assert.equal(selected.origin,pro); assert.equal(deliveryAllowed(selected,'true','qa@example.invalid',''),false);
+ assert.equal(signupResendArgs(selected,'qa@example.invalid').options.emailRedirectTo,pro+'/alta/confirmacion.html');
+ assert.equal(bookingUrl(selected,'salon',true),pro+'/negocios/salon');
+ assert.equal(requestRuntime(q,qa.origin,pro),qa);
+ assert.equal(requestRuntime(q,pro+'.evil.invalid',pro),qa);
+ assert.equal(requestRuntime(p,pro,pro),prod);
+ assert.equal(inviteRuntime(q,undefined),null); assert.equal(inviteRuntime(q,pro).origin,pro); assert.equal(inviteRuntime(p,pro),prod);
+ assert.equal(inviteRuntime('https://evil.invalid',pro),null);
 });

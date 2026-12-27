@@ -1,13 +1,13 @@
 import { corsOk, json } from '../_shared/http.js';
 import { requireUser } from '../_shared/master.js';
-import { temporuRuntime,deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+import { inviteRuntime,deliveryAllowed } from '../_shared/temporu-runtime.mjs';
 import { inviteUrl,renderProInvite } from '../_shared/pro-invite-mail.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 Deno.serve(async(req)=>{
  if(req.method==='OPTIONS')return corsOk();
  if(req.method!=='POST')return json({ok:false},405);
  const gate=await requireUser(req);if(gate.error)return gate.error;
- const runtime=temporuRuntime(Deno.env.get('SUPABASE_URL'));
+ const runtime=inviteRuntime(Deno.env.get('SUPABASE_URL'),Deno.env.get('PRO_QA_ORIGIN'));
  const flag=Deno.env.get('PRO_INVITE_EMAIL_ENABLED');
  const key=Deno.env.get('BREVO_API_KEY'),from=Deno.env.get('BREVO_SENDER_EMAIL');
  if(!runtime||flag!=='true'||!key||!from)return json({ok:true,sent:false,reason:'not_configured'});
@@ -26,8 +26,7 @@ Deno.serve(async(req)=>{
    if(link.error||!link.data?.properties?.hashed_token||link.data.user?.email?.toLowerCase()!==row.email)return json({ok:true,sent:false,reason:'auth_error'});
    hash=link.data.properties.hashed_token;
   }
-  const origin=runtime.kind==='qa'&&Deno.env.get('PRO_QA_ORIGIN')==='https://temporu-pro-test.memopelayo.workers.dev'?'https://temporu-pro-test.memopelayo.workers.dev':runtime.origin;
-  const url=inviteUrl({...runtime,origin},id,hash),mail=renderProInvite(row.brand_name,url,!row.confirmed);
+  const url=inviteUrl(runtime,id,hash),mail=renderProInvite(row.brand_name,url,!row.confirmed);
   const sent=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':key,'content-type':'application/json',accept:'application/json'},
    body:JSON.stringify({sender:{email:from,name:Deno.env.get('BREVO_SENDER_NAME')||'Temporu'},to:[{email:row.email}],subject:mail.subject,htmlContent:mail.html,textContent:mail.text})});
   return json({ok:true,sent:sent.ok,reason:sent.ok?'':'provider_error'});

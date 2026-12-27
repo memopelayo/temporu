@@ -21,7 +21,7 @@ import { renderCitaEmail } from '../_shared/cita-correo.mjs';
 import { citaSendPlan, deliverCitaEmail } from '../_shared/cita-envio.mjs';
 import { corsOk, json } from '../_shared/http.js';
 
-import { temporuRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+import { requestRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
 
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/;
 
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (!CODE.test(code)) return json({ ok: true, sent: false, reason: 'not_found' });
 
   const url = Deno.env.get('SUPABASE_URL') || '';
-  const runtime = temporuRuntime(url);
+  const runtime = requestRuntime(url, req.headers.get('origin'), Deno.env.get('PRO_QA_ORIGIN'));
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   if (!runtime || !serviceKey) return json({ ok: true, sent: false, reason: 'not_configured' });
 
