@@ -1,0 +1,11 @@
+# Revisión visual de Temporu Pro — 2026-12-27
+
+Candidato funcional probado: `21e47ae79331bd1d53e8f8ef1adfb381d05e3241`, [CI 52162700188](https://github.com/memopelayo/temporu/actions/runs/52162700188). 131/131 tests Node/browser; las pruebas adicionales de Python, construcción QA aislada y ensayo local de restauración PostgreSQL también finalizaron con éxito. Se revisaron las seis capturas de navegador generadas con datos ficticios: dueño, gerente general y administrador de sucursal, 390×844 y 1280×900. Prueba de ancho 320 px sin desbordamiento para administrador. Las capturas son de componentes reales con adaptador de datos simulado; no constituyen una sesión visual autenticada en la web desplegada.
+
+- Interfaz Pro exclusiva, jerarquía de indicadores, contraste bosque/coral, encabezado contextual por marca/sucursal, acceso destacado a gestión y agenda de cada rol, tarjetas adaptables, barras con etiquetas de accesibilidad, fechas en español.
+- Evolución mensual consolidada dentro del periodo seleccionado, meses sin citas a cero cuando existe actividad en el rango, y detalle por sucursal/profesional/servicio. No se presentan importes si el RPC no concede permiso financiero. Valor de citas confirmadas no significa ingreso cobrado.
+- Rango personalizado inválido se rechaza antes de RPC; consulta fallida permite reintentar. CSV usa el filtro del reporte ya aplicado, no un borrador de fechas; respuestas obsoletas se descartan.
+- Se integran las mejoras de invitaciones de la rama `revision/pro-invitaciones-ux-20261227`: reintentar consulta sin repetir token de confirmación ni guardar una contraseña otra vez; salida cuando no hay invitación. Prueba Chromium de invitaciones y dos pruebas unitarias aprobaron.
+- Primera corrida: 130/131; el selector ambiguo del encabezado local se corrigió; segunda corrida final 131/131. No se introdujeron dependencias nuevas, cambios SQL ni del OTP. No se publica producción.
+
+Pendiente: autenticación real de OTP/correo y MFA positiva con TOTP de QA; revisión visual autenticada del Worker QA, posterior aceptación del usuario y compuerta de publicación. El CI de revisión no usa secretos ni despliega. Se elimina únicamente el trigger temporal de la rama de revisión antes de promover, se mantienen todos los tests.
