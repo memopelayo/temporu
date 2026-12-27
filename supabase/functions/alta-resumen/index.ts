@@ -19,7 +19,7 @@ import { renderResumenEmail } from '../_shared/resumen-correo.mjs';
 import { corsOk, json } from '../_shared/http.js';
 import { requireMaster } from '../_shared/master.js';
 
-import { requestRuntime, bookingUrl, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+import { requestRuntime, bookingUrl, deliveryAllowed, combinedQaAllowlist } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
 });
 
 async function deliverResumen(mail, to, runtime) {
-  if (!deliveryAllowed(runtime, Deno.env.get('RESUMEN_EMAIL_ENABLED'), to, Deno.env.get('QA_EMAIL_ALLOWLIST'))) {
+  if (!deliveryAllowed(runtime, Deno.env.get('RESUMEN_EMAIL_ENABLED'), to, combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')))) {
     return { sent: false, reason: 'not_configured' };
   }
   const brevoKey = Deno.env.get('BREVO_API_KEY') || '';

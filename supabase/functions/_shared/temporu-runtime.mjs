@@ -82,3 +82,8 @@ export function authMailRecipientAllowed(runtime, email, rawAllowlist) {
   if (runtime?.kind === 'qa') return recipientAllowlisted(email, rawAllowlist);
   return false;
 }
+
+// Additive test recipients; existing list remains untouched. Production ignores QA lists.
+export function combinedQaAllowlist(primary, extra) {
+  return [...new Set([...parseEmailAllowlist(primary), ...parseEmailAllowlist(extra)])].join(',');
+}

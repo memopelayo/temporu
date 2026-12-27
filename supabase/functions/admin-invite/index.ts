@@ -11,7 +11,7 @@
  */
 import { corsOk, json } from '../_shared/http.js';
 import { requireUser } from '../_shared/master.js';
-import { temporuRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+import { requestRuntime, deliveryAllowed, combinedQaAllowlist } from '../_shared/temporu-runtime.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     return json({ ok: false, sent: false, reason: 'bad_request' }, 400);
   }
 
-  const runtime = temporuRuntime(Deno.env.get('SUPABASE_URL'));
+  const runtime = requestRuntime(Deno.env.get('SUPABASE_URL'), req.headers.get('origin'), Deno.env.get('PRO_QA_ORIGIN'));
   if (!runtime) return json({ ok: false, sent: false, reason: 'not_configured' }, 503);
   const gate = await requireUser(req);
   if (gate.error) return gate.error;
@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
   const productionReady = runtime.kind === 'production'
     && !!(Deno.env.get('BREVO_API_KEY') || '').trim()
     && !!(Deno.env.get('BREVO_SENDER_EMAIL') || '').trim();
-  const enabled = deliveryAllowed(runtime, flag === 'true' || productionReady ? 'true' : flag, payload.email, Deno.env.get('QA_EMAIL_ALLOWLIST'))
+  const enabled = deliveryAllowed(runtime, flag === 'true' || productionReady ? 'true' : flag, payload.email, combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')))
     || (runtime.kind === 'production' && productionReady);
   if (!enabled) return json({ ok: true, sent: false, reason: 'not_configured', link });
 

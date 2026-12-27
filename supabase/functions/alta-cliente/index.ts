@@ -17,7 +17,7 @@ import {
   startDecision,
 } from '../_shared/alta-password.mjs';
 import { isolatedClientOptions, otpOk, verifySignupOtp } from '../_shared/alta-otp.mjs';
-import { requestRuntime, signupResendArgs, recoveryRedirectTo, authMailRecipientAllowed } from '../_shared/temporu-runtime.mjs';
+import { requestRuntime, signupResendArgs, recoveryRedirectTo, authMailRecipientAllowed, combinedQaAllowlist } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   if (!emailOk(email)) return json({ ok: false, message: 'Escribe un correo válido.' }, 400);
 
   // Start, resend and verify may all send Auth mail; reject before account creation or OTP verification in QA.
-  if (['start','resend','verify'].includes(action) && !authMailRecipientAllowed(runtime, email, Deno.env.get('QA_EMAIL_ALLOWLIST'))) {
+  if (['start','resend','verify'].includes(action) && !authMailRecipientAllowed(runtime, email, combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')))) {
     return json({ ok: false, message: 'Este correo no está autorizado para pruebas.' }, 403);
   }
 

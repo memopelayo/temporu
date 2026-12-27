@@ -1,6 +1,6 @@
 import { corsOk, json } from '../_shared/http.js';
 import { requireUser } from '../_shared/master.js';
-import { inviteRuntime,deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+import { inviteRuntime,deliveryAllowed, combinedQaAllowlist } from '../_shared/temporu-runtime.mjs';
 import { inviteUrl,renderProInvite } from '../_shared/pro-invite-mail.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 Deno.serve(async(req)=>{
@@ -18,7 +18,7 @@ Deno.serve(async(req)=>{
  const result=await gate.userClient.rpc('pro_request_invite_delivery',{p_brand:brand,p_id:id});
  if(result.error||!result.data)return json({ok:false,sent:false,reason:'not_available'},403);
  const row=result.data;
- if(!deliveryAllowed(runtime,flag,row.email,Deno.env.get('QA_EMAIL_ALLOWLIST')))return json({ok:true,sent:false,reason:'not_configured'});
+ if(!deliveryAllowed(runtime,flag,row.email,combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA'))))return json({ok:true,sent:false,reason:'not_configured'});
  try{
   let hash=null;
   if(!row.confirmed){
