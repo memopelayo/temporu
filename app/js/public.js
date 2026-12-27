@@ -4,7 +4,7 @@ import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durat
 import { waHref } from './messages.js';
 import { showBlocked } from './auth.js';
 import { createData } from './data/index.js';
-import { applyTheme, bindSheet, closeSheet, openSheet, toast } from './dom.js';
+import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js';
 import { getGiro, hasModule } from './giros/index.js';
 import { mascotHtml, sealHtml } from './brand.js';
 import { ic } from './icons.js';
@@ -57,7 +57,7 @@ function render(html) {
   destroyMap();
   document.getElementById('app').innerHTML = html;
   const scroll = document.querySelector('#app .scroll');
-  if (scroll) scroll.insertAdjacentHTML('beforeend', sealHtml());
+  if (scroll && !scroll.querySelector('.confirm-foot')) scroll.insertAdjacentHTML('beforeend', sealHtml());
   mountPlaceView();
 }
 
@@ -73,10 +73,11 @@ function head(step) {
   return '<div class="flow-top">' + back + '<div class="brand">' + esc(state.business.name) + '</div><div class="steps">' + (step ? dots : '') + '</div></div>';
 }
 
-function mark() {
+function mark(size) {
   const b = state.business;
-  if (b.logoDataUrl) return '<div class="mark" style="width:52px;height:52px"><img alt="" src="' + b.logoDataUrl + '"></div>';
-  return '<div class="mark" style="width:52px;height:52px;font-size:18px">' + esc(b.name.slice(0, 1).toUpperCase()) + '</div>';
+  const s = size || 52;
+  if (b.logoDataUrl) return '<div class="mark mark-hero" style="width:' + s + 'px;height:' + s + 'px"><img alt="" src="' + b.logoDataUrl + '"></div>';
+  return '<div class="mark mark-hero" style="width:' + s + 'px;height:' + s + 'px;font-size:' + Math.round(s * 0.34) + 'px">' + esc((b.name || 'N').slice(0, 1).toUpperCase()) + '</div>';
 }
 
 function showErr(msg) {
@@ -200,7 +201,8 @@ function hoursHtml(slots, dateISO, gap) {
 function renderHorario() {
   const dur = durationFor(state, book.serviceId, 45);
   const people = activeStaff(state);
-  const showStaff = hasModule(giro, 'equipo') && people.length > 1;
+  const soloPlan = (state.business.plan || '') === 'solo' || people.length <= 1;
+  const showStaff = hasModule(giro, 'equipo') && people.length > 1 && !soloPlan;
   const staffBtns = [{ id: 'any', name: 'Sin preferencia', role: 'Quien esté libre' }].concat(people).map((p) => {
     const on = book.staffId === p.id;
     return '<button type="button" class="bb' + (on ? ' on' : '') + '" data-staff="' + p.id + '" data-testid="staff" data-staff-id="' + p.id + '">'
@@ -217,7 +219,7 @@ function renderHorario() {
   const slots = freeSlots(state, book.staffId, book.date, dur, null);
   const ok = book.start && slots.some((s) => s.free && s.start === book.start);
   return head(2) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 2 de 3</div>'
-    + '<h1 class="h1" style="margin-top:8px">' + esc(v().whoQuestion) + '</h1>'
+    + '<h1 class="h1" style="margin-top:8px">' + esc(soloPlan ? '¿A qué hora?' : v().whoQuestion) + '</h1>'
     + (showStaff ? '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="staffs">' + staffBtns + '</div>' : '')
     + '<div class="sec"><h3>Día</h3></div><div class="days">' + dayBtns + '</div>'
     + '<div class="sec"><h3>Hora</h3><span class="m2">' + esc(svcName(book.serviceId)) + ' · ' + durTxt(dur) + '</span></div>'
@@ -241,7 +243,7 @@ function renderDatos() {
     + '<div class="r"><span class="k">' + esc(v().staffOne) + '</span><span class="v">' + esc(who) + '</span></div></div></div>'
     + '<div class="form"><div class="f"><label for="c-name">Tu nombre</label><div class="inp">' + ic('user', 18)
     + '<input id="c-name" data-testid="client-name" autocomplete="name" placeholder="Nombre y apellido"></div></div>'
-    + '<div class="f"><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span>'
+    + '<div class="f" data-phone-field><p class="err field-err" id="phone-err" hidden></p><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp" id="phone-wrap"><span class="pre">+52</span>'
     + '<input id="c-phone" data-testid="client-phone" inputmode="numeric" autocomplete="tel" placeholder="222 000 0000"></div></div>'
     + '<div class="f"><label for="c-email">Tu correo <span class="opt">opcional</span></label><div class="inp">' + ic('paper-plane-right', 18)
     + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación"></div>'
@@ -257,8 +259,7 @@ function renderDone(appt) {
   const phone = digits(state.business.whatsapp);
   const contact = phoneOk(phone) ? waHref(phone, 'Hola, acabo de reservar una cita en ' + state.business.name + ' para el ' + longDate(appt.date) + ' a las ' + t12(appt.start) + '. Gracias.') : '';
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))">'
-    + '<div class="confirm-hero">' + mascotHtml(76, 'mascot-done', giro.mascotConfirmed) + '</div>'
-    + '<div style="display:flex;justify-content:center;margin-top:12px">' + mark() + '</div>'
+    + '<div class="confirm-hero" data-testid="confirm-logo">' + mark(88) + '</div>'
     + '<h1 class="h1" style="margin-top:16px;text-align:center">Cita confirmada</h1>'
     + '<p class="sub" style="text-align:center">Quedó apartada, ' + esc(appt.clientName.split(' ')[0]) + '. Guarda tu código por si necesitas cambiarla.</p>'
     + emailNote()
@@ -266,18 +267,22 @@ function renderDone(appt) {
     + placeViewHtml(state.business)
     + '<div class="code" data-testid="booking-code">' + esc(appt.code) + '</div>'
     + '<div class="linkbox"><div class="k">Tu liga personal</div><div class="u" data-testid="manage-link">' + esc(manage) + '</div>'
+    + '<button type="button" class="btn outline" data-copy-manage="' + esc(manage) + '">' + ic('link', 18) + 'Copiar enlace</button>'
     + '<a class="btn outline" href="' + esc(manage) + '">' + ic('pencil-simple', 18) + esc(v().changeAppointment) + ' o cancelar</a>'
     + '<p class="helper">Puedes hacerlo hasta ' + state.business.cancelHours + ' horas antes.</p></div>'
     + (contact ? '<a class="btn outline" data-testid="wa-contact-business" href="' + esc(contact) + '" target="_blank" rel="noopener noreferrer">' + ic('whatsapp-logo', 18) + 'Avisar al negocio por WhatsApp</a><p class="helper">Abre WhatsApp para enviar el mensaje tú mismo. Tu cita ya está confirmada.</p>' : '')
+    + '<footer class="confirm-foot" data-testid="confirm-mascot">' + mascotHtml(48, 'mascot-done', giro.mascotConfirmed) + '<span>Hecho con Temporu</span></footer>'
     + '</div></div>';
 }
 
 function ticket(appt) {
   const who = appt.staffName || ((staffById(state, appt.staffId) || {}).name || '');
+  const role = (staffById(state, appt.staffId) || {}).role || '';
   return '<div class="ticket"><div class="hd"><b>' + esc(appt.serviceName) + '</b><span class="price">' + money(appt.price) + '</span></div><div class="dl">'
     + '<div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(appt.date))) + '</span></div>'
     + '<div class="r"><span class="k">Hora</span><span class="v" data-testid="detail-end" data-start="' + esc(appt.start) + '" data-end="' + esc(appt.end) + '">' + t12(appt.start) + ' a ' + t12(appt.end) + '</span></div>'
-    + '<div class="r"><span class="k">' + esc(v().staffOne) + '</span><span class="v">' + esc(who) + '</span></div>'
+    + '<div class="r"><span class="k">' + esc(v().staffOne) + '</span><span class="v person-line"><span>' + esc(who) + '</span>'
+    + (role ? '<span class="role-chip">' + esc(role) + '</span>' : '') + '</span></div>'
     + '<div class="r"><span class="k">Dónde</span><span class="v">' + esc(state.business.name) + (state.business.address ? ' · ' + esc(state.business.address) : '') + '</span></div>'
     + '</div></div>';
 }
@@ -316,8 +321,20 @@ function emailNote() {
     return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
       + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu código y tu liga.</span></p>';
   }
+  const reason = book.mail && book.mail.reason;
+  if (reason === 'not_configured') {
+    return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
+      + '<span>Guardamos <b>' + esc(book.email) + '</b>. El envío de correo está desactivado en este momento. Guarda tu código y tu liga.</span></p>';
+  }
   return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
-    + '<span>Guardamos <b>' + esc(book.email) + '</b>. No se envió la confirmación por correo. Guarda tu código y tu liga.</span></p>';
+    + '<span>Guardamos <b>' + esc(book.email) + '</b>. No se pudo enviar la confirmación por correo. Guarda tu código y tu liga.</span></p>';
+}
+
+function showPhoneErr(msg) {
+  const err = document.getElementById('phone-err');
+  const wrap = document.getElementById('phone-wrap');
+  if (err) { err.hidden = !msg; err.textContent = msg || ''; }
+  if (wrap) wrap.classList.toggle('is-invalid', !!msg);
 }
 
 async function confirmBooking() {
@@ -327,7 +344,8 @@ async function confirmBooking() {
   const emailInput = document.getElementById('c-email');
   const email = bookingEmail(emailInput ? emailInput.value : '');
   if (!name) { showErr('Escribe tu nombre para apartar la cita.'); return; }
-  if (!phoneOk(phone)) { showErr('Revisa tu WhatsApp: son 10 dígitos.'); return; }
+  if (!phoneOk(phone)) { showPhoneErr('Faltan números: el WhatsApp lleva 10 dígitos.'); return; }
+  showPhoneErr('');
   if (email == null) { showErr('Revisa tu correo: tiene que verse como nombre@correo.com.'); return; }
   if (data.kind === 'supabase') {
     await confirmBookingRemote(name, phone, email);
@@ -398,7 +416,7 @@ async function confirmBookingRemote(name, phone, email) {
       try {
         book.mail = await data.sendCitaConfirmacion(appt.code);
       } catch (mailErr) {
-        book.mail = { sent: false, reason: 'not_configured' };
+        book.mail = { sent: false, reason: 'error' };
       }
     }
     book.done = appt;
@@ -531,6 +549,10 @@ document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
   if (appointmentBusy) { e.preventDefault(); return; }
+  if (t.dataset.copyManage) {
+    copyText(t.dataset.copyManage).then((ok) => toast(ok ? 'Enlace copiado' : 'No se pudo copiar'));
+    return;
+  }
   if (t.hasAttribute('data-back')) {
     if (page === 'reservar' && book && !book.done) {
       if (!book.home && book.step === 0) { book.home = true; paintBook(); }

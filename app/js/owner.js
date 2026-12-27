@@ -27,6 +27,7 @@ import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
   initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart,
 } from './util.js';
+import { appointmentOriginLabel } from './booking-origin.js';
 
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
@@ -175,8 +176,9 @@ function staffColor(id) {
 
 function apptCard(a) {
   const cx = a.status === 'cancelada';
+  const originLabel = appointmentOriginLabel(a.source, a.bookingOrigin);
   const pills = (a.source === 'sincita' ? '<span class="pill walk">Sin cita</span>' : '')
-    + (a.source === 'linea' ? '<span class="pill">En línea</span>' : '')
+    + (a.source === 'linea' ? '<span class="pill">' + esc(originLabel || 'Cita web') + '</span>' : '')
     + (cx ? '<span class="pill bad">Cancelada</span>' : '')
     + (a.example ? '<span class="pill">Ejemplo</span>' : '');
   return '<button type="button" class="card' + (cx ? ' cancel' : '') + (a.source === 'sincita' ? ' walk' : '') + '" data-tour="appt-card" data-appt="' + a.id
@@ -194,7 +196,11 @@ function screenAgenda() {
   const live = dayList.filter((a) => a.status !== 'cancelada');
   const income = live.reduce((t, a) => t + Number(a.price || 0), 0);
   const people = activeStaff(state);
-  const filters = '<div class="filters"><button type="button" data-filter="all" class="' + (ui.staff === 'all' ? 'on' : '') + '">Todos</button>'
+  const soloOne = people.length <= 1 || state.business.plan === 'solo';
+  if (soloOne && people[0] && ui.staff === 'all') ui.staff = people[0].id;
+  const filters = soloOne
+    ? (people[0] ? '<div class="filters"><button type="button" data-filter="' + people[0].id + '" class="on"><i class="dot" style="background:' + esc(people[0].color || 'var(--ink)') + '"></i>' + esc(people[0].name) + '</button></div>' : '')
+    : '<div class="filters"><button type="button" data-filter="all" class="' + (ui.staff === 'all' ? 'on' : '') + '">Todos</button>'
     + people.map((p) => '<button type="button" data-filter="' + p.id + '" class="' + (ui.staff === p.id ? 'on' : '') + '"><i class="dot" style="background:' + esc(p.color || 'var(--ink)') + '"></i>' + esc(firstName(p.name)) + '</button>').join('')
     + '</div>';
   const view = '<div class="segm"><button type="button" data-view="day" data-testid="view-day" class="' + (ui.mode === 'day' ? 'on' : '') + '">Día</button>'
@@ -250,7 +256,7 @@ function screenAgenda() {
       + (state.exampleLoaded ? '<p class="example-flag" style="margin-top:12px">' + ic('info', 14) + ' Hay datos de ejemplo. No son clientes reales.</p>' : '')
       + '<div class="stats"><div class="st dark"><div class="k">' + ic('coins', 14) + ' Estimado</div><div class="v">' + money(income) + '</div><div class="s">Citas del día</div></div>'
       + '<div class="st"><div class="k">' + ic('calendar-check', 14) + ' Citas</div><div class="v">' + live.length + '</div><div class="s">activas</div></div>'
-      + '<div class="st"><div class="k">' + ic('users', 14) + ' ' + esc(v().staffMany) + '</div><div class="v">' + people.length + '</div><div class="s">activos</div></div></div>'
+      + '<div class="st staff-stat"><div class="k">' + ic('users', 14) + ' ' + esc(soloOne && people[0] ? people[0].name : v().staffMany) + '</div><div class="v">' + people.length + '</div><div class="s">' + (people.length === 1 ? 'activo' : 'activos') + '</div></div></div>'
       + view + filters
       + (rows.length ? '<div class="tl" data-tour="appt-card" style="margin-top:12px">' + rows.map((r) => r.html).join('') + '</div>'
         : '<div class="empty with-mascot" data-testid="empty-day">' + mascotHtml(76, 'mascot-empty', 'poses/general-cafe-laptop.webp')
@@ -346,8 +352,10 @@ function screenWalk() {
   const services = activeServices(state);
   const people = activeStaff(state);
   const dur = durationFor(state, w.serviceId, 45);
+  const soloOne = people.length <= 1 || state.business.plan === 'solo';
+  if (soloOne && people[0]) w.staffId = people[0].id;
   const spot = nextWalkin(state, w.staffId, dur);
-  const staffBtns = [{ id: 'any', name: 'Quien esté libre' }].concat(people).map((p) => '<button type="button" class="bb' + (w.staffId === p.id ? ' on' : '') + '" data-wi-staff="' + p.id + '"><div class="n">' + esc(p.name) + '</div></button>').join('');
+  const staffBtns = (soloOne ? people : [{ id: 'any', name: 'Quien esté libre' }].concat(people)).map((p) => '<button type="button" class="bb' + (w.staffId === p.id ? ' on' : '') + '" data-wi-staff="' + p.id + '"><div class="n">' + esc(p.name) + '</div></button>').join('');
   const svcBtns = services.map((s) => '<button type="button" class="row' + (w.serviceId === s.id ? ' on' : '') + '" data-wi-svc="' + s.id + '"><span class="t"><span class="n">' + esc(s.name) + '</span><span class="d">' + durTxt(s.durationMin) + '</span></span><span class="p">' + money(s.price) + '</span></button>').join('');
   const preview = spot
     ? '<div class="endline" data-testid="walkin-slot" data-start="' + spot.start + '" data-end="' + spot.end + '" data-staff="' + spot.staffId + '">Se aparta de <b>' + t12(spot.start) + '</b> a <b>' + t12(spot.end) + '</b> con ' + esc((staffById(state, spot.staffId) || {}).name || '') + '. Nadie más puede agendar ese hueco.</div>'
@@ -374,7 +382,7 @@ function screenNegocio() {
   const s=onlineStats()?statsEntry()?.report:reportFor(state,{statsPeriod:'month'},todayISO());
   return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
     + '<div data-tour="month-stats"><p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas este mes.</p>':''):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')+'</div>'
-    + '<div class="setl">'+(mod('resumen')?businessRow('chart-bar','Estadísticas','Consulta el desempeño de tu negocio','resumen'):'')+businessRow('sliders-horizontal','Configuración','Servicios, equipo, horarios y datos del negocio','ajustes')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
+    + '<div class="setl">'+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
     + '<div class="linkbox" data-tour="booking-link"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-tour="copy-link" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
 }
 function screenCuenta() {
@@ -658,7 +666,7 @@ function render() {
     ayuda: screenAyuda,
     ajustes: screenAjustes,
     imagenes: () => shell('<div id="business-media-root"></div>', {sub:'Imágenes',tab:'ajustes'}),
-    administradores: () => shell('<div class="pad team-pad" id="team-owner-root" data-tour="team-access"></div>', {sub:'Administradores',tab:'ajustes'}),
+    administradores: () => shell('<div class="pad team-pad admin-access" id="team-owner-root" data-tour="team-access"></div>', {sub:'Administradores y permisos',tab:'ajustes'}),
   };
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
@@ -908,7 +916,8 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.hasAttribute('data-walk')) {
     if (!writeOk()) return;
     const svc = activeServices(state)[0];
-    ui.walk = { staffId: 'any', serviceId: svc ? svc.id : '', name: '', phone: '' };
+    const only = activeStaff(state);
+    ui.walk = { staffId: (only.length <= 1 || state.business.plan === 'solo') && only[0] ? only[0].id : 'any', serviceId: svc ? svc.id : '', name: '', phone: '' };
     ui.back = 'agenda';
     ui.screen = 'sincita';
     render();
@@ -1200,7 +1209,27 @@ async function main() {
   document.title = state.business.name + ' · Temporu';
   ui = freshUi();
   render();
+  bindAgendaRefresh();
   ensureTourHost().maybeAutoStart();
+}
+
+async function refreshAgenda() {
+  if (!state || saving || reloadRequired) return;
+  try {
+    const fresh = await data.load(state.business.id);
+    if (!fresh) return;
+    state = fresh;
+    giro = getGiro(state.business.giroId);
+    render();
+  } catch (e) { /* se queda lo que ya estaba en pantalla */ }
+}
+
+function bindAgendaRefresh() {
+  if (bindAgendaRefresh.done) return;
+  bindAgendaRefresh.done = true;
+  const wake = () => { if (document.visibilityState === 'visible') refreshAgenda(); };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('focus', wake);
 }
 
 main();

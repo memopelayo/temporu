@@ -13,25 +13,57 @@ export const TOUR_META = Object.freeze({
     title: 'Recorrido inicial',
     blurb: 'Un paseo corto por lo que más vas a usar.',
     duration: '~45 s',
+    icon: 'sparkle',
   },
   portada: {
     id: 'portada',
     title: 'Tu portada y enlace de reservas',
     blurb: 'Logo, foto del local y la liga para Instagram y WhatsApp.',
-    duration: '~45 s',
+    duration: '~2 min',
+    icon: 'storefront',
   },
   agenda: {
     id: 'agenda',
     title: 'Tu agenda día a día',
-    blurb: 'Citas, cambios, cancelaciones y el botón de WhatsApp.',
-    duration: '~45 s',
+    blurb: 'Citas, cambios, cancelaciones, avisos y el botón de WhatsApp.',
+    duration: '~2 min',
+    icon: 'calendar-dots',
   },
   equipo: {
     id: 'equipo',
     title: 'Equipo, permisos y estadísticas',
     blurb: 'Quién atiende, quién administra y cómo va el negocio.',
-    duration: '~45 s',
+    duration: '~2 min',
+    icon: 'users',
   },
+});
+
+const STEP_ICONS = Object.freeze({
+  agenda: 'calendar-dots',
+  liga: 'link',
+  servicios: 'tag',
+  marca: 'storefront',
+  equipo: 'users',
+  portada: 'eye',
+  logo: 'storefront',
+  foto: 'eye',
+  copiar: 'link',
+  compartir: 'whatsapp-logo',
+  vista: 'calendar-dots',
+  nueva: 'calendar-plus',
+  tarjeta: 'note-pencil',
+  cambios: 'arrows-clockwise',
+  whatsapp: 'whatsapp-logo',
+  admins: 'lock',
+  permisos: 'lock-simple',
+  stats: 'chart-bar',
+  negocio: 'storefront',
+  horarios: 'clock',
+  staff: 'users',
+  reportes: 'chart-bar',
+  acceso: 'user',
+  cuidado: 'info',
+  limite: 'lock',
 });
 
 const OWNER_PERMS = Object.freeze([
@@ -220,6 +252,13 @@ function ownerPortadaSteps() {
       screen: 'negocio',
       target: '[data-tour="booking-link"]',
     },
+    {
+      id: 'marca',
+      title: 'WhatsApp del negocio',
+      body: 'Si capturaste el WhatsApp del negocio, el cliente puede avisarte después de confirmar. Revísalo en Configuración.',
+      screen: 'ajustes',
+      target: '[data-tour="hours"]',
+    },
   ];
 }
 
@@ -306,6 +345,13 @@ function ownerAgendaSteps(ctx) {
       openFirstAppointment: ctx.hasAppointments,
     },
   ];
+  steps.push({
+    id: 'avisos',
+    title: 'Avisos y recordatorios',
+    body: 'En Avisos ves a quién le toca volver y puedes mandar el recordatorio por WhatsApp con un toque.',
+    screen: 'avisos',
+    target: '[data-tour="agenda-day"]',
+  });
   return steps;
 }
 
@@ -403,7 +449,21 @@ function ownerEquipoSteps(ctx) {
     screen: 'negocio',
     target: '[data-tour="month-stats"]',
   });
-  return steps.slice(0, 5);
+  steps.push({
+    id: 'marca',
+    title: 'WhatsApp y datos del negocio',
+    body: 'En Configuración también está el WhatsApp del negocio, para que el cliente pueda avisarte después de reservar.',
+    screen: 'ajustes',
+    target: '[data-tour="hours"]',
+  });
+  steps.push({
+    id: 'servicios',
+    title: 'Servicios del equipo',
+    body: 'Cada persona atiende los servicios activos. Revisa precios y duraciones para que la agenda no se desfase.',
+    screen: 'ajustes',
+    target: '[data-tour="services"]',
+  });
+  return steps;
 }
 
 function adminEquipoSteps(ctx) {
@@ -568,6 +628,7 @@ export function helpToursHtml(progress, rawCtx) {
     const action = done ? 'Repetir' : 'Iniciar';
     return '<article class="tour-help-card" data-tour-card="' + esc(tour.id) + '">'
       + '<div class="tour-help-top"><span class="tour-help-state' + (done ? ' is-done' : '') + '">'
+      + '<span class="tour-step-icon">' + ic(tour.icon || 'sparkle', 16) + '</span>'
       + (done ? ic('check', 16) + ' Completado' : 'Pendiente')
       + '</span><span class="tour-help-time">' + esc(tour.duration) + '</span></div>'
       + '<h3>' + esc(tour.title) + '</h3>'
@@ -738,10 +799,12 @@ export function createTourHost(options) {
     host.innerHTML = shades
       + '<div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">'
       + '<div class="tour-card-top">'
-      + '<div class="tour-count">Paso ' + (index + 1) + ' de ' + total + '</div>'
+      + '<div class="tour-step-id"><span class="tour-step-icon">' + ic(STEP_ICONS[step.id] || 'sparkle', 18) + '</span>'
+      + '<div class="tour-count">Paso ' + (index + 1) + ' de ' + total + '</div></div>'
       + '<button type="button" class="tour-x" data-tour-close aria-label="Cerrar recorrido">' + ic('x', 18) + '</button>'
       + '</div>'
       + '<div class="tour-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="tour-rule" aria-hidden="true"></div>'
       + '<h2 id="tour-title">' + esc(step.title) + '</h2>'
       + '<p>' + esc(step.body) + '</p>'
       + '<button type="button" class="tour-skip" data-tour-skip>Omitir</button>'

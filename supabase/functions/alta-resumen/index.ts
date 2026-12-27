@@ -124,8 +124,11 @@ async function loadBusiness(admin, businessId, masterId, runtime) {
     .select('id, name, slug, giro_id, address, hours, created_by, plan')
     .eq('id', businessId)
     .maybeSingle();
-  if (businessRes.error || !businessRes.data) {
-    return { error: json({ ok: false, message: 'No se pudo leer el negocio.' }, 404) };
+  if (businessRes.error) {
+    return { error: json({ ok: false, sent: false, reason: 'error', message: 'No se pudo leer el negocio.' }, 500) };
+  }
+  if (!businessRes.data) {
+    return { error: json({ ok: false, sent: false, reason: 'not_found', message: 'No se pudo leer el negocio.' }, 404) };
   }
   const business = businessRes.data;
   if (business.created_by !== masterId) {

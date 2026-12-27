@@ -1,16 +1,11 @@
 import {roleAvatar} from './role-avatar.js';
 import { esc } from '../util.js';
 import { chooseMembership } from './access.js';
+import { permissionLabels, permissionDescriptions, permissionPickerHtml, readPermissionPicker, DEFAULT_INVITE_PERMISSIONS } from '../admin-permissions.js';
+import { copyText } from '../dom.js';
 
+export { permissionLabels };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const permissionLabels=Object.freeze({
-  'agenda.view':'Consultar agenda','agenda.manage':'Gestionar citas',
-  'availability.manage':'Gestionar horarios y bloqueos','clients.manage':'Gestionar clientes',
-  'professionals.manage':'Editar profesionales','professionals.disable':'Desactivar profesionales',
-  'services.manage':'Gestionar servicios','prices.manage':'Cambiar precios',
-  'finance.income':'Ver importes de las citas','finance.reports':'Consultar reportes financieros',
-  'business.profile':'Editar perfil del negocio','business.brand':'Editar marca y logo',
-});
 const finance=key=>key==='finance.income'||key==='finance.reports';
 const statusNames={pending:'Pendiente',accepted:'Aceptada',expired:'Vencida',revoked:'Revocada'};
 const adminName=a=>a.name||'Administrador';
@@ -52,11 +47,17 @@ export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=
   if(busy)return intro+feedback+'<p class="sub" role="status">Cargando…</p>';
   const refresh=button('data-ot-refresh','Actualizar');
   if(error)return intro+feedback+refresh;
-  const list=roster.length?roster.map(a=>'<button type="button" class="setr" data-ot-select="'+esc(a.id)+'">'+roleAvatar('admin',null,40)+'<span class="t"><b>'+esc(adminName(a))+'</b><small>'+esc(a.suspended?'Suspendido':'Activo')+(a.email?' · '+esc(a.email):'')+'</small></span></button>').join(''):'<div class="empty">No hay administradores.</div>';
-  const inv=invites.length?invites.map(i=>'<div class="row"><span class="t"><span class="n">'+esc(i.name)+'</span><span class="d">'+esc(i.email)+' · '+esc(statusNames[i.status]||'Desconocida')+'</span></span>'+(i.status==='pending'?button('data-ot-revoke="'+esc(i.id)+'"','Revocar'):'')+'</div>').join(''):'<div class="empty">Sin invitaciones.</div>';
-  const form=allowNew?'<div class="hcard"><div class="hh">Invitar administrador</div><div class="f"><label for="ot-name">Nombre</label><div class="inp"><input id="ot-name" maxlength="120" autocomplete="name" value="'+esc(draftName)+'"></div></div><div class="f"><label for="ot-email">Correo electrónico</label><div class="inp"><input id="ot-email" type="email" maxlength="254" autocomplete="email" value="'+esc(draftEmail)+'"></div></div>'+button('data-ot-create','Crear invitación','primary')+'<p class="helper">Registra la invitación. El envío de correo aún no está habilitado.</p></div>':'<p class="helper">Tu plan no permite crear invitaciones en este momento.</p>';
-  const proposal=onboardingDraft?'<div class="hcard"><div class="hh">Propuesta del alta</div><p class="sub">'+esc(onboardingDraft.name)+' · '+esc(onboardingDraft.email)+'</p><p class="helper">Todavía no tiene acceso. Confirma para registrar una invitación o descarta la propuesta. No se enviará correo todavía.</p><div class="btn-row">'+button('data-ot-draft-confirm','Crear invitación','primary',!allowNew)+button('data-ot-draft-discard','Descartar')+'</div></div>':'';
-  const panel=admin&&permissions?'<div class="hcard"><div class="hh">'+esc(adminName(admin))+'</div><p class="sub">'+(permissions.suspended?'Acceso suspendido':'Acceso activo')+'</p><div class="list">'+permissions.permissions.map(p=>'<div class="row"><span class="t"><span class="n">'+esc(permissionLabels[p.key])+'</span><span class="d">'+esc(textPermission(p))+(finance(p.key)&&!p.enabled?' · Requiere verificación de identidad':'')+'</span></span>'+button('data-ot-permission="'+esc(p.key)+'"',p.enabled?'Revocar':'Otorgar',p.enabled?'outline':'primary',!permittedChange(p,readOnly,mfaAvailable&&allowNew&&!permissions.suspended))+'</div>').join('')+'</div><div class="btn-row">'+button('data-ot-suspend',permissions.suspended?'Reactivar acceso':'Suspender acceso','outline',readOnly&&permissions.suspended)+button('data-ot-remove','Quitar administrador','danger')+'</div></div>':'';
+  const pending=invites.filter(i=>i.status==='pending');
+  const slotTaken=roster.length>0||pending.length>0;
+  const canInvite=allowNew&&!slotTaken;
+  const list=roster.length?roster.map(a=>'<button type="button" class="setr" data-ot-select="'+esc(a.id)+'">'+roleAvatar('admin',null,40)+'<span class="t"><b>'+esc(adminName(a))+'</b><small>'+esc(a.suspended?'Suspendido':'Activo')+(a.email?' · '+esc(a.email):'')+'</small></span></button>').join('')
+    :(pending.length?'<div class="empty">Hay una invitación pendiente. Todavía no entra como administrador.</div>':'<div class="empty">No hay administradores.</div>');
+  const inv=invites.length?invites.map(i=>'<div class="invite-row"><div class="t"><span class="n">'+esc(i.name)+'</span><span class="d">'+esc(i.email)+' · '+esc(statusNames[i.status]||'Desconocida')+'</span></div>'
+    +(i.status==='pending'?'<div class="invite-actions">'+button('data-ot-copy="'+esc(i.id)+'"','Copiar liga')+button('data-ot-revoke="'+esc(i.id)+'"','Revocar')+'</div>':'')+'</div>').join(''):'<div class="empty">Sin invitaciones.</div>';
+  const form=canInvite?'<div class="hcard"><div class="hh">Invitar administrador</div><div class="f"><label for="ot-name">Nombre</label><div class="inp"><input id="ot-name" maxlength="120" autocomplete="name" value="'+esc(draftName)+'"></div></div><div class="f"><label for="ot-email">Correo electrónico</label><div class="inp"><input id="ot-email" type="email" maxlength="254" autocomplete="email" value="'+esc(draftEmail)+'"></div></div><div class="sec"><h3>Permisos</h3></div>'+permissionPickerHtml(DEFAULT_INVITE_PERMISSIONS,'owner')+button('data-ot-create','Enviar invitación','primary')+'<p class="helper">Se envía el correo y puedes copiar la liga para compartirla por <i>WhatsApp</i>.</p></div>'
+    :(allowNew?'<p class="helper">Team admite un administrador. Si hay uno activo o una invitación pendiente, no se puede invitar a otra persona.</p>':'<p class="helper">Tu plan no permite crear invitaciones en este momento.</p>');
+  const proposal=onboardingDraft?'<div class="hcard"><div class="hh">Propuesta del alta</div><p class="sub">'+esc(onboardingDraft.name)+' · '+esc(onboardingDraft.email)+'</p><p class="helper">Todavía no tiene acceso. Confirma para enviar la invitación o descarta la propuesta.</p><div class="btn-row">'+button('data-ot-draft-confirm','Enviar invitación','primary',!allowNew||slotTaken)+button('data-ot-draft-discard','Descartar')+'</div></div>':'';
+  const panel=admin&&permissions?'<div class="hcard"><div class="hh">'+esc(adminName(admin))+'</div><p class="sub">'+(permissions.suspended?'Acceso suspendido':'Acceso activo')+'</p><div class="list">'+permissions.permissions.map(p=>'<div class="row perm-edit"><span class="t"><span class="n">'+esc(permissionLabels[p.key])+'</span><span class="d">'+esc(permissionDescriptions[p.key]||'')+' · '+esc(textPermission(p))+(finance(p.key)&&!p.enabled?' · Requiere verificación de identidad':'')+'</span></span>'+button('data-ot-permission="'+esc(p.key)+'"',p.enabled?'Revocar':'Otorgar',p.enabled?'outline':'primary',!permittedChange(p,readOnly,mfaAvailable&&allowNew&&!permissions.suspended))+'</div>').join('')+'</div><div class="btn-row">'+button('data-ot-suspend',permissions.suspended?'Reactivar acceso':'Suspender acceso','outline',readOnly&&permissions.suspended)+button('data-ot-remove','Quitar administrador','danger')+'</div></div>':'';
   if(stepUp)return intro+feedback+renderStepUp(stepUp);
   if(confirmation)return intro+'<div class="hcard"><div class="hh">Confirmar cambio</div><p class="sub">'+esc(confirmation.text)+'</p><div class="btn-row">'+button('data-ot-confirm','Confirmar','primary')+button('data-ot-cancel','Volver')+'</div></div>';
   return intro+feedback+'<div class="setl">'+list+'</div>' +panel+proposal+form+'<div class="sec"><h3>Invitaciones</h3></div><div class="list">'+inv+'</div>'+refresh;
@@ -187,15 +188,28 @@ export function mountOwnerTeam(root,data,bid,options){
     }
     const invite=model.invites.find(i=>i.id===t.dataset.otRevoke&&i.status==='pending');
     if(invite){ask('Revocar la invitación de '+invite.name+'?',()=>data.team.revokeInvite(bid,invite.id));return;}
+    if(t.dataset.otCopy){
+      const link=(location.origin||'https://temporu.com')+'/app/?team=select';
+      copyText(link).then(()=>{model.message='Liga copiada. Compártela por WhatsApp si el correo no llegó.';show();});
+      return;
+    }
     if(model.onboardingDraft && (t.hasAttribute('data-ot-draft-discard') || (model.allowNew&&t.hasAttribute('data-ot-draft-confirm')))){
       const confirm=t.hasAttribute('data-ot-draft-confirm');
-      ask((confirm?'Crear invitación para ':'Descartar propuesta de ')+model.onboardingDraft.name+'?',()=>data.team.resolveOnboardingDraft(bid,confirm));return;
+      ask((confirm?'Enviar invitación a ':'Descartar propuesta de ')+model.onboardingDraft.name+'?',async()=>{
+        const result=await data.team.resolveOnboardingDraft(bid,confirm);
+        if(confirm&&result&&result.id&&data.sendAdminInvite) await data.sendAdminInvite(bid,result.id);
+      });return;
     }
     if(t.hasAttribute('data-ot-create')&&model.allowNew){
       const name=root.querySelector('#ot-name').value.trim(),email=root.querySelector('#ot-email').value.trim().toLowerCase();
+      const perms=readPermissionPicker(root);
       model.draftName=name;model.draftEmail=email;
       if(!validName(name,email)){model.message='Revisa el nombre y el correo electrónico.';show();return;}
-      ask('Crear invitación para '+name+' ('+email+'). No se enviará correo todavía.',async()=>{await data.team.createInvite(bid,email,name);model.draftName='';model.draftEmail='';});
+      ask('Enviar invitación a '+name+' ('+email+').',async()=>{
+        const created=await data.team.createInvite(bid,email,name,perms);
+        if(created&&created.id&&data.sendAdminInvite) await data.sendAdminInvite(bid,created.id);
+        model.draftName='';model.draftEmail='';
+      });
     }
   });
   reload();

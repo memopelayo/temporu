@@ -33,7 +33,8 @@ test('renderer escapes contact data, distinguishes suspended or ineffective gran
  assert(html.includes('&lt;img src=x&gt;'));
  assert.match(html,/data-ot-permission="finance.income" disabled/);
  assert.match(html,/data-ot-permission="agenda.view">Revocar/);
- assert(html.includes('El envío de correo aún no está habilitado'));
+ assert(html.includes('Team admite un administrador') || html.includes('Enviar invitación') || html.includes('Copiar liga'));
+ assert(!html.includes('El envío de correo aún no está habilitado'));
  const inactive=renderOwnerTeam({roster,invites,selected:admin,permissions,allowNew:false,readOnly:true});
  assert(!inactive.includes('data-ot-create'));
  assert.match(inactive,/data-ot-permission="agenda.manage" disabled/);
@@ -51,7 +52,7 @@ test('connection uses only selected business, admin role and exact server RPC ar
  assert.deepEqual(calls,['business_members','user_id,role,suspended_at',['business_id',bid],['role','admin'],
   ['team_set_permission',{p_bid:bid,p_admin:admin,p_permission:'agenda.manage',p_enabled:true,p_expires_at:null}],
   ['team_set_suspension',{p_bid:bid,p_admin:admin,p_suspended:true}],
-  ['team_create_invite',{p_bid:bid,p_email:'fixture@example.invalid',p_name:'Fixture'}],
+  ['team_create_invite',{p_bid:bid,p_email:'fixture@example.invalid',p_name:'Fixture',p_permissions:[]}],
   ['team_revoke_invite',{p_bid:bid,p_id:invite}],['team_remove_admin',{p_bid:bid,p_admin:admin}]]);
 });
 function fakeRoot(){

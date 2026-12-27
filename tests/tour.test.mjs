@@ -42,9 +42,12 @@ test('Solo owner gets 3 tours and a 4-step intro; Team owner gets 4 tours and a 
   assert.deepEqual(availableTours(ownerTeam).map((t) => t.id), ['inicio', 'portada', 'agenda', 'equipo']);
   assert.equal(stepsForTour('inicio', ownerTeam).length, 5);
   assert.equal(stepsForTour('equipo', ownerSolo).length, 0);
-  assert.ok(stepsForTour('portada', ownerTeam).length >= 4 && stepsForTour('portada', ownerTeam).length <= 5);
-  assert.ok(stepsForTour('agenda', ownerTeam).length >= 4 && stepsForTour('agenda', ownerTeam).length <= 5);
-  assert.ok(stepsForTour('equipo', ownerTeam).length >= 4 && stepsForTour('equipo', ownerTeam).length <= 5);
+  assert.ok(stepsForTour('portada', ownerTeam).length >= 6);
+  assert.ok(stepsForTour('agenda', ownerTeam).length >= 6);
+  assert.ok(stepsForTour('equipo', ownerTeam).length >= 6);
+  assert.ok(stepsForTour('portada', ownerSolo).length >= 6);
+  assert.equal(stepsForTour('equipo', ownerSolo).length, 0);
+  assert.notEqual(stepsForTour('inicio', ownerSolo).length, stepsForTour('portada', ownerSolo).length);
 });
 
 test('admin tours follow real permissions and hide team tour without access', () => {
@@ -117,6 +120,8 @@ test('help html keeps completed state, duration and start or repeat actions', ()
   assert.match(html, /Completado/);
   assert.match(html, /Pendiente/);
   assert.match(html, /~45 s/);
+  assert.match(html, /tour-step-icon/);
+  assert.match(html, /~2 min/);
   assert.match(html, /data-tour-start="inicio"/);
   assert.match(html, />Repetir</);
   assert.match(html, />Iniciar</);

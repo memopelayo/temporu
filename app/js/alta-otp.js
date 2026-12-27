@@ -15,6 +15,23 @@ function hideOtpErr() {
   el.textContent = '';
 }
 
+function paintBoxes(root, value, error) {
+  const digits = normalizeOtp(value);
+  const boxes = root.querySelectorAll('[data-otp-box]');
+  boxes.forEach((box, i) => {
+    const ch = digits[i] || '';
+    box.textContent = ch || '-';
+    box.classList.toggle('is-filled', !!ch);
+    box.classList.toggle('is-active', digits.length === i || (digits.length === 6 && i === 5));
+    box.classList.toggle('is-error', !!error);
+  });
+}
+
+export function setOtpError(root, on) {
+  const input = root && root.querySelector('#otp-code');
+  paintBoxes(root, input ? input.value : '', !!on);
+}
+
 export function mountAltaOtp(root, onComplete) {
   const input = root && root.querySelector('#otp-code');
   if (!input) return;
@@ -24,6 +41,7 @@ export function mountAltaOtp(root, onComplete) {
     // Reescribe solo si hay que limpiar letras o espacios. En iOS, asignar
     // el mismo valor durante el evento input puede vaciar el campo.
     if (String(raw || '') !== next && input.value !== next) input.value = next;
+    paintBoxes(root, next, false);
     if (!otpOk(next)) {
       lastSubmitted = '';
       if (next) hideOtpErr();
@@ -44,5 +62,9 @@ export function mountAltaOtp(root, onComplete) {
     input.value = digits;
     apply(digits);
   });
+  root.querySelector('[data-otp-boxes]')?.addEventListener('click', () => {
+    try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
+  });
+  paintBoxes(root, input.value, false);
   try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
 }
