@@ -9,7 +9,7 @@ import {
   verifySignupOtp,
 } from '../supabase/functions/_shared/alta-otp.mjs';
 import { normalizeOtp as normalizeUiOtp, otpOk as uiOtpOk } from '../app/js/alta-otp.js';
-import { signupResendArgs, temporuRuntime } from '../supabase/functions/_shared/temporu-runtime.mjs';
+import { signupResendArgs, temporuRuntime, authMailRecipientAllowed } from '../supabase/functions/_shared/temporu-runtime.mjs';
 
 const prod = temporuRuntime('https://akykvhposjgtfuferewp.supabase.co');
 
@@ -134,4 +134,23 @@ test('confirmation and recovery pages stay noindex and do not send clients to an
   assert.match(confirmJs, /código de 6 dígitos/);
   assert.match(confirmJs, /\/alta\/recuperar\.html/);
   assert.doesNotMatch(confirmJs, /No hay negocios disponibles/);
+});
+
+test('QA Auth email requires an exact authorized recipient, production remains enabled, unknown runtime denies', () => {
+  const qa=temporuRuntime('https://rtvtfhdwfemyjfqjpnrm.supabase.co');
+  const prod=temporuRuntime('https://akykvhposjgtfuferewp.supabase.co');
+  assert.equal(authMailRecipientAllowed(qa,'qa@example.com',''),false);
+  assert.equal(authMailRecipientAllowed(qa,'qa@example.com','QA@example.com,second@example.com'),true);
+  assert.equal(authMailRecipientAllowed(qa,'other@example.com','qa@example.com'),false);
+  assert.equal(authMailRecipientAllowed(prod,'client@example.com',''),true);
+  assert.equal(authMailRecipientAllowed(null,'qa@example.com','qa@example.com'),false);
+});
+
+test('Edge gates all Auth-email actions before dispatch and does not claim setup delivery after a failure', () => {
+ const edge=readFileSync(new URL('../supabase/functions/alta-cliente/index.ts',import.meta.url),'utf8');
+ const gate=edge.indexOf("['start','resend','verify'].includes(action)");
+ assert.ok(gate>=0 && gate<edge.indexOf("if (action === 'start') return start"));
+ assert.match(edge,/authMailRecipientAllowed\(runtime, email, Deno\.env\.get\('QA_EMAIL_ALLOWLIST'\)\)/);
+ assert.equal((edge.match(/if \(setup\.status !== 200\) return passwordDeliveryFailed\(\)/g)||[]).length,2);
+ assert.match(edge,/El correo ya se confirmó, pero no pudimos enviar la liga/);
 });

@@ -1,6 +1,6 @@
 begin;
 do $test$
-declare bid uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); svc uuid; st uuid; old_st uuid; old_svc uuid; days jsonb; d date:=public.city_today()+1; s text:='qa-sec-'||left(replace(bid::text,'-',''),16); token text; ref text; legacy text:='QA'||left(translate(upper(replace(gen_random_uuid()::text,'-','')),'01','AB'),10); j jsonb; moved jsonb; cancelled jsonb;
+declare bid uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); svc uuid; st uuid; old_st uuid; old_svc uuid; days jsonb; d date:=public.city_today()+1; s text:='qa-sec-'||left(replace(bid::text,'-',''),16); token text; ref text; new_ref text; old_maker text; legacy text:='QA'||left(translate(upper(replace(gen_random_uuid()::text,'-','')),'01','AB'),10); j jsonb; moved jsonb; cancelled jsonb;
 begin
  select jsonb_agg(jsonb_build_object('dow',i,'open','09:00','close','19:00','closed',false) order by i) into days from generate_series(0,6) i;
  insert into public.businesses(id,slug,name,giro_id,hours,plan) values(bid,s,'QA booking security','barberia',days,'barberia'),(other,s||'-other','QA other','barberia',days,'barberia');
@@ -25,6 +25,30 @@ begin
  cancelled:=public.public_cancel(token);
  if cancelled->>'status'<>'cancelada' or cancelled->>'referenceCode'<>ref then raise exception 'cancel failed'; end if;
  execute 'reset role';
+ begin
+ insert into public.appointments(business_id,code,reference_code,client_name,staff_id,staff_name,service_id,service_name,date,start_min,end_min,duration_min,status,source)
+ values(bid,public.make_code(),ref,'QA duplicate',st,'QA',svc,'QA',d,780,810,30,'confirmada','local');
+ raise exception 'explicit duplicate reference accepted';
+ exception when unique_violation then null; end;
+ begin
+ update public.appointments set reference_code='AAAAAA' where code=token;
+ raise exception 'reference changed';
+ exception when check_violation then null; end;
+ select pg_get_functiondef('temporu_team_private.make_appointment_reference()'::regprocedure) into old_maker;
+ perform set_config('temporu.qa_collision_ref',ref,true);
+ perform set_config('temporu.qa_collision_attempt','0',true);
+ execute $mock$create or replace function temporu_team_private.make_appointment_reference() returns text language plpgsql volatile set search_path='' as $body$
+ begin
+  if current_setting('temporu.qa_collision_attempt',true)='0' then
+   perform set_config('temporu.qa_collision_attempt','1',true);
+   return current_setting('temporu.qa_collision_ref',true);
+  end if;
+  return case when current_setting('temporu.qa_collision_ref',true)='AAAAAA' then 'BBBBBB' else 'AAAAAA' end;
+ end $body$;$mock$;
+ insert into public.appointments(business_id,code,client_name,staff_id,staff_name,service_id,service_name,date,start_min,end_min,duration_min,status,source)
+ values(bid,public.make_code(),'QA new ref',st,'QA',svc,'QA',d,780,810,30,'confirmada','local') returning reference_code into new_ref;
+ if new_ref is null or new_ref=ref or current_setting('temporu.qa_collision_attempt',true)<>'1' then raise exception 'collision not retried';end if;
+ execute old_maker;
  if (select booking_origin from public.appointments where code=token)<>'messenger' then raise exception 'Grok attribution lost'; end if;
  if exists(select 1 from jsonb_array_elements(public.public_snapshot(other,null)->'state'->'appointments') a where a ? 'referenceCode' or a ? 'code') then raise exception 'availability leaks token'; end if;
  begin

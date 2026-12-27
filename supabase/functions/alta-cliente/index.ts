@@ -17,7 +17,7 @@ import {
   startDecision,
 } from '../_shared/alta-password.mjs';
 import { isolatedClientOptions, otpOk, verifySignupOtp } from '../_shared/alta-otp.mjs';
-import { requestRuntime, signupResendArgs, recoveryRedirectTo } from '../_shared/temporu-runtime.mjs';
+import { requestRuntime, signupResendArgs, recoveryRedirectTo, authMailRecipientAllowed } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -48,6 +48,11 @@ Deno.serve(async (req) => {
   const { user, admin, anon } = gate;
 
   if (!emailOk(email)) return json({ ok: false, message: 'Escribe un correo válido.' }, 400);
+
+  // Start, resend and verify may all send Auth mail; reject before account creation or OTP verification in QA.
+  if (['start','resend','verify'].includes(action) && !authMailRecipientAllowed(runtime, email, Deno.env.get('QA_EMAIL_ALLOWLIST'))) {
+    return json({ ok: false, message: 'Este correo no está autorizado para pruebas.' }, 403);
+  }
 
   if (action === 'start') return start(admin, anon, user.id, email, runtime);
   if (action === 'resend') return resend(admin, anon, user.id, email, runtime);
@@ -203,7 +208,8 @@ async function verify(admin, masterId, email, token, runtime) {
     if (passwordPending(authUser)) {
       const cfg = serverConfig();
       const anon = createClient(cfg.url, cfg.anonKey, isolatedClientOptions());
-      await sendSetupLink(anon, email, row.user_id, runtime);
+      const setup = await sendSetupLink(anon, email, row.user_id, runtime);
+      if (setup.status !== 200) return passwordDeliveryFailed();
     }
     return confirmedReady(row.user_id, email, passwordPending(authUser));
   }
@@ -229,9 +235,14 @@ async function verify(admin, masterId, email, token, runtime) {
 
   if (passwordPending(confirmedUser)) {
     const setupClient = createClient(cfg.url, cfg.anonKey, isolatedClientOptions());
-    await sendSetupLink(setupClient, email, row.user_id, runtime);
+    const setup = await sendSetupLink(setupClient, email, row.user_id, runtime);
+    if (setup.status !== 200) return passwordDeliveryFailed();
   }
   return confirmedReady(row.user_id, email, passwordPending(confirmedUser));
+}
+
+function passwordDeliveryFailed() {
+  return json({ ok: false, message: 'El correo ya se confirmó, pero no pudimos enviar la liga para crear la contraseña. Pulsa Reenviar código para intentarlo otra vez.' }, 502);
 }
 
 function confirmedReady(userId, email, pendingPassword) {

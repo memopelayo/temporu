@@ -21,7 +21,7 @@ language sql volatile set search_path='' as $$
  from (select extensions.gen_random_bytes(6) b) r cross join generate_series(0,5) i
 $$;
 revoke all on function temporu_team_private.make_appointment_reference() from public,anon,authenticated;
-grant execute on function temporu_team_private.make_appointment_reference() to authenticated,service_role;
+-- Generated internally by the migration and the private trigger.
 
 -- A volatile column default backfills in the table rewrite, without firing row UPDATE triggers or changing updated_at.
 -- Any extremely unlikely per-business reference collision aborts the transaction; retry reviewed migration, never overwrite a reference.
@@ -29,6 +29,40 @@ alter table public.appointments add column reference_code text not null default 
 alter table public.appointments add constraint appointments_reference_format check(reference_code ~ '^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$');
 create unique index appointments_reference_business_key on public.appointments(business_id,reference_code);
 alter table public.appointments add constraint appointments_code_not_short check(char_length(code)<>6);
+
+-- New reservations allocate a reference only when omitted; never silently replace explicit historical data.
+-- The business row is already locked by public_book/save_agenda_atomic. Direct inserts acquire the same lock.
+-- The unique index remains the final protection (including stricter transaction isolation).
+create function temporu_team_private.assign_appointment_reference() returns trigger
+language plpgsql security definer set search_path='' as $ref$
+declare attempt integer; candidate text;
+begin
+ if new.reference_code is not null then return new; end if;
+ perform 1 from public.businesses where id=new.business_id for update;
+ for attempt in 1..16 loop
+  candidate:=temporu_team_private.make_appointment_reference();
+  if not exists(select 1 from public.appointments a where a.business_id=new.business_id and a.reference_code=candidate) then
+   new.reference_code:=candidate;
+   return new;
+  end if;
+ end loop;
+ raise exception 'No se pudo generar la referencia de la cita; intenta nuevamente.' using errcode='40001';
+end $ref$;
+revoke all on function temporu_team_private.assign_appointment_reference() from public,anon,authenticated;
+alter table public.appointments alter column reference_code drop default;
+create trigger appointments_assign_reference before insert on public.appointments for each row execute function temporu_team_private.assign_appointment_reference();
+
+create function temporu_team_private.keep_appointment_reference() returns trigger
+language plpgsql set search_path='' as $ref$
+begin
+ if new.reference_code is distinct from old.reference_code then
+  raise exception 'La referencia de la cita no se puede modificar.' using errcode='23514';
+ end if;
+ return new;
+end $ref$;
+revoke all on function temporu_team_private.keep_appointment_reference() from public,anon,authenticated;
+create trigger appointments_keep_reference before update of reference_code on public.appointments for each row execute function temporu_team_private.keep_appointment_reference();
+
 
 CREATE OR REPLACE FUNCTION public.appt_public(a appointments)
  RETURNS jsonb

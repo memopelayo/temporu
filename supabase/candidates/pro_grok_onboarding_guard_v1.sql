@@ -202,3 +202,49 @@ begin
   return bid;
 end;
 $function$;
+
+-- Explicitly remove default PUBLIC EXECUTE left by new Grok helper signatures.
+-- The public Team wrapper needs authenticated execution for create_invite, and its inner helpers run as owner.
+revoke all on function temporu_team_private.create_invite(uuid,text,text,jsonb) from public,anon;
+grant execute on function temporu_team_private.create_invite(uuid,text,text,jsonb) to authenticated;
+revoke all on function temporu_team_private.clean_invite_permissions(jsonb),temporu_team_private.team_admin_slot_taken(uuid) from public,anon,authenticated;
+
+-- Close acceptance races for old pending invitations and require an active inviting owner.
+CREATE OR REPLACE FUNCTION temporu_team_private.accept_invite(p_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare i temporu_team_private.invitations%rowtype; bid uuid; e text:=temporu_team_private.verified_email(); perm text; sensitive boolean;
+begin
+ if e is null then raise exception 'Confirma tu correo antes de aceptar.' using errcode='42501'; end if;
+ select business_id into bid from temporu_team_private.invitations where id=p_id and email=e;
+ if not found then raise exception 'Invitación no disponible.' using errcode='42501'; end if;
+ perform 1 from public.businesses where id=bid for update;
+ select * into i from temporu_team_private.invitations where id=p_id and email=e for update;
+ if not found or not temporu_team_private.team_active(bid) then raise exception 'Invitación no disponible.' using errcode='42501'; end if;
+ if i.status='accepted' and i.accepted_by=auth.uid() and exists(select 1 from public.business_members where business_id=bid and user_id=auth.uid() and role='admin' and suspended_at is null) then
+  return jsonb_build_object('business_id',bid,'role','admin');
+ end if;
+ if i.status<>'pending' or i.expires_at<=statement_timestamp() or not exists(select 1 from public.business_members where business_id=bid and user_id=i.invited_by and role='owner' and suspended_at is null) then
+  raise exception 'Invitación no disponible.' using errcode='42501';
+ end if;
+ if exists(select 1 from public.business_members where business_id=bid and role='admin') then
+  raise exception 'Team admite un administrador.' using errcode='42501';
+ end if;
+ insert into public.business_members(business_id,user_id,role) values(bid,auth.uid(),'admin') on conflict do nothing;
+ if not found then raise exception 'Ya perteneces al negocio; consulta al dueño.' using errcode='42501'; end if;
+ update temporu_team_private.invitations set status='accepted',accepted_by=auth.uid(),resolved_at=clock_timestamp() where id=p_id;
+ for perm in select jsonb_array_elements_text(coalesce(i.permissions,'[]'::jsonb))
+ loop
+  select c.sensitive into sensitive from temporu_team_private.permission_catalog c where c.permission=perm;
+  if found and sensitive is not true then
+   insert into temporu_team_private.admin_permissions(business_id,user_id,permission,expires_at,granted_by)
+   values(bid,auth.uid(),perm,null,i.invited_by)
+   on conflict(business_id,user_id,permission) do nothing;
+  end if;
+ end loop;
+ insert into temporu_team_private.audit_events(business_id,actor_id,target_id,event) values(bid,auth.uid(),p_id,'invitation.accepted');
+ return jsonb_build_object('business_id',bid,'role','admin');
+end $function$;

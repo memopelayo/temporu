@@ -33,6 +33,8 @@ jobs:
           python3 ops/qa/build_site.py "$RUNNER_TEMP/temporu-pro-preview"
           test -f "$RUNNER_TEMP/temporu-pro-preview/app/js/team/pro-dashboard.js"
           ! grep -RIl 'akykvhposjgtfuferewp' "$RUNNER_TEMP/temporu-pro-preview" --include='*.js' --include='*.html' | grep .
+      - name: Verify review-only SQL rehearsal generator (offline)
+        run: python3 -m unittest discover -s ops/qa -p 'test_pro_sql_rehearsal.py'
       - name: Pro live smoke contract (offline)
         run: python3 -m unittest discover -s ops/qa -p 'test_pro_live_smoke.py'
       - name: Backup runner offline regression

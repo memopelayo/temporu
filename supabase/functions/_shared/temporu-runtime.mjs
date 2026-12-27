@@ -75,3 +75,10 @@ export function inviteRuntime(supabaseUrl, configuredProOrigin) {
   return requestRuntime(supabaseUrl,PRO_QA_ORIGIN,configuredProOrigin);
 }
 
+
+/** Auth mail is intentionally enabled in production; QA must explicitly allow each recipient. */
+export function authMailRecipientAllowed(runtime, email, rawAllowlist) {
+  if (runtime?.kind === 'production') return runtime.deliveryEnabled === true;
+  if (runtime?.kind === 'qa') return recipientAllowlisted(email, rawAllowlist);
+  return false;
+}
