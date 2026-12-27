@@ -37,5 +37,11 @@ jobs:
         run: python3 -m unittest discover -s ops/qa -p 'test_pro_live_smoke.py'
       - name: Backup runner offline regression
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y rclone
+          sudo apt-get update -qq && sudo apt-get install -y rclone postgresql postgresql-client
           python3 -m unittest discover -s ops/backup -p 'test_*.py'
+      - name: Real local PostgreSQL encrypted recovery rehearsal
+        run: python3 ops/backup/pro_pg_recovery_drill.py
+      - name: Live JWT runner and release gate offline
+        run: |
+          python3 -m unittest discover -s ops/qa -p 'test_pro_live_roles.py'
+          python3 -m unittest discover -s ops/qa -p 'test_pro_release_gate.py'

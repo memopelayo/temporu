@@ -1,0 +1,76 @@
+{
+  "candidate_sha": "",
+  "qa_project": "rtvtfhdwfemyjfqjpnrm",
+  "gates": {
+    "main_reconciled": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "otp_auth_and_email": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "live_role_acceptance": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "public_booking_live": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "solo_team_regression": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "security_review": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "live_full_restore": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "commercial_policy": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "pilot_acceptance": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    },
+    "owner_release_approval": {
+      "status": "pending",
+      "candidate_sha": "",
+      "reviewer": "",
+      "evidence": "",
+      "reviewed_at": ""
+    }
+  }
+}
