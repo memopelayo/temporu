@@ -30,7 +30,7 @@ export async function verifySignupOtp(auth, email, token) {
   }
   let result;
   try {
-    result = await auth.verifyOtp({ email, token: code, type: 'signup' });
+    result = await auth.verifyOtp({ email, token: code, type: 'email' });
   } catch (error) {
     try { await auth.signOut({ scope: 'local' }); } catch (_) { /* isolated */ }
     return { ok: false, error };

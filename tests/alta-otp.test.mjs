@@ -32,7 +32,7 @@ test('isolated OTP client never persists or detects a session in the URL', () =>
   assert.deepEqual(isolatedClientOptions().auth.storageKey, 'temporu-alta-otp-isolated');
 });
 
-test('verifySignupOtp uses signup type, signs out locally, and never returns tokens', async () => {
+test('verifySignupOtp uses the documented email verification type, signs out locally, and never returns tokens', async () => {
   const calls = [];
   const auth = {
     verifyOtp: async (args) => {
@@ -47,7 +47,7 @@ test('verifySignupOtp uses signup type, signs out locally, and never returns tok
   assert.equal(result.session, undefined);
   assert.equal(JSON.stringify(result).includes('secret-token'), false);
   assert.deepEqual(calls, [
-    ['verify', { email: 'cliente@ejemplo.com', token: '123456', type: 'signup' }],
+    ['verify', { email: 'cliente@ejemplo.com', token: '123456', type: 'email' }],
     ['signOut', { scope: 'local' }],
   ]);
 });
