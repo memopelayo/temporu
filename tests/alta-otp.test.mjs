@@ -150,7 +150,7 @@ test('Edge gates all Auth-email actions before dispatch and does not claim setup
  const edge=readFileSync(new URL('../supabase/functions/alta-cliente/index.ts',import.meta.url),'utf8');
  const gate=edge.indexOf("['start','resend','verify'].includes(action)");
  assert.ok(gate>=0 && gate<edge.indexOf("if (action === 'start') return start"));
- assert.match(edge,/authMailRecipientAllowed\(runtime, email, Deno\.env\.get\('QA_EMAIL_ALLOWLIST'\)\)/);
+ assert.match(edge,/authMailRecipientAllowed\(runtime, email, combinedQaAllowlist\(Deno\.env\.get\('QA_EMAIL_ALLOWLIST'\), Deno\.env\.get\('QA_EMAIL_ALLOWLIST_EXTRA'\)\)\)/);
  assert.equal((edge.match(/if \(setup\.status !== 200\) return passwordDeliveryFailed\(\)/g)||[]).length,2);
  assert.match(edge,/El correo ya se confirmó, pero no pudimos enviar la liga/);
 });
