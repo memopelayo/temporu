@@ -26,7 +26,7 @@ export function createClient(url) {
    if(name==='public_book_attributed'||name==='public_book'){
      await new Promise(r=>setTimeout(r,250));
      if(load())throw Error('duplicate request');
-     const a={id:'${id(5)}',code:'ABCDEFGH2345',clientName:args.p_name,staffId:st,staffName:'Profesional',serviceId:svc,serviceName:'Servicio ficticio',date:args.p_date,start:args.p_start,end:args.p_start==='10:00'?'10:30':'11:30',durationMin:30,price:250,status:'confirmada'};
+     const a={id:'${id(5)}',code:'0123456789ABCDEF0123456789ABCDEF',referenceCode:'K7QP2M',clientName:args.p_name,staffId:st,staffName:'Profesional',serviceId:svc,serviceName:'Servicio ficticio',date:args.p_date,start:args.p_start,end:args.p_start==='10:00'?'10:30':'11:30',durationMin:30,price:250,status:'confirmada'};
      sessionStorage.setItem('qaAppt',JSON.stringify(a));return {data:a};
    }
    if(name==='public_appointment')return {data:{state:state(),appt:load()}};
@@ -81,11 +81,11 @@ try {
   await page.getByTestId('client-email').fill('fixture@example.invalid');
   await page.getByTestId('confirm-booking').evaluate(button=>{button.click();button.dispatchEvent(new MouseEvent('click',{bubbles:true}));});
   await page.getByTestId('booking-code').waitFor();
-  assert.equal(await page.getByTestId('booking-code').innerText(),'ABCDEFGH2345');
+  assert.equal(await page.getByTestId('booking-code').innerText(),'K7QP2M');
   assert.match(await page.getByTestId('email-note').innerText(),/desactivado|No se pudo enviar/);
   assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qaCalls')).filter(x=>x==='public_book'||x==='public_book_attributed').length),1);
   const link=await page.getByTestId('manage-link').innerText();
-  assert.equal(link,host+'/cita.html?codigo=ABCDEFGH2345');
+  assert.equal(link,host+'/cita.html?codigo=0123456789ABCDEF0123456789ABCDEF');
   await page.goto(link);
   await page.getByTestId('manage-change').click();
   await page.locator('[data-slot="11:00"]').click();

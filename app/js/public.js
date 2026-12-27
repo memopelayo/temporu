@@ -15,7 +15,7 @@ import {bookingSlugFromLocation} from './booking-routes.js';
 import {parseProBookingPath} from './booking-routes.js';
 import { destroyMap, mountPlaceView, placeViewHtml } from './place.js';
 import {
-  addDays, addMinutes, cap, digits, DOW_S, dow, durTxt, esc, longDate, money, phoneOk, qs, t12, todayISO, uid, uniqueCode,
+  addDays, addMinutes, cap, digits, DOW_S, dow, durTxt, esc, longDate, money, phoneOk, qs, t12, todayISO, uid, uniqueCode, makeReferenceCode, appointmentReference, codeOk,
 } from './util.js';
 
 const data = createData();
@@ -257,16 +257,17 @@ function renderDatos() {
 
 function renderDone(appt) {
   const manage = citaUrl(appt.code);
+  const reference=appointmentReference(appt);
   const phone = digits(state.business.whatsapp);
   const contact = phoneOk(phone) ? waHref(phone, 'Hola, acabo de reservar una cita en ' + state.business.name + ' para el ' + longDate(appt.date) + ' a las ' + t12(appt.start) + '. Gracias.') : '';
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))">'
     + '<div class="confirm-hero" data-testid="confirm-logo">' + mark(88) + '</div>'
     + '<h1 class="h1" style="margin-top:16px;text-align:center">Cita confirmada</h1>'
-    + '<p class="sub" style="text-align:center">Quedó apartada, ' + esc(appt.clientName.split(' ')[0]) + '. Guarda tu código por si necesitas cambiarla.</p>'
+    + '<p class="sub" style="text-align:center">Quedó apartada, ' + esc(appt.clientName.split(' ')[0]) + '. Guarda tu liga personal por si necesitas cambiarla.</p>'
     + emailNote()
     + ticket(appt)
     + placeViewHtml(state.business)
-    + '<div class="code" data-testid="booking-code">' + esc(appt.code) + '</div>'
+    + (reference?'<div class="helper" style="text-align:center">Referencia de cita</div><div class="code" data-testid="booking-code">'+esc(reference)+'</div>':'')
     + '<div class="linkbox"><div class="k">Tu liga personal</div><div class="u" data-testid="manage-link">' + esc(manage) + '</div>'
     + '<button type="button" class="btn outline" data-copy-manage="' + esc(manage) + '">' + ic('link', 18) + 'Copiar enlace</button>'
     + '<a class="btn outline" href="' + esc(manage) + '">' + ic('pencil-simple', 18) + esc(v().changeAppointment) + ' o cancelar</a>'
@@ -320,15 +321,15 @@ function emailNote() {
   const sent = book.mail && book.mail.sent;
   if (sent) {
     return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
-      + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu código y tu liga.</span></p>';
+      + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu referencia y tu liga.</span></p>';
   }
   const reason = book.mail && book.mail.reason;
   if (reason === 'not_configured') {
     return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
-      + '<span>Guardamos <b>' + esc(book.email) + '</b>. El envío de correo está desactivado en este momento. Guarda tu código y tu liga.</span></p>';
+      + '<span>Guardamos <b>' + esc(book.email) + '</b>. El envío de correo está desactivado en este momento. Guarda tu referencia y tu liga.</span></p>';
   }
   return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
-    + '<span>Guardamos <b>' + esc(book.email) + '</b>. No se pudo enviar la confirmación por correo. Guarda tu código y tu liga.</span></p>';
+    + '<span>Guardamos <b>' + esc(book.email) + '</b>. No se pudo enviar la confirmación por correo. Guarda tu referencia y tu liga.</span></p>';
 }
 
 function showPhoneErr(msg) {
@@ -367,6 +368,7 @@ async function confirmBooking() {
   const appt = {
     id: uid('cit'),
     code,
+    referenceCode: makeReferenceCode(),
     clientId: client.id,
     clientName: name,
     whatsapp: digits(phone),
@@ -633,10 +635,11 @@ async function main() {
 async function openPage() {
   if (page === 'cita') {
     const code = (qs('codigo') || '').trim().toUpperCase();
-    if (!code) { missing('Falta el código de la cita.'); return; }
+    if (!code) { missing('Falta la liga de la cita.'); return; }
+    if(data.kind==='supabase'&&!codeOk(code)){missing('Esta referencia no permite abrir la cita. Pide al negocio una liga personal actualizada.');return;}
     found = data.kind === 'supabase' ? await data.findPublic(code) : await data.findByCode(code);
     if (!found) {
-      missing('No hay una cita con el código ' + esc(code) + (data.kind === 'supabase' ? '.' : ' en este aparato.'));
+      missing('No encontramos la cita. Comprueba tu liga personal o contacta al negocio.');
       return;
     }
     state = found.state;

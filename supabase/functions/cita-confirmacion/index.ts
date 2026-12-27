@@ -23,7 +23,7 @@ import { corsOk, json } from '../_shared/http.js';
 
 import { requestRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
 
-const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})?$/;
+const CODE = /^(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}|[0-9A-F]{32})$/;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -98,7 +98,7 @@ function minToHhmm(mins) {
 async function loadCita(admin, code) {
   const apptRes = await admin
     .from('appointments')
-    .select('id, code, client_name, client_email, whatsapp, staff_name, service_name, date, start_min, end_min, duration_min, price_mxn, status, confirmation_email_sent_at, business_id')
+    .select('id, code, reference_code, client_name, client_email, whatsapp, staff_name, service_name, date, start_min, end_min, duration_min, price_mxn, status, confirmation_email_sent_at, business_id')
     .eq('code', code)
     .maybeSingle();
   if (apptRes.error) return { error: true };
@@ -137,6 +137,7 @@ async function loadCita(admin, code) {
       durationMin: appt.duration_min,
       price: appt.price_mxn,
       code: appt.code,
+      referenceCode: appt.reference_code,
     },
   };
 }

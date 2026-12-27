@@ -39,7 +39,7 @@ const GENERIC = {
 
 const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MON = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const CODE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})?$/;
+const CODE_RE = /^(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}|[0-9A-F]{32})$/;
 const SECRET_KEYS = ['password', 'pass', 'contrasena', 'contraseña', 'clave', 'api_key', 'apikey'];
 const FONT = '\'Plus Jakarta Sans\',\'Segoe UI\',Helvetica,Arial,sans-serif';
 
@@ -106,7 +106,7 @@ function firstName(name) {
 }
 
 function manageUrl(code, origin) {
-  const clean = clip(code, 12).toUpperCase();
+  const clean = clip(code, 64).toUpperCase();
   if (!CODE_RE.test(clean)) return '';
   return (origin || 'https://temporu.com') + '/cita.html?codigo=' + clean;
 }
@@ -168,13 +168,15 @@ export function renderCitaEmail(input, options) {
   const price = money(raw.price);
   const phone = phonePretty(raw.whatsapp);
   const businessPhone = phonePretty(raw.businessWhatsapp);
-  const code = clip(raw.code, 12).toUpperCase();
+  const code = clip(raw.code, 64).toUpperCase();
+  const rawRef=clip(raw.referenceCode,64).toUpperCase();
+  const reference=/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(rawRef)?rawRef:'';
   const url = manageUrl(code, opts.publicOrigin);
   const where = address ? business + ' · ' + address : business;
   const hoursLine = changeLine(raw.cancelHours);
   const base = opts.assetBase || 'https://temporu.com/app/assets/brand';
   const subject = 'Tu cita en ' + business + ' quedó confirmada';
-  const preheader = (dateLabel ? dateLabel + ', ' + start + '. ' : '') + (code ? 'Tu código es ' + code + '.' : 'Aquí están los datos de tu cita.');
+  const preheader = (dateLabel ? dateLabel + ', ' + start + '. ' : '') + (reference ? 'Tu referencia es ' + reference + '.' : 'Aquí están los datos de tu cita.');
   const lead = 'Ya quedó apartada tu cita en ' + giro.place + '.';
 
   const item = (label, value, last) => {
@@ -203,7 +205,7 @@ export function renderCitaEmail(input, options) {
       + '<a href="' + esc(url) + '" style="display:inline-block;padding:13px 24px;font-family:' + FONT + ';font-size:15px;line-height:1.2;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">Cambiar horario o cancelar</a>'
       + '</td></tr></table>'
       + '<p style="margin:14px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:#6E7470;">' + esc(hoursLine) + '</p>'
-    : '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.45;color:#6E7470;">Guarda tu código para cambiar el horario o cancelar.</p>';
+    : '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.45;color:#6E7470;">Pide al negocio una liga personal para cambiar el horario o cancelar.</p>';
   const fallback = url
     ? '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#6E7470;">Si el botón no abre, copia este enlace en tu teléfono:</p>'
       + '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#5A6B63;word-break:normal;overflow-wrap:normal;"><a href="' + esc(url) + '" style="color:#5A6B63;text-decoration:underline;text-decoration-color:#D5D1C9;">' + esc(url).replace(/([/:?#=&])/g, '$1<wbr>') + '</a></p>'
@@ -243,8 +245,8 @@ export function renderCitaEmail(input, options) {
     + '</td></tr>'
     + '<tr><td align="center" style="padding:4px 18px 18px;">'
     + '<div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;margin:0 0 14px;">&nbsp;</div>'
-    + '<p style="margin:0 0 4px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Tu código</p>'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:20px;line-height:1.3;font-weight:600;letter-spacing:0.16em;color:#1B4332;">' + esc(code) + '</p>'
+    + '<p style="margin:0 0 4px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Referencia de cita</p>'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:20px;line-height:1.3;font-weight:600;letter-spacing:0.16em;color:#1B4332;">' + esc(reference||'—') + '</p>'
     + '</td></tr></table></td></tr>'
     + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:24px 32px 0;background:#FFFFFF;">' + actions + '</td></tr>'
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div></td></tr>'
@@ -275,8 +277,8 @@ export function renderCitaEmail(input, options) {
     email ? 'Correo: ' + email : null,
     businessPhone ? 'WhatsApp del negocio: ' + businessPhone : null,
     '',
-    'Tu código',
-    code,
+    'Referencia de cita',
+    reference||'—',
     '',
     'Cambiar horario o cancelar',
     url,
