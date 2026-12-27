@@ -4,12 +4,12 @@
  * Con Supabase, el master entra, registra al cliente en esta misma pantalla
  * y el negocio queda a nombre de esa cuenta, no de la master.
  */
-import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js';
-import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js';
+import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=20261227a';
+import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=20261227a';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
 import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js';
+import { createData } from './data/index.js?v=20261227a';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { mascotHtml } from './brand.js';
 import { GIROS, getGiro } from './giros/index.js';
@@ -113,6 +113,13 @@ function showErr(msg) {
   const el = document.getElementById('err');
   if (el) { el.hidden = false; el.textContent = msg; }
   else toast(esc(msg));
+}
+
+function hideErr() {
+  const el = document.getElementById('err');
+  if (!el) return;
+  el.hidden = true;
+  el.textContent = '';
 }
 
 function flowTop() {
@@ -300,10 +307,14 @@ function render() {
   const app = document.getElementById('app');
   if (mode === 'cliente') {
     applyTheme(GIROS[0], null);
+    const previousOtp = document.getElementById('otp-code');
+    const keptOtp = previousOtp ? previousOtp.value : '';
     app.innerHTML = renderCuenta(cuentaPhase, cuentaEmail);
     document.title = 'Temporu · Alta';
     if (cuentaPhase === 'espera' || cuentaPhase === 'espera-tiempo') {
-      mountAltaOtp(app, () => { if (!localPreview()) verifyCode(); });
+      const otp = document.getElementById('otp-code');
+      if (otp && keptOtp) otp.value = normalizeOtp(keptOtp);
+      mountAltaOtp(app, (token) => { if (!localPreview()) verifyCode(token); });
     }
     return;
   }
@@ -953,19 +964,26 @@ async function sendLink() {
   }
 }
 
-async function verifyCode() {
+async function verifyCode(passed) {
   if (cuentaBusy || !cuentaEmail) return;
   const input = document.getElementById('otp-code');
-  const token = normalizeOtp(input && input.value);
+  const token = normalizeOtp(passed || (input && input.value));
   if (!otpOk(token)) { showErr('Escribe los 6 dígitos del correo.'); return; }
+  if (input && input.value !== token) input.value = token;
   cuentaBusy = true;
+  hideErr();
   const button = document.querySelector('[data-testid="verify-otp"]');
-  if (button) button.setAttribute('disabled', 'disabled');
+  const previousLabel = button ? button.textContent : '';
+  if (button) {
+    button.setAttribute('disabled', 'disabled');
+    button.textContent = 'Confirmando código…';
+  }
+  if (input) input.setAttribute('readonly', 'readonly');
   try {
     const res = await data.provisionClient('verify', { email: cuentaEmail, token });
     if (!res || !res.ok) {
       showErr((res && res.message) || 'Ese código no coincide. Revisa los 6 dígitos e intenta de nuevo.');
-      if (input) { input.value = ''; input.focus(); }
+      if (input) input.focus();
       return;
     }
     if (res.confirmed && res.userId) {
@@ -979,7 +997,11 @@ async function verifyCode() {
     showErr(err.message || 'No se pudo confirmar el código.');
   } finally {
     cuentaBusy = false;
-    if (button && document.body.contains(button)) button.removeAttribute('disabled');
+    if (input && document.body.contains(input)) input.removeAttribute('readonly');
+    if (button && document.body.contains(button)) {
+      button.removeAttribute('disabled');
+      button.textContent = previousLabel || 'Confirmar código';
+    }
   }
 }
 

@@ -100,6 +100,20 @@ test('Auth templates keep Brand A colors, Spanish subjects, and an unsplit OTP',
   assert.equal(subjects.recovery, 'Crea tu contraseña de Temporu');
 });
 
+test('alta scripts cache-bust the OTP module chain so a stale supabase adapter cannot drop the token', () => {
+  const alta = readFileSync(new URL('../alta/index.html', import.meta.url), 'utf8');
+  const admin = readFileSync(new URL('../app/js/admin.js', import.meta.url), 'utf8');
+  const dataIndex = readFileSync(new URL('../app/js/data/index.js', import.meta.url), 'utf8');
+  const adapter = readFileSync(new URL('../app/js/data/supabase.js', import.meta.url), 'utf8');
+  assert.match(alta, /admin\.js\?v=20261227a/);
+  assert.match(admin, /alta-otp\.js\?v=20261227a/);
+  assert.match(admin, /data\/index\.js\?v=20261227a/);
+  assert.match(dataIndex, /supabase\.js\?v=20261227a/);
+  assert.match(adapter, /payload\.token/);
+  assert.match(admin, /provisionClient\('verify', \{ email: cuentaEmail, token \}\)/);
+  assert.doesNotMatch(admin, /input\.value = ''/);
+});
+
 test('confirmation and recovery pages stay noindex and do not send clients to an empty agenda', () => {
   const confirmPage = readFileSync(new URL('../alta/confirmacion.html', import.meta.url), 'utf8');
   const recoverPage = readFileSync(new URL('../alta/recuperar.html', import.meta.url), 'utf8');
