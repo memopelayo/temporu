@@ -61,7 +61,7 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.getByText('Por sucursal',{exact:true}).count(),1);
   await page.getByLabel('Sucursal').selectOption('local');
-  await page.locator('.pro-kpis').getByText('$350',{exact:true}).waitFor();
+  await page.locator('.pro-kpi--value').getByText('$350',{exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'Principal',exact:true}).count(),0);
   const downloadReady=page.waitForEvent('download');
   await page.getByRole('button',{name:'Descargar reporte CSV'}).click();
@@ -95,7 +95,7 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByText('Consulta temporalmente no disponible').waitFor();
   assert.equal(await page.locator('.pro-report').getAttribute('aria-busy'),'false');
   await page.getByRole('button',{name:'Reintentar',exact:true}).click();
-  await page.locator('.pro-kpis').getByText('$350',{exact:true}).waitFor();
+  await page.locator('.pro-kpi--value').getByText('$350',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Reintentar',exact:true}).isVisible(),false);
   // Manager defaults to operational, cannot grant itself finance or export.
   await page.setViewportSize({width:1280,height:900});
