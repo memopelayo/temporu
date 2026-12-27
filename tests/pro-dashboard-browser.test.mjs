@@ -131,7 +131,7 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   // Branch admin is always scoped to the assigned location and cannot request root export.
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>mount('local_admin',['appointments','statistics','export'],false,true));
-  await page.getByRole('heading',{name:'Tu sucursal'}).waitFor();
+  await page.getByRole('heading',{name:'Tu sucursal',exact:true}).waitFor();
   await page.getByText('Citas confirmadas hoy',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Sucursal').isVisible(),false);
   assert.equal(await page.getByLabel('Periodo').isVisible(),false);
