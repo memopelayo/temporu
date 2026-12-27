@@ -22,7 +22,7 @@ import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js';
 import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
 import { clientBookUrl, clientCitaUrl } from './paths.js';
 import { loadExample, wipeOperations } from './seed.js';
-import { createTourHost } from './tour.js';
+import { createTourHost } from './tour.js?v=20261227b';
 import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
   initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart,
@@ -420,6 +420,7 @@ function ensureTourHost() {
         .slice().sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1));
       const pick = live.find((a) => a.date === todayISO()) || live[0];
       if (!pick) return;
+      if (ui.screen === 'detail' && ui.draft === pick.id) return;
       ui.draft = pick.id;
       ui.back = 'agenda';
       ui.date = pick.date;

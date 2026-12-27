@@ -11,7 +11,7 @@ import { mountServiceManager, mayViewServices } from './services-panel.js';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js';
 import { mountClientManager } from './clients-panel.js';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js';
-import { createTourHost } from '../tour.js';
+import { createTourHost } from '../tour.js?v=20261227b';
 
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
