@@ -105,3 +105,6 @@ El CI de e3f7e0886a2d3454b2087451b5446ea1eff85d2e aprobó (52020224662). Se ampl
 - Candidato de código `18a7a70f67c0b6499a8ca991a393d6dc682f49e1`: [GitHub Actions 52051328165](https://github.com/memopelayo/temporu/actions/runs/52051328165), integración **SUCCESS**. Logs verificados: 106/106 Node/Playwright, 3 smoke offline, 2 backup runner, 3 JWT mock y 5 release gate unitarias.
 - Ensayo PostgreSQL sintético: **PASS** de ambos mirrors locales independientes, cada uno recuperado con pg_dump/psql, binarios media/Storage y ACL; origen y spool eliminados antes de la recuperación. No prueba copias cloud ni datos/Auth reales. El manifiesto release sigue bloqueado correctamente.
 - Este registro posterior es documental únicamente y no reemplaza la evidencia del candidato ni autoriza salida comercial.
+
+## Auditoría de cierre
+Consultar [PRO-CLOSING-AUDIT.md](PRO-CLOSING-AUDIT.md). Fase 1 documental: cuatro correcciones acotadas, identidad actual a conservar; auditoría visual estática, capturas pendientes. No iniciar rediseño completo, no ampliar alcance.
