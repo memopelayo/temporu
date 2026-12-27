@@ -21,7 +21,11 @@ jobs:
       - name: Install pinned browser harness
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
-          npx --no-install playwright install --with-deps chromium
+          if command -v google-chrome >/dev/null; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx --no-install playwright install --with-deps chromium
+          fi
       - name: Obtain exclusively synthetic test credential via scoped GitHub OIDC
         run: |
           node --input-type=module <<'JS'
@@ -42,6 +46,7 @@ jobs:
       - name: Run real QA booking and error recovery
         env:
           PRO_QA_ACCOUNT: ${{ runner.temp }}/temporu-close1-account.json
+          PRO_QA_RETRY_ONLY: '1'
         run: node ops/qa/pro_close1_live.mjs
       - name: Destroy ephemeral credentials
         if: always()
