@@ -11,7 +11,7 @@ export function setupRedirect(config, origin) {
 
 export function parseSetup(hash) {
   const raw = String(hash || '');
-  const p = new URLSearchParams(raw.replace(/^#/, ''));
+  const p = new URLSearchParams(raw.replace(/^[#?]/, ''));
   if (!raw) return { kind: 'idle' };
   if (p.get('error') || p.get('error_code')) return { kind: 'invalid' };
   const type = p.get('type');

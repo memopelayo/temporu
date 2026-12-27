@@ -1,5 +1,6 @@
 /** Pantallas del alta: cuenta del cliente y avisos de la cuenta master.
- *  El master solo anota el correo. La contraseña la crea el cliente en su teléfono. */
+ *  El master anota el correo y escribe el código de 6 dígitos.
+ *  La contraseña la crea el cliente en su teléfono. */
 import { mascotHtml } from './brand.js';
 import { ic } from './icons.js';
 import { esc } from './util.js';
@@ -28,40 +29,42 @@ function renderDatos(email) {
     + '<div class="hello">' + mascotHtml(52, 'mascot-cliente', 'poses/general-maletin.webp')
     + '<div class="copy"><div class="eyebrow">Cuenta del cliente</div>'
     + '<h1 class="h1" style="margin-top:8px">El correo del cliente</h1></div></div>'
-    + '<p class="sub">Anota el correo. Temporu le manda un enlace. Lo abre en su teléfono, confirma y crea su contraseña ahí. En este aparato no se pide ni se ve esa contraseña.</p>'
+    + '<p class="sub">Anota el correo. Temporu le manda un código de 6 dígitos. El cliente te lo dicta y lo escribes aquí. Después crea su contraseña en su teléfono. En este aparato no se pide ni se ve esa contraseña.</p>'
     + '<form class="form" id="cuenta-form">'
     + '<div class="f"><label for="client-email">Correo del cliente</label><div class="inp">'
     + '<input id="client-email" data-testid="client-email" type="email" autocomplete="off" inputmode="email" value="' + esc(email || '') + '"></div></div>'
     + '<p class="err" id="err" hidden></p>'
-    + '<button type="submit" class="btn primary" data-testid="send-link">Enviar correo</button>'
+    + '<button type="submit" class="btn primary" data-testid="send-link">Enviar código</button>'
     + '</form>'
     + '<button type="button" class="btn ghost" data-home>Volver</button>'
     + '</div></div>';
 }
 
 function renderEspera(email, timedOut) {
-  const title = timedOut ? 'Sigue sin terminar' : 'Estamos esperando al cliente';
+  const title = timedOut ? 'Sigue sin confirmarse' : 'Escribe el código';
   const body = timedOut
-    ? 'Pasaron los 3 minutos y todavía no vemos que <strong>' + esc(email) + '</strong> haya confirmado el correo y creado su contraseña. Si ya lo hizo, reintenta. Si el correo no llegó, lo volvemos a mandar.'
-    : 'A <strong>' + esc(email) + '</strong> le llegó el correo de Temporu. Que lo abra en su teléfono, confirme y cree su contraseña. Esta pantalla se queda aquí y avanza sola. No tiene que entrar en este aparato.';
+    ? 'Todavía no confirmamos el correo de <strong>' + esc(email) + '</strong>. Pide de nuevo los 6 dígitos o reenvía el código.'
+    : 'A <strong>' + esc(email) + '</strong> le llegó el correo de Temporu. Que te dicte los 6 dígitos y escríbelos aquí. El alta sigue en este aparato.';
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))" data-testid="' + (timedOut ? 'wait-timeout' : 'wait-confirm') + '">'
     + '<div class="hello">' + mascotHtml(52, 'mascot-espera', 'poses/general-avisos.webp')
     + '<div class="copy"><div class="eyebrow">Mismo lugar</div>'
     + '<h1 class="h1" style="margin-top:8px">' + title + '</h1></div></div>'
     + '<p class="sub">' + body + '</p>'
+    + '<form class="form" id="otp-form">'
+    + '<div class="f"><label for="otp-code">Código de 6 dígitos</label><div class="inp">'
+    + '<input id="otp-code" class="otp" data-testid="otp-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" enterkeyhint="done" aria-describedby="otp-help"></div></div>'
+    + '<p class="helper" id="otp-help">Son solo números. Puedes pegar el código completo.</p>'
+    + '<p class="err" id="err" hidden></p>'
+    + '<button type="submit" class="btn primary" data-testid="verify-otp">Confirmar código</button>'
+    + '</form>'
     + (timedOut
       ? ''
-      : '<p class="wait-clock" id="wait-clock" data-testid="wait-clock" aria-live="polite" aria-atomic="true">3:00</p>'
-        + '<p class="note" data-testid="wait-status">' + ic('info', 16) + '<span>Revisando cada pocos segundos. No hace falta recargar.</span></p>')
-    + '<p class="err" id="err" hidden></p>'
+      : '<p class="note" data-testid="wait-status">' + ic('info', 16) + '<span>Si el cliente confirma desde su teléfono, esta pantalla avanza sola.</span></p>')
     + '<div class="btn-row">'
-    + (timedOut
-      ? '<button type="button" class="btn primary" data-retry data-testid="retry-wait">Reintentar</button>'
-        + '<button type="button" class="btn outline" data-resend data-testid="resend-link">Volver a mandar el correo</button>'
-      : '')
+    + '<button type="button" class="btn outline" data-resend data-testid="resend-link">Reenviar código</button>'
     + '<button type="button" class="btn ghost" data-fix-email data-testid="fix-email">Corregir correo</button>'
     + '</div>'
-    + (timedOut ? '' : '<p class="helper">Si no llega, revisen spam. El enlace es el del correo de Temporu.</p>')
+    + '<p class="helper">Si no llega, revisen spam. El código es el del correo de Temporu.</p>'
     + '</div></div>';
 }
 
@@ -69,7 +72,7 @@ export function mailNoteHtml(mail, email) {
   if (!mail || !email) return '';
   if (mail.sent) {
     return '<p class="note" data-testid="mail-note">' + ic('check', 16) + '<span>Le mandamos el resumen a ' + esc(email)
-      + '. Lleva la cuenta, las ligas y lo que quedó del negocio. La contraseña no va en ese correo.</span></p>';
+      + '. Lleva la cuenta, las ligas y lo que quedó del negocio. Si aún no crea su contraseña, le llega otro correo de Temporu para hacerlo en su teléfono.</span></p>';
   }
   return '<p class="note" data-testid="mail-note">' + ic('info', 16) + '<span>El resumen para ' + esc(email)
     + ' está preparado y no se mandó: el envío sigue apagado. Cuando se active, le llega la cuenta, las ligas, la dirección y lo que quedó configurado. La contraseña no va en ese correo.</span></p>';
