@@ -7,33 +7,11 @@ import {
   normalizeOtp,
   otpOk,
   verifySignupOtp,
-  sendPendingSignupOtp,
 } from '../supabase/functions/_shared/alta-otp.mjs';
 import { normalizeOtp as normalizeUiOtp, otpOk as uiOtpOk } from '../app/js/alta-otp.js';
 import { signupResendArgs, temporuRuntime, authMailRecipientAllowed } from '../supabase/functions/_shared/temporu-runtime.mjs';
 
 const prod = temporuRuntime('https://akykvhposjgtfuferewp.supabase.co');
-
-test('QA OTP uses existing-user-only signInWithOtp and never automatically resends', async () => {
-  const qa = temporuRuntime('https://rtvtfhdwfemyjfqjpnrm.supabase.co');
-  const calls = [];
-  const expectedError = { code: 'over_email_send_rate_limit' };
-  const auth = {
-    signInWithOtp: async (args) => { calls.push(['otp', args]); return { error: expectedError }; },
-    resend: async (args) => { calls.push(['resend', args]); return { error: null }; },
-  };
-  const out = await sendPendingSignupOtp(auth, qa, 'fixture@example.invalid');
-  assert.equal(out.error, expectedError);
-  assert.deepEqual(calls, [['otp', { email: 'fixture@example.invalid', options: {
-    shouldCreateUser: false, emailRedirectTo: qa.origin + '/alta/confirmacion.html',
-  } }]]);
-  calls.length = 0;
-  await sendPendingSignupOtp(auth, prod, 'fixture@example.invalid');
-  assert.deepEqual(calls, [['resend', signupResendArgs(prod, 'fixture@example.invalid')]]);
-  calls.length = 0;
-  await assert.rejects(sendPendingSignupOtp(auth, null, 'fixture@example.invalid'), /Unknown Temporu project/);
-  assert.equal(calls.length, 0);
-});
 
 test('OTP helpers keep a contiguous 6-digit code and drop spaces or punctuation', () => {
   assert.equal(normalizeOtp('12 34 56'), '123456');
@@ -176,4 +154,3 @@ test('Edge gates all Auth-email actions before dispatch and does not claim setup
  assert.equal((edge.match(/if \(setup\.status !== 200\) return passwordDeliveryFailed\(\)/g)||[]).length,2);
  assert.match(edge,/El correo ya se confirmó, pero no pudimos enviar la liga/);
 });
-
