@@ -56,3 +56,56 @@
 }
 
 .pro-ui [hidden] { display:none !important; }
+
+/* Dashboard only: visual roles, comparison and readable responsive report. */
+.pro-ui.pro-dashboard { width:100%; max-width:1200px; margin-inline:auto; }
+.pro-ui.pro-dashboard:not(.pad) { min-width:0; }
+.pro-dashboard .pro-heading { gap:16px; padding:4px 0 16px; border-bottom:1px solid var(--line,#E6E4DF); }
+.pro-dashboard .pro-identity { min-width:0; }
+.pro-dashboard .pro-entry-title { font-size:clamp(26px,3.2vw,34px); font-weight:700; line-height:1.15; letter-spacing:-.025em; }
+.pro-dashboard .pro-identity-name { margin:5px 0 0; font-size:14px; overflow-wrap:anywhere; }
+.pro-dashboard .pro-ops-title { font-size:16px; margin-top:18px; }
+.pro-dashboard .pro-ops { margin:8px 0 16px; }
+.pro-dashboard .pro-ops .btn { margin:0; min-height:48px; }
+.pro-dashboard .pro-ops:has(.btn:only-child) { grid-template-columns:minmax(0,1fr); }
+.pro-dashboard .pro-modes { max-width:520px; margin:16px 0 12px; }
+.pro-dashboard .pro-report-date { color:var(--muted,#5A5E5B); font-size:13px; margin:16px 0 8px; }
+.pro-dashboard .pro-report-status:empty { display:none; }
+.pro-dashboard .pro-report-status:not(:empty) { padding:10px 0; margin:0; }
+.pro-dashboard .pro-kpis { gap:10px; margin-top:8px; }
+.pro-dashboard .pro-kpi { min-height:112px; padding:16px; box-shadow:0 1px 2px #162a2208; }
+.pro-dashboard .pro-kpi .sub { font-size:13px; line-height:1.35; }
+.pro-dashboard .pro-kpi h2 { font-variant-numeric:tabular-nums; font-size:clamp(22px,3vw,32px); }
+.pro-dashboard .pro-kpi--primary,.pro-dashboard .pro-kpi--value { background:var(--forest,#1B4332); color:#fff; border-color:var(--forest,#1B4332); }
+.pro-dashboard :is(.pro-kpi--primary,.pro-kpi--value) :is(.sub,h2) { color:#fff; }
+.pro-dashboard .pro-kpi--value h2 { font-size:clamp(30px,4vw,40px); }
+.pro-dashboard .pro-kpi--occupancy { grid-column:1/-1; background:var(--soft2,#F7F4EE); }
+.pro-dashboard .pro-section { font-size:20px; line-height:1.25; margin-top:24px; }
+.pro-dashboard .pro-locations-grid .pro-card { padding:16px; gap:8px; }
+.pro-dashboard .pro-card h3 { font-size:17px; line-height:1.3; margin:0; }
+.pro-dashboard .pro-location-value { font-size:18px; font-weight:700; color:var(--forest,#1B4332); font-variant-numeric:tabular-nums; }
+.pro-dashboard .pro-meter { min-width:0; height:9px; border-radius:999px; overflow:hidden; background:var(--soft2,#F7F4EE); }
+.pro-dashboard .pro-meter > span { display:block; height:100%; background:var(--forest,#1B4332); border-radius:inherit; }
+.pro-dashboard .pro-meter--occupancy > span { background:var(--coral,#D88C73); }
+.pro-dashboard .pro-trend-chart { margin:12px 0 20px; padding:16px; }
+.pro-dashboard .pro-trend-row { display:grid; grid-template-columns:76px minmax(0,1fr) auto; gap:12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line,#E6E4DF); }
+.pro-dashboard .pro-trend-row:first-child { padding-top:0; }
+.pro-dashboard .pro-trend-row:last-child { border-bottom:0; padding-bottom:0; }
+.pro-dashboard .pro-month { font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+.pro-dashboard .pro-trend-numbers { display:grid; gap:2px; text-align:right; font-variant-numeric:tabular-nums; font-size:13px; }
+.pro-dashboard .pro-trend-numbers .sub { margin:0; font-size:12px; }
+.pro-dashboard .pro-breakdown-row { display:grid; gap:3px; padding:10px 0; border-top:1px solid var(--line,#E6E4DF); overflow-wrap:anywhere; }
+.pro-dashboard .pro-breakdown-row strong { font-size:14px; font-variant-numeric:tabular-nums; }
+.pro-dashboard .pro-breakdown-row .sub { margin:0; }
+.pro-dashboard .pro-report-note { font-size:12px; line-height:1.5; margin:14px 0; }
+@media (min-width:620px) {
+  .pro-dashboard .pro-kpi--occupancy { grid-column:auto; }
+  .pro-dashboard .pro-kpi { min-height:128px; }
+  .pro-dashboard .pro-trend-row { grid-template-columns:110px minmax(0,1fr) minmax(100px,auto); gap:18px; }
+  .pro-dashboard .pro-breakdown-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:center; }
+}
+@media (max-width:370px) {
+  .pro-dashboard .pro-trend-row { grid-template-columns:68px minmax(0,1fr); gap:8px; }
+  .pro-dashboard .pro-trend-numbers { grid-column:2; text-align:left; }
+  .pro-dashboard .pro-kpi { min-height:90px; }
+}
