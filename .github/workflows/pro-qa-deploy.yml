@@ -2,7 +2,7 @@ name: Temporu Pro dedicated QA deploy
 on:
   workflow_dispatch:
   push:
-    branches: [desarrollo/pro-integracion-grok]
+    branches: [desarrollo/pro]
     paths: ['ops/qa/PRO-DEPLOY-APPROVED']
 permissions:
   contents: read
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/pro-integracion-grok'
+    if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/desarrollo/pro'
     environment: temporu-pro-qa
     runs-on: ubuntu-latest
     timeout-minutes: 12
