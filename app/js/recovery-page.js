@@ -4,7 +4,7 @@ import { passwordRules, passwordRuleMessage, passRulesHtml, mountPassRules } fro
 import { ic } from './icons.js';
 
 const root = document.getElementById('app');
-let info = parseRecovery(location.hash);
+let info = parseRecovery(location.hash || location.search);
 history.replaceState(null, '', location.pathname);
 let recovery;
 let verified = false;
@@ -34,9 +34,9 @@ function bindReveal() {
 }
 async function run() {
   bindReveal();
-  if (info.kind === 'invalid') { draw('Enlace no disponible', '<p class="sub">Solicita otro enlace para cambiar tu contraseña.</p>' + request + back); return; }
+  if (info.kind === 'invalid') { draw('Este enlace ya no está disponible', '<p class="sub">Pide otro enlace para crear o cambiar tu contraseña. Ábrelo en este teléfono.</p>' + request); return; }
   try { recovery = await createRecovery(supabaseConfig, location.origin); }
-  catch (_) { info = null; draw('Recuperación no disponible', back); return; }
+  catch (_) { info = null; draw('No se pudo abrir esta página', '<p class="sub">Entra desde el sitio de Temporu para crear o recuperar tu contraseña.</p>'); return; }
   const resetting = info.kind !== 'request';
   if (resetting) {
     draw('Crea tu contraseña', form('Guardar contraseña',
@@ -48,7 +48,7 @@ async function run() {
       + '<p class="helper">8 caracteres como mínimo, máximo 72, y una mayúscula.</p>'));
     mountPassRules(document.getElementById('pass'));
   } else {
-    draw('Recupera tu contraseña', form('Enviar enlace', '<div class="f"><label for="email">Correo de tu cuenta</label><div class="inp"><input id="email" type="email" autocomplete="email" required maxlength="320"></div></div>'));
+    draw('Crea o recupera tu contraseña', form('Enviar enlace', '<p class="sub">Escribe el correo de tu cuenta. Te llega un enlace de Temporu para elegir tu contraseña en este teléfono. Nadie más la ve.</p><div class="f"><label for="email">Correo de tu cuenta</label><div class="inp"><input id="email" type="email" autocomplete="email" required maxlength="320"></div></div>'));
   }
   const f = root.querySelector('form');
   f.addEventListener('submit', async e => {
@@ -59,7 +59,7 @@ async function run() {
     try {
       if (!resetting) {
         await recovery.request(f.querySelector('#email').value.trim());
-        draw('Revisa tu correo', '<p class="sub">Si existe una cuenta con ese correo, recibirás un enlace. Revisa también spam.</p>' + back);
+        draw('Revisa tu correo', '<p class="sub">Si existe una cuenta con ese correo, te llega un enlace de Temporu para crear o cambiar tu contraseña. Revisa también spam. Ábrelo en este teléfono.</p>');
         return;
       }
       const pass = f.querySelector('#pass').value;
@@ -70,7 +70,7 @@ async function run() {
       await recovery.update(pass);
       await recovery.completeAlta();
       await recovery.finish();
-      draw('Contraseña actualizada', '<p class="sub">Ya puedes entrar con tu correo y tu nueva contraseña.</p>' + back);
+      draw('Contraseña lista', '<p class="sub">Ya puedes entrar con tu correo y la contraseña que acabas de crear. Si el alta del negocio sigue en otro aparato, ahí continúa.</p>' + back);
     } catch (err) { message(err.message || 'Intenta nuevamente.'); }
     finally { btn.disabled = false; }
   });

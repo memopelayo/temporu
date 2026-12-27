@@ -57,10 +57,12 @@ test('existing confirmation, onboarding and summary Edge Function routes remain 
   const s=setup({invoke:async(name)=>({data:name==='alta-cliente'?{ok:true,confirmed:true,userId:id}:{sent:true},error:null})});
   assert.equal((await s.data.sendCitaConfirmacion(' fixture ')).sent,true);
   assert.equal((await s.data.provisionClient('status',{email:' Fixture@Example.Invalid '})).confirmed,true);
+  assert.equal((await s.data.provisionClient('verify',{email:' Fixture@Example.Invalid ', token:'12 34 56'})).confirmed,true);
   assert.equal((await s.data.sendResumen(id)).sent,true);
   assert.deepEqual(s.calls,[
     {name:'cita-confirmacion',args:{body:{code:'FIXTURE'}}},
     {name:'alta-cliente',args:{body:{action:'status',email:'fixture@example.invalid'}}},
+    {name:'alta-cliente',args:{body:{action:'verify',email:'fixture@example.invalid',token:'123456'}}},
     {name:'alta-resumen',args:{body:{businessId:id}}}
   ]);
 });

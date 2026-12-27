@@ -84,6 +84,14 @@ export function authMessage(error) {
   return 'No se pudo completar.';
 }
 
+export function otpAuthMessage(error) {
+  const raw = String((error && error.message) || '');
+  if (/rate limit/i.test(raw)) return 'Se intentó demasiadas veces. Espera un momento e intenta de nuevo.';
+  if (/expired/i.test(raw)) return 'Ese código ya venció. Pide otro.';
+  if (/invalid|otp|token/i.test(raw)) return 'Ese código no coincide. Revisa los 6 dígitos e intenta de nuevo.';
+  return 'No se pudo confirmar el código. Intenta de nuevo.';
+}
+
 export function normalizeEmail(value) {
   return String(value || '').trim().toLowerCase();
 }

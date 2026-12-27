@@ -1,0 +1,43 @@
+{
+  "project": "production",
+  "siteUrl": "https://temporu.com",
+  "redirectUrls": [
+    "https://temporu.com/alta/confirmacion.html",
+    "https://temporu.com/alta/recuperar.html"
+  ],
+  "otp": {
+    "length": 6,
+    "charset": "numeric",
+    "note": "Confirm signup must send a 6-digit numeric token. Keep {{ .Token }} as one contiguous string in confirm_signup.html."
+  },
+  "templates": [
+    {
+      "key": "confirm_signup",
+      "dashboardName": "Confirm signup",
+      "file": "supabase/templates/confirm_signup.html",
+      "subject": "Tu código de verificación de Temporu",
+      "uses": ["{{ .Token }}", "{{ .ConfirmationURL }}", "{{ .SiteURL }}"]
+    },
+    {
+      "key": "recovery",
+      "dashboardName": "Reset password",
+      "file": "supabase/templates/recovery.html",
+      "subject": "Crea tu contraseña de Temporu",
+      "uses": ["{{ .ConfirmationURL }}", "{{ .SiteURL }}"]
+    },
+    {
+      "key": "email_change",
+      "dashboardName": "Change email address",
+      "file": "supabase/templates/email_change.html",
+      "subject": "Confirma tu nuevo correo de Temporu",
+      "uses": ["{{ .ConfirmationURL }}", "{{ .SiteURL }}"]
+    },
+    {
+      "key": "invite",
+      "dashboardName": "Invite user",
+      "file": "supabase/templates/invite.html",
+      "subject": "Te invitaron a Temporu",
+      "uses": ["{{ .ConfirmationURL }}", "{{ .SiteURL }}"]
+    }
+  ]
+}

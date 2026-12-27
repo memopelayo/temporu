@@ -4,11 +4,12 @@
  * Con Supabase, el master entra, registra al cliente en esta misma pantalla
  * y el negocio queda a nombre de esa cuenta, no de la master.
  */
-import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js';
+import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=20261227a';
+import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=20261227a';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
 import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js';
+import { createData } from './data/index.js?v=20261227a';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
 import { mascotHtml } from './brand.js';
 import { GIROS, getGiro } from './giros/index.js';
@@ -114,6 +115,13 @@ function showErr(msg) {
   const el = document.getElementById('err');
   if (el) { el.hidden = false; el.textContent = msg; }
   else toast(esc(msg));
+}
+
+function hideErr() {
+  const el = document.getElementById('err');
+  if (!el) return;
+  el.hidden = true;
+  el.textContent = '';
 }
 
 function flowTop() {
@@ -302,8 +310,15 @@ function render() {
   const app = document.getElementById('app');
   if (mode === 'cliente') {
     applyTheme(GIROS[0], null);
+    const previousOtp = document.getElementById('otp-code');
+    const keptOtp = previousOtp ? previousOtp.value : '';
     app.innerHTML = renderCuenta(cuentaPhase, cuentaEmail);
     document.title = 'Temporu · Alta';
+    if (cuentaPhase === 'espera' || cuentaPhase === 'espera-tiempo') {
+      const otp = document.getElementById('otp-code');
+      if (otp && keptOtp) otp.value = normalizeOtp(keptOtp);
+      mountAltaOtp(app, (token) => { if (!localPreview()) verifyCode(token); });
+    }
     return;
   }
   if (mode === 'wizard' && alta) {
@@ -705,6 +720,10 @@ document.getElementById('app').addEventListener('submit', (e) => {
     e.preventDefault();
     sendLink();
   }
+  if (e.target.id === 'otp-form') {
+    e.preventDefault();
+    if (!localPreview()) verifyCode();
+  }
 });
 
 let logoSelection=0;
@@ -819,30 +838,29 @@ function stopWait() {
   }
 }
 
-function clockText(msLeft) {
-  const total = Math.min(WAIT_MS / 1000, Math.max(0, Math.ceil(msLeft / 1000)));
-  const mins = Math.floor(total / 60);
-  const secs = total % 60;
-  return mins + ':' + String(secs).padStart(2, '0');
-}
-
-function paintClock(msLeft) {
-  const el = document.getElementById('wait-clock');
-  if (el) el.textContent = clockText(msLeft);
-}
-
 function finishWait(token) {
   if (token !== waitToken || cuentaPhase !== 'espera') return;
   if (waitClock) {
     clearInterval(waitClock);
     waitClock = null;
   }
-  if (waitTimer) {
-    clearTimeout(waitTimer);
-    waitTimer = null;
-  }
   cuentaPhase = 'espera-tiempo';
   render();
+  waitTimer = setTimeout(async function pollAfterTimeout() {
+    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera-tiempo') return;
+    try {
+      const res = await data.provisionClient('status', { email: cuentaEmail });
+      if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera-tiempo') return;
+      if (res && res.confirmed && res.userId) {
+        advanceConfirmed(res, res.passwordPending
+          ? 'Correo confirmado. Seguimos con el negocio. El cliente creará su contraseña en su teléfono.'
+          : 'Correo confirmado. Seguimos con el negocio.');
+        return;
+      }
+    } catch (_) { /* keep waiting for the code */ }
+    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera-tiempo') return;
+    waitTimer = setTimeout(pollAfterTimeout, POLL_MS);
+  }, POLL_MS);
 }
 
 function advanceConfirmed(res, message) {
@@ -860,12 +878,9 @@ function beginWait() {
   cuentaPhase = 'espera';
   const deadline = Date.now() + WAIT_MS;
   render();
-  paintClock(WAIT_MS);
   waitClock = setInterval(() => {
     if (token !== waitToken || cuentaPhase !== 'espera') return;
-    const left = deadline - Date.now();
-    if (left <= 0) {
-      paintClock(0);
+    if (Date.now() >= deadline) {
       if (waitClock) {
         clearInterval(waitClock);
         waitClock = null;
@@ -875,15 +890,13 @@ function beginWait() {
         waitTimer = null;
       }
       waitTimer = setTimeout(() => finishWait(token), 700);
-      return;
     }
-    paintClock(left);
   }, 1000);
   const tick = async () => {
-    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+    if (token !== waitToken || mode !== 'cliente' || (cuentaPhase !== 'espera' && cuentaPhase !== 'espera-tiempo')) return;
     try {
       const res = await data.provisionClient('status', { email: cuentaEmail });
-      if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+      if (token !== waitToken || mode !== 'cliente' || (cuentaPhase !== 'espera' && cuentaPhase !== 'espera-tiempo')) return;
       if (res && res.unavailable) {
         stopWait();
         cuentaPhase = 'espera-tiempo';
@@ -892,14 +905,16 @@ function beginWait() {
         return;
       }
       if (res && res.confirmed && res.userId) {
-        advanceConfirmed(res, 'Correo confirmado y contraseña lista. Seguimos con el negocio.');
+        advanceConfirmed(res, res.passwordPending
+          ? 'Correo confirmado. Seguimos con el negocio. El cliente creará su contraseña en su teléfono.'
+          : 'Correo confirmado. Seguimos con el negocio.');
         return;
       }
       if (res && res.ok === false && res.message) showErr(res.message);
     } catch (err) {
       if (token !== waitToken) return;
     }
-    if (token !== waitToken || mode !== 'cliente' || cuentaPhase !== 'espera') return;
+    if (token !== waitToken || mode !== 'cliente' || (cuentaPhase !== 'espera' && cuentaPhase !== 'espera-tiempo')) return;
     waitTimer = setTimeout(tick, POLL_MS);
   };
   waitTimer = setTimeout(tick, 1000);
@@ -948,12 +963,53 @@ async function sendLink() {
       return;
     }
     beginWait();
-    toast('Listo el correo. Que lo abra en su teléfono.');
+    toast('Listo. Que te dicte el código de 6 dígitos.');
   } catch (err) {
     showErr(err.message || 'No se pudo mandar el correo.');
   } finally {
     cuentaBusy = false;
     if (button && document.body.contains(button)) button.removeAttribute('disabled');
+  }
+}
+
+async function verifyCode(passed) {
+  if (cuentaBusy || !cuentaEmail) return;
+  const input = document.getElementById('otp-code');
+  const token = normalizeOtp(passed || (input && input.value));
+  if (!otpOk(token)) { showErr('Escribe los 6 dígitos del correo.'); return; }
+  if (input && input.value !== token) input.value = token;
+  cuentaBusy = true;
+  hideErr();
+  const button = document.querySelector('[data-testid="verify-otp"]');
+  const previousLabel = button ? button.textContent : '';
+  if (button) {
+    button.setAttribute('disabled', 'disabled');
+    button.textContent = 'Confirmando código…';
+  }
+  if (input) input.setAttribute('readonly', 'readonly');
+  try {
+    const res = await data.provisionClient('verify', { email: cuentaEmail, token });
+    if (!res || !res.ok) {
+      showErr((res && res.message) || 'Ese código no coincide. Revisa los 6 dígitos e intenta de nuevo.');
+      if (input) input.focus();
+      return;
+    }
+    if (res.confirmed && res.userId) {
+      advanceConfirmed(res, res.passwordPending
+        ? 'Correo confirmado. Seguimos con el negocio. El cliente creará su contraseña en su teléfono.'
+        : 'Correo confirmado. Seguimos con el negocio.');
+      return;
+    }
+    showErr('Todavía no queda confirmado. Intenta de nuevo.');
+  } catch (err) {
+    showErr(err.message || 'No se pudo confirmar el código.');
+  } finally {
+    cuentaBusy = false;
+    if (input && document.body.contains(input)) input.removeAttribute('readonly');
+    if (button && document.body.contains(button)) {
+      button.removeAttribute('disabled');
+      button.textContent = previousLabel || 'Confirmar código';
+    }
   }
 }
 
@@ -973,7 +1029,7 @@ async function resendLink() {
       advanceConfirmed(res, 'Esa cuenta ya estaba confirmada. Seguimos con el negocio.');
       return;
     }
-    toast('Volvimos a mandar el correo.');
+    toast(res.passwordPending ? 'Le mandamos el correo para crear su contraseña.' : 'Volvimos a mandar el código.');
     beginWait();
   } catch (err) {
     cuentaPhase = 'espera-tiempo';
@@ -1012,3 +1068,4 @@ async function boot() {
 }
 
 boot();
+

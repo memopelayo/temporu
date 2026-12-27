@@ -1,12 +1,13 @@
 /**
  * Crea la cuenta del cliente sin tocar la sesión master del navegador.
  * El master solo envía el correo. El servidor pone una contraseña aleatoria
- * que nadie ve. El cliente confirma el correo y crea su contraseña en su teléfono.
- * La espera consulta el estado en el servidor. Esa llave no sale.
- * No se guarda ni se responde ninguna contraseña.
+ * que nadie ve. El cliente dicta el código de 6 dígitos; el master lo escribe
+ * en /alta/. verifyOtp usa un cliente Auth aislado. El cliente crea su
+ * contraseña en su teléfono. No se guarda ni se responde ninguna contraseña.
  */
+import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
 import { corsOk, json } from '../_shared/http.js';
-import { authMessage, emailOk, normalizeEmail, requireMaster, requireUser } from '../_shared/master.js';
+import { authMessage, emailOk, normalizeEmail, otpAuthMessage, requireMaster, requireUser, serverConfig } from '../_shared/master.js';
 import {
   altaAccountReady,
   clearedAppMetadata,
@@ -15,6 +16,7 @@ import {
   randomSignupPassword,
   startDecision,
 } from '../_shared/alta-password.mjs';
+import { isolatedClientOptions, otpOk, verifySignupOtp } from '../_shared/alta-otp.mjs';
 import { requestRuntime, signupResendArgs, recoveryRedirectTo } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
@@ -30,8 +32,11 @@ Deno.serve(async (req) => {
 
   const action = String(body.action || '');
   const email = normalizeEmail(body.email);
+  const token = String(body.token || body.code || '');
   delete body.password;
   delete body.pass;
+  delete body.token;
+  delete body.code;
 
   const runtime = requestRuntime(Deno.env.get('SUPABASE_URL'), req.headers.get('origin'), Deno.env.get('PRO_QA_ORIGIN'));
   if (!runtime) return json({ ok: false, message: 'Falta la configuración del servidor.' }, 503);
@@ -47,6 +52,7 @@ Deno.serve(async (req) => {
   if (action === 'start') return start(admin, anon, user.id, email, runtime);
   if (action === 'resend') return resend(admin, anon, user.id, email, runtime);
   if (action === 'status') return status(admin, user.id, email);
+  if (action === 'verify') return verify(admin, user.id, email, token, runtime);
   return json({ ok: false, message: 'No se pudo completar.' }, 400);
 });
 
@@ -98,7 +104,9 @@ async function start(admin, anon, masterId, email, runtime) {
     });
   }
   if (decision.action === 'need_password') {
-    return sendSetupLink(anon, email, row.user_id, runtime);
+    const sent = await sendSetupLink(anon, email, row.user_id, runtime);
+    if (sent.status !== 200) return sent;
+    return confirmedReady(row.user_id, email, true);
   }
   if (decision.action === 'resend_confirm') {
     return sendLink(anon, email, row.user_id, runtime);
@@ -141,7 +149,9 @@ async function resend(admin, anon, masterId, email, runtime) {
     return json({ ok: true, confirmed: true, passwordChanged: false, userId: row.user_id, email });
   }
   if (authUser && authUser.email_confirmed_at && passwordPending(authUser)) {
-    return sendSetupLink(anon, email, row.user_id, runtime);
+    const sent = await sendSetupLink(anon, email, row.user_id, runtime);
+    if (sent.status !== 200) return sent;
+    return confirmedReady(row.user_id, email, true);
   }
   return sendLink(anon, email, row.user_id, runtime);
 }
@@ -169,20 +179,69 @@ async function status(admin, masterId, email) {
   if (!authUser || !authUser.email_confirmed_at) {
     return json({ ok: true, confirmed: false, userId: row.user_id, email });
   }
-  if (passwordPending(authUser)) {
-    return json({
-      ok: true,
-      confirmed: false,
-      passwordPending: true,
-      userId: row.user_id,
-      email,
-    });
-  }
   if (!row.confirmed_at) {
     const marked = await markConfirmed(admin, row.user_id, masterId, authUser.email_confirmed_at);
     if (marked.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
   }
-  return json({ ok: true, confirmed: true, userId: row.user_id, email });
+  return confirmedReady(row.user_id, email, passwordPending(authUser));
+}
+
+async function verify(admin, masterId, email, token, runtime) {
+  if (!otpOk(token)) return json({ ok: false, message: 'Escribe los 6 dígitos del correo.' }, 400);
+  const found = await pendingRow(admin, email);
+  if (found.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
+  const row = found.row;
+  if (!row || row.master_id !== masterId) {
+    return json({ ok: false, message: 'Ese correo no está en este alta.' }, 404);
+  }
+  const authUser = await loadAuthUser(admin, row.user_id);
+  if (authUser && authUser.email_confirmed_at) {
+    if (!row.confirmed_at) {
+      const marked = await markConfirmed(admin, row.user_id, masterId, authUser.email_confirmed_at);
+      if (marked.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
+    }
+    if (passwordPending(authUser)) {
+      const cfg = serverConfig();
+      const anon = createClient(cfg.url, cfg.anonKey, isolatedClientOptions());
+      await sendSetupLink(anon, email, row.user_id, runtime);
+    }
+    return confirmedReady(row.user_id, email, passwordPending(authUser));
+  }
+
+  const cfg = serverConfig();
+  if (!cfg.url || !cfg.anonKey) return json({ ok: false, message: 'Falta la configuración del servidor.' }, 500);
+  const isolated = createClient(cfg.url, cfg.anonKey, isolatedClientOptions());
+  const checked = await verifySignupOtp(isolated.auth, email, token);
+  if (!checked.ok) {
+    if (checked.invalid) return json({ ok: false, message: checked.message }, 400);
+    return json({ ok: false, message: otpAuthMessage(checked.error) }, 400);
+  }
+  if (!checked.user || checked.user.id !== row.user_id) {
+    return json({ ok: false, message: 'Ese código no coincide. Revisa los 6 dígitos e intenta de nuevo.' }, 400);
+  }
+
+  const confirmedUser = await loadAuthUser(admin, row.user_id);
+  if (!confirmedUser || !confirmedUser.email_confirmed_at) {
+    return json({ ok: false, message: 'No se pudo confirmar el correo. Intenta de nuevo.' }, 500);
+  }
+  const marked = await markConfirmed(admin, row.user_id, masterId, confirmedUser.email_confirmed_at);
+  if (marked.error) return json({ ok: false, message: 'No se pudo completar.' }, 500);
+
+  if (passwordPending(confirmedUser)) {
+    const setupClient = createClient(cfg.url, cfg.anonKey, isolatedClientOptions());
+    await sendSetupLink(setupClient, email, row.user_id, runtime);
+  }
+  return confirmedReady(row.user_id, email, passwordPending(confirmedUser));
+}
+
+function confirmedReady(userId, email, pendingPassword) {
+  return json({
+    ok: true,
+    confirmed: true,
+    passwordPending: !!pendingPassword,
+    userId,
+    email,
+  });
 }
 
 async function completeOwnPassword(req) {
@@ -214,3 +273,4 @@ function markConfirmed(admin, userId, masterId, confirmedAt) {
     .eq('user_id', userId)
     .eq('master_id', masterId);
 }
+

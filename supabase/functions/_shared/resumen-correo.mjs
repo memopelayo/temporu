@@ -257,10 +257,10 @@ export function renderResumenEmail(input, options) {
     + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #EAE7E1;border-radius:12px;"><tr><td style="padding:18px 18px 16px;">'
     + section('Tu cuenta', '<p style="margin:0;font-family:' + FONT + ';font-size:16px;line-height:1.4;font-weight:600;color:#1B4332;">' + esc(email) + '</p>'
       + (plan ? '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:14px;line-height:1.5;color:#33413B;">Plan: ' + esc(plan) + '</p>' : '')
-      + '<p style="margin:8px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:#6E7470;">La contraseña no va en este correo. Es la que creaste en tu teléfono.</p>')
+      + '<p style="margin:8px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:#6E7470;">La contraseña no va en este correo. Si aún no la creaste, abre el otro correo de Temporu y elígela en tu teléfono.</p>')
     + '</td></tr></table></td></tr>'
     + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;">'
-    + section('Tu agenda', '<p style="margin:0 0 14px;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:#33413B;">Esta es tu liga de administrador. Entra con tu correo y la contraseña que creaste.</p>'
+    + section('Tu agenda', '<p style="margin:0 0 14px;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:#33413B;">Esta es tu liga de administrador. Entra con tu correo y la contraseña que creaste en tu teléfono.</p>'
       + button(ownerUrl, 'Abrir mi agenda', false)
       + linkLine(ownerUrl))
     + '</td></tr>'
@@ -297,10 +297,10 @@ export function renderResumenEmail(input, options) {
     'Tu cuenta',
     email,
     plan ? 'Plan: ' + plan : null,
-    'La contraseña no va en este correo. Es la que creaste en tu teléfono.',
+    'La contraseña no va en este correo. Si aún no la creaste, ábrela en tu teléfono con el otro correo de Temporu.',
     '',
     'Tu agenda',
-    'Esta es tu liga de administrador. Entra con tu correo y la contraseña que creaste.',
+    'Esta es tu liga de administrador. Entra con tu correo y la contraseña que creaste en tu teléfono.',
     ownerUrl,
     '',
     'Para tus clientes',

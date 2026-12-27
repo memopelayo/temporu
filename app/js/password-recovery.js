@@ -6,9 +6,10 @@ export function recoveryRedirect(config, origin) {
   return boundAuthOrigin(config, origin) + '/alta/recuperar.html';
 }
 export function parseRecovery(hash) {
-  const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  const raw = String(hash || '');
+  const p = new URLSearchParams(raw.replace(/^[#?]/, ''));
   if (p.get('error') || p.get('error_code')) return { kind: 'invalid' };
-  if (p.get('type') !== 'recovery') return { kind: hash ? 'invalid' : 'request' };
+  if (p.get('type') !== 'recovery') return { kind: raw ? 'invalid' : 'request' };
   const tokenHash = p.get('token_hash');
   if (tokenHash && /^[A-Za-z0-9_-]{20,256}$/.test(tokenHash)) return { kind: 'otp', tokenHash };
   if (p.get('access_token') && p.get('refresh_token')) return { kind: 'session', access_token:p.get('access_token'), refresh_token:p.get('refresh_token') };
