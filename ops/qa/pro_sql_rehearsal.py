@@ -13,10 +13,11 @@ GROK = "supabase/migrations/20261227053000_bloque_correcciones.sql"
 CANDIDATES = (
     "supabase/candidates/pro_grok_onboarding_guard_v1.sql",
     "supabase/candidates/pro_grok_booking_security_v1.sql",
+    "supabase/candidates/pro_expiry_mexico_v1.sql",
 )
 FIXTURES = (
     "pro_commercial_qa.sql", "pro_commercial_real_role_qa.sql",
-    "pro_commercial_lifecycle_extended_qa.sql",
+    "pro_commercial_lifecycle_extended_qa.sql", "pro_expiry_mexico_qa.sql",
     "pro_dashboard_qa.sql", "pro_foundation_qa.sql",
     "pro_grok_booking_security_qa.sql", "pro_invites_mfa_qa.sql",
     "pro_locations_qa.sql", "pro_operations_qa.sql",
