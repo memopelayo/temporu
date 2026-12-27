@@ -164,6 +164,7 @@ export function appointmentFromRow(row) {
   return {
     id: row.id,
     code: row.code,
+    referenceCode: row.reference_code || '',
     clientId: row.client_id,
     clientName: row.client_name,
     whatsapp: row.whatsapp || '',
@@ -340,7 +341,7 @@ export function appointmentToRow(appt, businessId, idMap) {
     reminder_sent_at: appt.reminderSentAt || null,
     example: !!appt.example,
   };
-  if (!/^[A-Z0-9]{6}(?:[A-Z0-9]{6})?$/.test(row.code)) throw new Error('La cita no tiene un código válido.');
+  if (!/^(?:[A-Z0-9]{12}|[0-9A-F]{32})$/.test(row.code)) throw new Error('La cita no tiene un código válido.');
   if (appt.staffId && appt.staffId !== 'any' && !row.staff_id) throw new Error('Falta la persona de la cita.');
   return row;
 }

@@ -20,11 +20,18 @@ export function uid(prefix) {
 }
 
 const CODE_ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const CODE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})?$/;
+export const CODE_RE = /^(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}|[0-9A-F]{32})$/;
+export const REFERENCE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+// Private management credential; never display it as the short reference.
 export function makeCode() {
-  let s = '';
-  for (let i = 0; i < 6; i++) s += CODE_ALPH[Math.floor(Math.random() * CODE_ALPH.length)];
-  return s;
+  return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+export function makeReferenceCode() {
+  return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(6)), b=>CODE_ALPH[b%CODE_ALPH.length]).join('');
+}
+export function appointmentReference(appt) {
+  const ref=String(appt?.referenceCode||'').trim().toUpperCase();
+  return REFERENCE_RE.test(ref)?ref:'';
 }
 export function codeOk(value) {
   return CODE_RE.test(String(value || '').trim().toUpperCase());

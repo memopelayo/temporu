@@ -1,7 +1,7 @@
 /** Datos claramente ficticios para probar la agenda en el aparato. */
 
 import { activeServices, activeStaff } from './availability.js';
-import { addDays, addMinutes, todayISO, uid, uniqueCode } from './util.js';
+import { addDays, addMinutes, todayISO, uid, uniqueCode, makeReferenceCode } from './util.js?v=20261227c';
 
 const FAKE = [
   { name: 'Ejemplo Ramírez', whatsapp: '2220001111', notes: 'Dato ficticio. Le gusta el mismo servicio de siempre.', freq: 3, lastDays: 40 },
@@ -50,7 +50,7 @@ export function loadExample(state, giro) {
     const pastSvc = i % 2 ? svc2 : svc;
     state.appointments.push({
       id: uid('cit'),
-      code: uniqueCode(codes),
+      code: uniqueCode(codes), referenceCode: makeReferenceCode(),
       clientId: client.id,
       clientName: client.name,
       whatsapp: client.whatsapp,
@@ -84,7 +84,7 @@ export function loadExample(state, giro) {
     codes.add(code);
     state.appointments.push({
       id: uid('cit'),
-      code,
+      code, referenceCode: makeReferenceCode(),
       clientId: u.client.id,
       clientName: u.client.name,
       whatsapp: u.client.whatsapp,

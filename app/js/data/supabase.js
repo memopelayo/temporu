@@ -7,7 +7,7 @@
 import {
   authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
-} from './map.js';
+} from './map.js?v=20261227c';
 import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js';
 import { normalizeBookingOrigin } from '../booking-origin.js';
 import { createTeamAccess } from '../team/connection.js';

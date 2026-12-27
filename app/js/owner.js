@@ -4,7 +4,7 @@ import {
 } from './availability.js';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
 import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js';
+import { createData } from './data/index.js?v=20261227c';
 import { chooseMembership, memberships } from './team/access.js';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
@@ -21,12 +21,12 @@ import { msgConfirm, msgDue, msgReminder, waHref } from './messages.js';
 import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js';
 import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
 import { clientBookUrl, clientCitaUrl } from './paths.js';
-import { loadExample, wipeOperations } from './seed.js';
+import { loadExample, wipeOperations } from './seed.js?v=20261227c';
 import { createTourHost } from './tour.js?v=20261227b';
 import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
-  initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart,
-} from './util.js';
+  initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart, appointmentReference, makeReferenceCode,
+} from './util.js?v=20261227c';
 import { appointmentOriginLabel } from './booking-origin.js';
 
 const data = createData();
@@ -331,7 +331,7 @@ function screenDetail() {
   if (!a) return screenAgenda();
   const manage = citaUrl(a.code);
   const confirmHref = a.whatsapp ? waHref(a.whatsapp, msgConfirm(state.business, a, a.serviceName, a.staffName, manage)) : '';
-  return shell('<div class="pad"><div class="eyebrow">Cita ' + esc(a.code) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
+  return shell('<div class="pad"><div class="eyebrow">Cita ' + esc(appointmentReference(a)||'') + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
     + '<div class="ticket"><div class="hd"><b>' + esc(a.serviceName) + '</b><span class="price">' + money(a.price) + '</span></div><div class="dl">'
     + '<div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(a.date))) + '</span></div>'
     + '<div class="r"><span class="k">Hora</span><span class="v" data-testid="detail-end" data-start="' + a.start + '" data-end="' + a.end + '" data-duration="' + a.durationMin + '">' + t12(a.start) + ' a ' + t12(a.end) + '</span></div>'
@@ -762,6 +762,7 @@ async function saveAppt() {
     const created = Object.assign({
       id: uid('cit'),
       code: uniqueCode(state.appointments.map((a) => a.code)),
+      ...(data.kind==='local'?{referenceCode:makeReferenceCode()}:{}),
       status: 'confirmada',
       source: 'local',
       createdAt: new Date().toISOString(),
@@ -802,6 +803,7 @@ async function saveWalk() {
   state.appointments.push({
     id: uid('cit'),
     code: uniqueCode(state.appointments.map((a) => a.code)),
+    ...(data.kind==='local'?{referenceCode:makeReferenceCode()}:{}),
     clientId: client.id,
     clientName: client.name,
     whatsapp: digits(w.phone),
