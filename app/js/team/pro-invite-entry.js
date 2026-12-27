@@ -27,12 +27,14 @@ export function mountProInvites(root,data,rows,requested){
 export async function mountProTokenSetup(root,data,link){
  const pad=shell(root,'Confirma tu invitación'),status=el('p','','sub');status.setAttribute('role','status');
  pad.append(el('p','Abre tu acceso con este enlace y configura una contraseña. Esto cambiará la cuenta activa en este navegador.','sub'),status);
+ let user=null;
  const launch=btn('Confirmar correo',async()=>{
   launch.disabled=true;
-  let user;
-  try{user=await data.proVerifyInviteToken(link.hash);link.hash=null;
-   const available=await data.proMyInvites();if(!available.some(x=>x.id===link.id)){status.textContent='La invitación ya no está disponible.';return;}
-  }catch(e){status.textContent=e.message;launch.disabled=false;return;}
+  status.textContent='';
+  try{
+   if(!user){user=await data.proVerifyInviteToken(link.hash);link.hash=null;}
+   const available=await data.proMyInvites();if(!available.some(x=>x.id===link.id)){status.textContent='La invitación ya no está disponible. Pide un enlace nuevo o vuelve a tu agenda.';launch.remove();return;}
+  }catch(e){status.textContent=e.message||'No se pudo comprobar la invitación.';if(user)launch.textContent='Reintentar consulta';launch.disabled=false;return;}
   launch.remove();
   const form=el('form',undefined,'pro-form'),first=el('input'),second=el('input');
   first.type=second.type='password';first.autocomplete=second.autocomplete='new-password';
@@ -41,13 +43,20 @@ export async function mountProTokenSetup(root,data,link){
   first.setAttribute('aria-label','Tu contraseña');second.setAttribute('aria-label','Repite tu contraseña');
   const save=el('button','Guardar contraseña','btn primary');save.type='submit';
   form.append(el('p','Al menos 8 caracteres y una mayúscula.','sub'),first,second,save);pad.append(form);
+  let passwordSaved=false;
   form.onsubmit=async e=>{
    e.preventDefault();if(save.disabled)return;
-   const rules=passwordRules(first.value);
-   if(!rules.length||!rules.upper){status.textContent=passwordRuleMessage(rules);return;}
-   if(first.value!==second.value){status.textContent='Las contraseñas no coinciden.';return;}
-   save.disabled=true;try{await data.proSetInvitePassword(user.id,first.value);first.value=second.value='';mountProInvites(root,data,await data.proMyInvites(),link.id);}catch(err){status.textContent=err.message;save.disabled=false;}
+   if(!passwordSaved){
+    const rules=passwordRules(first.value);
+    if(!rules.length||!rules.upper){status.textContent=passwordRuleMessage(rules);return;}
+    if(first.value!==second.value){status.textContent='Las contraseñas no coinciden.';return;}
+   }
+   status.textContent='';save.disabled=true;
+   try{
+    if(!passwordSaved){await data.proSetInvitePassword(user.id,first.value);passwordSaved=true;first.value=second.value='';first.disabled=second.disabled=true;save.textContent='Reintentar consulta';}
+    mountProInvites(root,data,await data.proMyInvites(),link.id);
+   }catch(err){status.textContent=err.message||'No se pudo continuar.';save.disabled=false;}
   };
  },'btn primary');
- pad.append(launch);
+ pad.append(launch,btn('Ir a mi agenda',()=>route()),btn('Cambiar de cuenta',async()=>{try{await data.signOut();route();}catch(e){status.textContent=e.message||'No se pudo cerrar sesión.';}}));
 }
