@@ -43,5 +43,42 @@ test('Pro invitations and financial permissions on mobile',async()=>{
  await page.getByLabel('Repite tu contraseña').fill('Example123');await page.getByRole('button',{name:'Guardar contraseña'}).click();await page.getByRole('button',{name:'Aceptar invitación'}).waitFor();
  assert.deepEqual(await page.evaluate(()=>inviteEvents),['verify','password']);
  await page.getByRole('button',{name:'Aceptar invitación'}).click();await page.waitForURL('**/?pro=brand');
+ // The verification token is single-use. Retry the list, not the token, if a
+ // confirmed session temporarily cannot retrieve the invite.
+ await page.evaluate(async()=>{
+  const {mountProTokenSetup}=await import('/app/js/team/pro-invite-entry.js');
+  const id='11111111-2222-3333-4444-555555555555';
+  window.retryEvents=[];let calls=0;
+  await mountProTokenSetup(document.querySelector('#app'),{
+   proVerifyInviteToken:async()=>{retryEvents.push('verify');return{id:'user'};},
+   proMyInvites:async()=>{retryEvents.push('list');if(++calls===1||calls===3)throw Error('Consulta temporalmente no disponible');return [{id,brand_name:'Prueba',role_name:'general_manager'}];},
+   proSetInvitePassword:async()=>retryEvents.push('password')
+  },{id,hash:'a'.repeat(40)});
+ });
+ await page.getByRole('button',{name:'Confirmar correo'}).click();
+ await page.getByText('Consulta temporalmente no disponible').waitFor();
+ await page.getByRole('button',{name:'Reintentar consulta'}).click();
+ await page.getByLabel('Tu contraseña',{exact:true}).fill('Example123');
+ await page.getByLabel('Repite tu contraseña').fill('Example123');
+ await page.getByRole('button',{name:'Guardar contraseña'}).click();
+ await page.getByText('Consulta temporalmente no disponible').waitFor();
+ assert.equal(await page.getByLabel('Tu contraseña',{exact:true}).isDisabled(),true);
+ await page.getByRole('button',{name:'Reintentar consulta'}).click();
+ await page.getByRole('button',{name:'Aceptar invitación'}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>retryEvents),['verify','list','list','password','list','list']);
+ // If the verified recipient no longer has the invitation, offer safe exits:
+ // no password form, no second token attempt, no dead end.
+ await page.evaluate(async()=>{
+  const {mountProTokenSetup}=await import('/app/js/team/pro-invite-entry.js');
+  await mountProTokenSetup(document.querySelector('#app'),{
+   proVerifyInviteToken:async()=>({id:'user'}),proMyInvites:async()=>[],signOut:async()=>{window.exitSignedOut=true;}
+  },{id:'11111111-2222-3333-4444-555555555555',hash:'a'.repeat(40)});
+ });
+ await page.getByRole('button',{name:'Confirmar correo'}).click();
+ await page.getByText('La invitación ya no está disponible.',{exact:false}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Confirmar correo'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Ir a mi agenda'}).isVisible(),true);
+ assert.equal(await page.getByRole('button',{name:'Cambiar de cuenta'}).isVisible(),true);
+ await page.getByRole('button',{name:'Cambiar de cuenta'}).click();await page.waitForURL('**/?proSkipInvites=1');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
