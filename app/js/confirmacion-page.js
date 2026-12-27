@@ -4,7 +4,7 @@ import { passwordRules, passwordRuleMessage, passRulesHtml, mountPassRules } fro
 import { ic } from './icons.js';
 
 const root = document.getElementById('app');
-let info = parseSetup(location.hash);
+let info = parseSetup(location.hash || location.search);
 history.replaceState(null, '', location.pathname);
 let setup;
 let verified = false;
@@ -20,8 +20,10 @@ function message(value) {
 }
 
 function idleCopy() {
-  return '<p class="sub">Temporu comprobará en el alta si tu correo quedó confirmado y si ya creaste tu contraseña. Puedes cerrar esta pestaña y continuar allá.</p>'
-    + '<p class="sub">Si todavía falta crear la contraseña, pide que reenvíen el correo desde el alta y ábrelo en este teléfono.</p>';
+  return '<p class="sub">Qué bueno que estás aquí. Si te pidieron un código de 6 dígitos, dáselo a quien está dando de alta tu negocio. No hace falta abrir otra pantalla.</p>'
+    + '<p class="sub">Cuando el correo quede confirmado, Temporu te manda un enlace para crear tu contraseña en este teléfono. Nadie más la ve.</p>'
+    + '<div class="btn-row"><a class="btn primary" href="/alta/recuperar.html">Crear o recuperar mi contraseña</a></div>'
+    + '<p class="helper">Si ya creaste tu contraseña, entra después en tu agenda con tu correo.</p>';
 }
 
 function passwordForm() {
@@ -59,16 +61,20 @@ function bindReveal() {
 async function run() {
   bindReveal();
   if (info.kind === 'idle') {
-    draw('Regresa al alta de tu negocio', idleCopy());
+    draw('Tu cuenta de Temporu', idleCopy());
     return;
   }
   if (info.kind === 'invalid') {
-    draw('Enlace no disponible', '<p class="sub">Pide que reenvíen el correo desde el alta y ábrelo en este teléfono.</p>');
+    draw('Este enlace ya no está disponible',
+      '<p class="sub">Pide que reenvíen el correo desde el alta. Si ya te dictaron el código de 6 dígitos, no hace falta este enlace.</p>'
+      + '<p class="sub">Para crear tu contraseña, abre el correo de Temporu o entra a la página de contraseña.</p>'
+      + '<div class="btn-row"><a class="btn primary" href="/alta/recuperar.html">Crear o recuperar mi contraseña</a></div>');
     return;
   }
   try { setup = await createInitialPassword(supabaseConfig, location.origin); }
   catch (_) {
-    draw('No se pudo abrir', '<p class="sub">Este enlace solo funciona en el sitio de Temporu.</p>');
+    draw('No se pudo abrir', '<p class="sub">Este enlace solo funciona en el sitio de Temporu. Si te pidieron un código, dáselo a quien da de alta tu negocio.</p>'
+      + '<div class="btn-row"><a class="btn outline" href="/alta/recuperar.html">Crear o recuperar mi contraseña</a></div>');
     return;
   }
   draw('Crea tu contraseña', passwordForm());
@@ -87,7 +93,7 @@ async function run() {
       if (!verified) { await setup.verify(info); info = null; verified = true; }
       await setup.update(pass);
       await setup.complete();
-      draw('Contraseña lista', '<p class="sub">Ya puedes entrar con tu correo y la contraseña que acabas de crear. El alta sigue en el otro aparato.</p>');
+      draw('Contraseña lista', '<p class="sub">Ya puedes entrar con tu correo y la contraseña que acabas de crear. El alta del negocio sigue en el otro aparato; no hace falta hacer nada más aquí.</p>');
     } catch (err) {
       message(err.message || 'Intenta nuevamente.');
     } finally {

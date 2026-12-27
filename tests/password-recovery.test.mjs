@@ -15,6 +15,8 @@ test('accept only explicit recovery and reject error, signup and malformed hash'
   assert.equal(parseRecovery('#type=recovery&token_hash=abc').kind,'invalid');
   assert.equal(parseRecovery('#type=recovery&token_hash=abcdefghijklmnopqrstuvwxyz').kind,'otp');
   assert.equal(parseRecovery('#type=recovery&access_token=a&refresh_token=b').kind,'session');
+  assert.equal(parseRecovery('?type=recovery&error_code=otp_expired').kind,'invalid');
+  assert.equal(parseRecovery('?type=recovery&token_hash=abcdefghijklmnopqrstuvwxyz').kind,'otp');
 });
 test('use isolated session, provider recovery and local signout; no explicit user ID',async()=>{
   let options; const calls=[];

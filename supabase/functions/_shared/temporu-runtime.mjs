@@ -21,12 +21,13 @@ export function bookingUrl(runtime, slug, requestedClean) {
   return runtime.origin + (runtime.cleanLinks && requestedClean === true
     ? '/negocios/' : '/reservar.html?n=') + encodeURIComponent(slug || '');
 }
+export function signupConfirmRedirect(runtime) {
+  if (!runtime) throw new Error('Unknown Temporu project');
+  return runtime.origin + '/alta/confirmacion.html';
+}
 export function signupResendArgs(runtime, email) {
   if (!runtime) throw new Error('Unknown Temporu project');
-  // Preserve the production template/default redirect until explicitly activated.
-  return runtime.kind === 'qa'
-    ? {type:'signup', email, options:{emailRedirectTo:runtime.origin+'/alta/confirmacion.html'}}
-    : {type:'signup', email};
+  return {type:'signup', email, options:{emailRedirectTo:signupConfirmRedirect(runtime)}};
 }
 export function deliveryFlag(runtime, flag) {
   return !!runtime?.deliveryEnabled && flag === 'true';

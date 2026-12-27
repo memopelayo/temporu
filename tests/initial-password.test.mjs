@@ -28,6 +28,8 @@ test('parse signup, invite and recovery hashes; ignore idle confirmation pages',
   assert.equal(parseSetup('#type=signup&token_hash=abcdefghijklmnopqrstuvwxyz').kind, 'otp');
   assert.equal(parseSetup('#type=invite&access_token=a&refresh_token=b').kind, 'session');
   assert.equal(parseSetup('#type=recovery&token_hash=abcdefghijklmnopqrstuvwxyz').type, 'recovery');
+  assert.equal(parseSetup('?type=signup&error_code=otp_expired').kind, 'invalid');
+  assert.equal(parseSetup('?type=signup&token_hash=abcdefghijklmnopqrstuvwxyz').kind, 'otp');
 });
 
 test('isolated session sets the client password and never uses the master storage key', async () => {

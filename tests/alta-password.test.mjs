@@ -20,13 +20,22 @@ test('master alta screen asks only for the client email', () => {
   assert.doesNotMatch(html, /client-pass/);
   assert.doesNotMatch(html, /type="password"/);
   assert.match(html, /teléfono/);
+  assert.match(html, /6 dígitos/);
 });
 
-test('waiting copy still polls without asking the master for a password', () => {
+test('waiting screen asks for the 6-digit code and never a password', () => {
   const html = renderCuenta('espera', 'cliente@ejemplo.com');
   assert.match(html, /wait-confirm/);
-  assert.match(html, /contraseña/);
+  assert.match(html, /otp-code/);
+  assert.match(html, /autocomplete="one-time-code"/);
+  assert.match(html, /Reenviar código/);
+  assert.match(html, /Corregir correo/);
   assert.doesNotMatch(html, /client-pass/);
+  assert.doesNotMatch(html, /type="password"/);
+  const timed = renderCuenta('espera-tiempo', 'cliente@ejemplo.com');
+  assert.match(timed, /wait-timeout/);
+  assert.match(timed, /otp-code/);
+  assert.match(timed, /Reenviar código/);
 });
 
 test('existing confirmed account is never reset', () => {
@@ -43,10 +52,11 @@ test('legacy confirmed accounts without the pending flag stay ready', () => {
   assert.equal(altaAccountReady(user, row), true);
 });
 
-test('confirmed email still waits until the client sets a password', () => {
+test('confirmed email still needs the client password, but the alta can continue', () => {
   const row = { user_id: 'u3', master_id: master, confirmed_at: null };
   const user = { email_confirmed_at: '2026-12-03T00:00:00Z', app_metadata: pendingAppMetadata() };
   assert.equal(altaAccountReady(user, row), false);
+  assert.equal(passwordPending(user), true);
   assert.deepEqual(startDecision(row, user, master), { action: 'need_password', userId: 'u3' });
 });
 
