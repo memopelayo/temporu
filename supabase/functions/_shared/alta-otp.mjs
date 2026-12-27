@@ -3,6 +3,22 @@
  * verifyOtp corre en un cliente Auth aislado: nunca usa ni reemplaza
  * la sesión master. El token no se registra ni se responde.
  */
+import { signupResendArgs, signupConfirmRedirect } from './temporu-runtime.mjs';
+
+// QA evaluates the documented passwordless email OTP request on a user that
+// was already provisioned by the master. Do not open public registration or
+// silently retry with a second request (which would invalidate the first OTP).
+// Keep the existing production sender until QA end-to-end is verified.
+export async function sendPendingSignupOtp(auth, runtime, email) {
+  if (runtime?.kind === 'qa') {
+    return auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false, emailRedirectTo: signupConfirmRedirect(runtime) },
+    });
+  }
+  if (runtime?.kind === 'production') return auth.resend(signupResendArgs(runtime, email));
+  throw new Error('Unknown Temporu project');
+}
 
 export const ISOLATED_OTP_AUTH = Object.freeze({
   persistSession: false,
@@ -41,3 +57,4 @@ export async function verifySignupOtp(auth, email, token) {
   }
   return { ok: true, user: result.data.user };
 }
+

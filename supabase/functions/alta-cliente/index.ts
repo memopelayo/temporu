@@ -16,8 +16,8 @@ import {
   randomSignupPassword,
   startDecision,
 } from '../_shared/alta-password.mjs';
-import { isolatedClientOptions, otpOk, verifySignupOtp } from '../_shared/alta-otp.mjs';
-import { requestRuntime, signupResendArgs, recoveryRedirectTo, authMailRecipientAllowed, combinedQaAllowlist } from '../_shared/temporu-runtime.mjs';
+import { isolatedClientOptions, otpOk, verifySignupOtp, sendPendingSignupOtp } from '../_shared/alta-otp.mjs';
+import { requestRuntime, recoveryRedirectTo, authMailRecipientAllowed, combinedQaAllowlist } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return corsOk();
@@ -162,7 +162,7 @@ async function resend(admin, anon, masterId, email, runtime) {
 }
 
 async function sendLink(anon, email, userId, runtime) {
-  const sent = await anon.auth.resend(signupResendArgs(runtime, email));
+  const sent = await sendPendingSignupOtp(anon.auth, runtime, email);
   if (sent.error) return json({ ok: false, message: authMessage(sent.error) }, 400);
   return json({ ok: true, pending: true, userId, email });
 }
@@ -284,4 +284,5 @@ function markConfirmed(admin, userId, masterId, confirmedAt) {
     .eq('user_id', userId)
     .eq('master_id', masterId);
 }
+
 
