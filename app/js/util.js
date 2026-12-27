@@ -20,10 +20,14 @@ export function uid(prefix) {
 }
 
 const CODE_ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const CODE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})?$/;
 export function makeCode() {
   let s = '';
-  for (let i = 0; i < 12; i++) s += CODE_ALPH[Math.floor(Math.random() * CODE_ALPH.length)];
+  for (let i = 0; i < 6; i++) s += CODE_ALPH[Math.floor(Math.random() * CODE_ALPH.length)];
   return s;
+}
+export function codeOk(value) {
+  return CODE_RE.test(String(value || '').trim().toUpperCase());
 }
 
 export function slugify(name) {

@@ -73,7 +73,7 @@ try {
   await page.getByTestId('confirm-booking').evaluate(button=>{button.click();button.dispatchEvent(new MouseEvent('click',{bubbles:true}));});
   await page.getByTestId('booking-code').waitFor();
   assert.equal(await page.getByTestId('booking-code').innerText(),'ABCDEFGH2345');
-  assert.match(await page.getByTestId('email-note').innerText(),/No se envió/);
+  assert.match(await page.getByTestId('email-note').innerText(),/desactivado|No se pudo enviar/);
   assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qaCalls')).filter(x=>x==='public_book'||x==='public_book_attributed').length),1);
   const link=await page.getByTestId('manage-link').innerText();
   assert.equal(link,host+'/cita.html?codigo=ABCDEFGH2345');

@@ -23,7 +23,7 @@ export function createTeamAccess(ensure,baseUrl=null) {
     onboardingDraft:bid=>rpc('team_onboarding_draft',{p_bid:bid}),
     resolveOnboardingDraft:(bid,confirm)=>rpc('team_resolve_onboarding_draft',{p_bid:bid,p_confirm:confirm}),
     listInvites:bid=>rpc('team_list_invites',{p_bid:bid}),
-    createInvite:(bid,email,name)=>rpc('team_create_invite',{p_bid:bid,p_email:email,p_name:name}),
+    createInvite:(bid,email,name,permissions)=>rpc('team_create_invite',{p_bid:bid,p_email:email,p_name:name,p_permissions:permissions||[]}),
     revokeInvite:(bid,id)=>rpc('team_revoke_invite',{p_bid:bid,p_id:id}),
     setPermission:(bid,user,key,enabled,expires=null)=>rpc('team_set_permission',{p_bid:bid,p_admin:user,p_permission:key,p_enabled:enabled,p_expires_at:expires}),
     suspend:(bid,user,suspended)=>rpc('team_set_suspension',{p_bid:bid,p_admin:user,p_suspended:suspended}),

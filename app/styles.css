@@ -280,6 +280,22 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
   text-align: center;
   padding-left: 0.32em;
 }
+.otp-boxes {
+  position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px; margin-top: 8px;
+}
+.otp-boxes [data-otp-box] {
+  min-height: 52px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 700; color: var(--muted2);
+}
+.otp-boxes [data-otp-box].is-filled { color: var(--forest); border-color: #1B4332; }
+.otp-boxes [data-otp-box].is-active { border-color: #1B4332; box-shadow: 0 0 0 3px rgba(27, 67, 50, .12); color: var(--forest); }
+.otp-boxes [data-otp-box].is-error { border-color: #C44536; color: #C44536; }
+.otp-hidden {
+  position: absolute; inset: 0; opacity: 0.02; width: 100%; height: 100%;
+  letter-spacing: 0; font-size: 16px; text-align: left; padding: 0; border: 0; background: transparent;
+}
 .pass-rule.is-met { color: var(--forest); }
 .pass-rule.is-met .pass-light {
   background: var(--forest);
@@ -390,9 +406,15 @@ body[data-page] .btn.primary { background: var(--brand-accent); }
 .ticket .hd b { font-size: 18px; letter-spacing: -0.01em; word-spacing: normal; }
 .ticket .price { font-weight: 600; color: var(--acc); font-size: 18px; }
 .dl { margin-top: 8px; }
-.dl .r { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.dl .r { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
 .dl .k { color: var(--muted); width: 78px; flex: none; font-size: 13px; }
 .dl .v { font-weight: 600; min-width: 0; }
+.person-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.role-chip {
+  display: inline-flex; max-width: 100%; padding: 2px 8px; border-radius: 99px;
+  background: var(--soft); border: 1px solid var(--line); font-size: 11px; font-weight: 700;
+  white-space: normal; overflow-wrap: anywhere;
+}
 .code {
   margin-top: 12px; text-align: center; letter-spacing: .18em; font-weight: 600; font-size: 20px;
   background: var(--soft); border-radius: 12px; padding: 10px;
@@ -822,4 +844,101 @@ body.owner .toast { bottom: calc(var(--nav-h) + 8px); }
   body.owner:has(.stats-page) .ownernav,body.owner:has(.stats-page) .topbar,body.owner:has(.stats-page) .banner,.stats-page .stats-period,.stats-page .stats-filters,.stats-page>.btn{display:none!important}
   body.owner:has(.stats-page),body.owner:has(.stats-page) #app,body.owner:has(.stats-page) .scroll{height:auto!important;max-height:none!important;overflow:visible!important;position:static!important;padding:0!important;background:white!important}
   .stats-page .chart,.stats-page .kc{break-inside:avoid}
+}
+
+/* Recorridos guiados: spotlight, tarjeta fija y ayuda. */
+body.tour-open { overscroll-behavior: none; }
+body.tour-open .scroll,
+body.tour-open .pad-nav,
+body.tour-open .pad-action { padding-bottom: 340px; }
+.tour-root { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+.tour-shade {
+  position: fixed; background: rgba(22, 42, 34, .58); pointer-events: auto;
+}
+.tour-hole {
+  position: fixed; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 2px #D4AF6A, 0 0 0 6px rgba(224, 122, 95, .28);
+}
+.tour-card {
+  pointer-events: auto;
+  position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--sab));
+  background: #fff; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 20px;
+  padding: 14px 16px 16px;
+  box-shadow: 0 16px 40px rgba(22, 42, 34, .18);
+  max-width: 520px; margin: 0 auto;
+}
+.tour-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-count { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--coral); }
+.tour-x {
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line);
+  display: inline-flex; align-items: center; justify-content: center; color: var(--ink); background: #fff;
+}
+.tour-bar { height: 7px; border-radius: 99px; background: #EFE8DC; overflow: hidden; margin: 10px 0 0; }
+.tour-bar i { display: block; height: 100%; background: linear-gradient(90deg, #1B4332, #E07A5F); border-radius: 99px; }
+.tour-rule { height: 1px; background: #D4AF6A; margin: 12px 0; opacity: .85; }
+.tour-step-id { display: flex; align-items: center; gap: 8px; }
+.tour-step-icon {
+  width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  background: #F4EFE6; color: #1B4332; border: 1px solid #E6E4DF;
+}
+.tour-card h2 { font-size: 20px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+.tour-card p { margin-top: 8px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+.tour-skip {
+  margin-top: 8px; min-height: 36px; color: var(--muted); font-size: 14px; font-weight: 600;
+}
+.tour-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.tour-nav .btn { min-height: 48px; }
+.tour-done .tour-nav { grid-template-columns: 1fr; }
+.tour-help-note {
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  background: var(--soft2); color: var(--muted); font-size: 13px; line-height: 1.4;
+}
+.tour-help { margin-bottom: 8px; }
+.tour-help-progress {
+  margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+}
+.tour-help-progress-label { font-size: 14px; font-weight: 700; color: var(--forest); }
+.tour-help-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.tour-help-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+}
+.tour-help-card h3 { font-size: 16px; font-weight: 700; margin-top: 8px; }
+.tour-help-card p { margin: 6px 0 12px; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.tour-help-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tour-help-state {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; color: var(--muted);
+}
+.tour-help-state.is-done { color: var(--forest); }
+.tour-help-time { font-size: 12px; color: var(--muted2); font-weight: 600; }
+.staff-stat .k { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-err { margin: 0 0 6px; }
+.inp.is-invalid, #phone-wrap.is-invalid { border-color: #C44536; box-shadow: 0 0 0 3px rgba(196, 69, 54, .12); }
+.invite-row {
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+}
+.invite-row .t { min-width: 0; }
+.invite-row .n { display: block; font-weight: 700; }
+.invite-row .d { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.invite-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.invite-perms { background: var(--soft2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.invite-perms-title { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--forest); }
+.invite-perms ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.invite-perms li { min-width: 0; }
+.invite-perms b { display: block; font-size: 13.5px; }
+.invite-perms small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.perm-edit { align-items: flex-start; }
+.perm-edit .t { min-width: 0; }
+.admin-access { padding-top: 12px; }
+.admin-access .h1 { overflow-wrap: anywhere; }
+.perm-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.perm-item { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.perm-item small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.people-head h3 { font-size: 20px; }
+.confirm-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 22px; color: var(--muted); font-size: 12px; }
+.mark-hero img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+@media (min-width: 720px) {
+  .tour-card { left: auto; right: 24px; width: 380px; }
 }

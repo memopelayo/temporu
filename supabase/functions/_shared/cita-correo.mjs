@@ -39,7 +39,7 @@ const GENERIC = {
 
 const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MON = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const CODE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/;
+const CODE_RE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})?$/;
 const SECRET_KEYS = ['password', 'pass', 'contrasena', 'contraseña', 'clave', 'api_key', 'apikey'];
 const FONT = '\'Plus Jakarta Sans\',\'Segoe UI\',Helvetica,Arial,sans-serif';
 

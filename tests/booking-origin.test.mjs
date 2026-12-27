@@ -5,7 +5,7 @@ import {calculateStats,statsCsv} from '../app/js/statistics.js';
 import {renderStatistics} from '../app/js/statistics-view.js';
 import {appointmentFromRow} from '../app/js/data/map.js';
 test('detects only recognized browser referrer host families, not path or query',()=>{
- const cases=[['https://l.instagram.com/?x=private','instagram'],['https://www.facebook.com/','facebook'],['https://m.me/','unknown'],['https://messenger.com','facebook'],['https://wa.me/12345','whatsapp'],['https://web.whatsapp.com/','whatsapp'],['https://www.google.com.mx','google'],['https://maps.app.goo.gl/xyz','google'],['https://notgoogle.com/?fake=instagram.com','unknown'],['https://instagram.com.evil.invalid/','unknown'],['https://evil.invalid/instagram.com','unknown'],['android-app://com.whatsapp','unknown'],['https://user:pass@instagram.com','unknown'],['https://temporu.com/','unknown'],['', 'unknown'],[undefined,'unknown']];
+ const cases=[['https://l.instagram.com/?x=private','instagram'],['https://www.facebook.com/','facebook'],['https://messenger.com','messenger'],['https://m.me/','messenger'],['https://wa.me/12345','whatsapp'],['https://web.whatsapp.com/','whatsapp'],['https://www.google.com.mx','google'],['https://maps.app.goo.gl/xyz','google'],['https://notgoogle.com/?fake=instagram.com','unknown'],['https://instagram.com.evil.invalid/','unknown'],['https://evil.invalid/instagram.com','unknown'],['android-app://com.whatsapp','unknown'],['https://user:pass@instagram.com','unknown'],['https://temporu.com/','unknown'],['', 'unknown'],[undefined,'unknown']];
  for(const [r,expected] of cases)assert.equal(detectBookingOrigin(r),expected,r);
  assert.equal(normalizeBookingOrigin('https://wa.me/privado'),'unknown');
 });
