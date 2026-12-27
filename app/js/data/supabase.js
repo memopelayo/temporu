@@ -374,6 +374,25 @@ export function createSupabaseAdapter(config) {
     return { sent: false, reason: parsed.reason || 'not_configured' };
   }
 
+  async function resetMasterPruebas(confirm) {
+    const client = await ensure();
+    const { data, error } = await client.functions.invoke('master-reset-pruebas', {
+      body: { confirm: String(confirm || '') },
+    });
+    const parsed = await readFunction(data, error);
+    if (error && functionMissing(error, parsed)) {
+      return { ok: false, message: 'La herramienta de pruebas todavía no está activada en el servidor.' };
+    }
+    if (error || !parsed || parsed.ok === false) {
+      return { ok: false, message: publicErrorMessage({ message: parsed && parsed.message }) };
+    }
+    return {
+      ok: true,
+      deletedBusinesses: Number(parsed.deletedBusinesses) || 0,
+      deletedUsers: Number(parsed.deletedUsers) || 0,
+    };
+  }
+
   async function inviteAdminFromAlta(businessId) {
     const client = await ensure();
     const created = await client.rpc('team_master_invite_admin', { p_bid: businessId });
@@ -423,6 +442,7 @@ export function createSupabaseAdapter(config) {
     isMaster,
     provisionClient,
     sendResumen,
+    resetMasterPruebas,
     inviteAdminFromAlta,
     sendAdminInvite,
     setBusinessPlan,
