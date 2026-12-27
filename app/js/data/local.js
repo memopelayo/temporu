@@ -113,5 +113,9 @@ export function createLocalAdapter() {
       state.business.planStatus = status === 'consulta' ? 'consulta' : 'activo';
       return this.save(state);
     },
+
+    async resetMasterPruebas() {
+      return { ok: false, message: 'Esta herramienta solo funciona con la cuenta master en línea.' };
+    },
   };
 }
