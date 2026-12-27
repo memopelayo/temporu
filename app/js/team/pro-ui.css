@@ -99,7 +99,7 @@
 .pro-dashboard .pro-breakdown-row .sub { margin:0; }
 .pro-dashboard .pro-report-note { font-size:12px; line-height:1.5; margin:14px 0; }
 @media (min-width:620px) {
-  .pro-dashboard .pro-kpi--occupancy { grid-column:auto; }
+  .pro-dashboard .pro-kpi--occupancy { grid-column:span 2; }
   .pro-dashboard .pro-kpi { min-height:128px; }
   .pro-dashboard .pro-trend-row { grid-template-columns:110px minmax(0,1fr) minmax(100px,auto); gap:18px; }
   .pro-dashboard .pro-breakdown-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:center; }
@@ -108,4 +108,9 @@
   .pro-dashboard .pro-trend-row { grid-template-columns:68px minmax(0,1fr); gap:8px; }
   .pro-dashboard .pro-trend-numbers { grid-column:2; text-align:left; }
   .pro-dashboard .pro-kpi { min-height:90px; }
+}
+
+@media (max-width:619px) {
+  .pro-dashboard .pro-kpis:has(.pro-kpi--value) > .pro-kpi:last-child { grid-column:1/-1; }
+  .pro-dashboard .pro-kpi { min-height:100px; }
 }
