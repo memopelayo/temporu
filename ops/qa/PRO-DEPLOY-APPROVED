@@ -1,2 +1,1 @@
-2026-12-26 — Dedicated temporu-pro-test QA static deployment and read-only live contract only.
-Scoped GitHub environment/token, QA publishable config, exact Auth redirects and origin verified. No production, no shared Edge redeploy, no mail, no real business/account tests. Auth/OTP compatibility remains an E2E release gate.
+2026-12-27 — Guillermo explicitly authorized QA only: deploy integrated candidate 568f1b3c to temporu-pro-test using the existing dedicated QA environment/token. QA database integrated migration installed and 14 post-install SQL fixtures passed. No production, no main, no public Solo/Team changes, no real email to customers, no bypass of GitHub environment policy.
