@@ -27,16 +27,35 @@ function range(period){
   return [starts[period],end];
 }
 function sum(rows,key){return rows.reduce((n,x)=>n+Number(x[key]||0),0);}
-function stat(label,value){
-  const box=el('div',null,'hcard pro-kpi'+(label==='Valor de citas confirmadas'?' pro-kpi--value':''));box.append(el('p',label,'sub'),el('h2',value));return box;
+function stat(label,value,kind=''){
+  const box=el('div',null,'hcard pro-kpi'+(kind?' pro-kpi--'+kind:''));
+  box.append(el('p',label,'sub'),el('h2',value));return box;
+}
+const dateLabel=new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const monthLabel=new Intl.DateTimeFormat('es-MX',{month:'short',year:'numeric',timeZone:'UTC'});
+function prettyDate(iso){const d=new Date(iso+'T12:00:00Z');return Number.isNaN(+d)?iso:dateLabel.format(d);}
+function monthTotals(report){
+  const buckets=new Map();
+  const start=new Date(report.from.slice(0,7)+'-01T12:00:00Z'),end=new Date(report.to.slice(0,7)+'-01T12:00:00Z');
+  for(let d=start;d<=end&&buckets.size<13;d.setUTCMonth(d.getUTCMonth()+1)){
+    const key=d.toISOString().slice(0,7);buckets.set(key,{month:key,confirmed:0,value:0});
+  }
+  for(const row of report.trend){
+    const entry=buckets.get(row.period_month.slice(0,7));if(!entry)continue;
+    entry.confirmed+=Number(row.confirmed||0);if(report.finance)entry.value+=Number(row.value||0);
+  }
+  return [...buckets.values()];
 }
 function occupancy(rows){
   const capacity=rows.reduce((n,r)=>n+Number(r.today_occupancy?.availableMinutes||0),0);
   const reserved=rows.reduce((n,r)=>n+Number(r.today_occupancy?.reservedMinutes||0),0);
   return {capacity,reserved,pct:capacity?Math.round(100*reserved/capacity):null};
 }
-function bar(value,max){
-  const meter=el('progress');meter.max=Math.max(1,max);meter.value=Math.max(0,value);meter.style.width='100%';meter.style.accentColor='var(--forest,#1B4332)';return meter;
+function bar(value,max,label,kind=''){
+  const limit=Math.max(1,Number(max)||0),actual=Math.max(0,Number(value)||0),clamped=Math.min(limit,actual);
+  const track=el('div',null,'pro-meter'+(kind?' pro-meter--'+kind:''));track.setAttribute('role','meter');
+  track.setAttribute('aria-label',label);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax',String(limit));track.setAttribute('aria-valuenow',String(clamped));
+  const fill=el('span');fill.style.width=(100*clamped/limit)+'%';track.append(fill);return track;
 }
 function csvCell(value){
   let s=String(value??'');if(/^[\s\u0000-\u001f]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';
@@ -91,18 +110,22 @@ export function mountProDashboard(root,data,scope){
   const brand=member.brand_id,localOnly=member.role_name==='local_admin',isOwner=member.role_name==='owner';
   const allowed=member.permissions||[];
   const title=isOwner?'Resumen global':member.role_name==='general_manager'?'Gerencia general':'Tu sucursal';
-  const heading=el('div',null,'pro-heading');heading.append(el('h1',title,'h1 pro-entry-title'));root.replaceChildren(heading);
+  const heading=el('div',null,'pro-heading'),identity=el('div',null,'pro-identity');
+  identity.append(el('h1',title,'h1 pro-entry-title'),el('p',localOnly?[member.brand_name,member.local_name].filter(Boolean).join(' · '):member.brand_name||'','sub pro-identity-name'));
+  heading.append(identity);root.replaceChildren(heading);
+  let accessPanel=null;
   if(isOwner&&new URL(location.href).searchParams.has('pro'))heading.append(button('Volver a mi agenda',()=>location.assign('/app/?n='+encodeURIComponent(scope.find(x=>x.local_id===brand)?.slug||''))));
   if(!isOwner)heading.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
   if(isOwner){
     const access=el('details');access.append(el('summary','Administradores y permisos'));
-    const section=el('section');access.append(section);root.append(access);
+    const section=el('section');access.append(section);accessPanel=access;
+    heading.append(button('Gestionar accesos',()=>{access.open=true;access.scrollIntoView({block:'start'});access.querySelector('summary').focus({preventScroll:true});}));
     access.addEventListener('toggle',()=>{if(access.open&&!section.childNodes.length)mountProAccess(section,data,brand);});
   } else {
     const locals=scope.filter(canOperate);
-    if(locals.length){root.append(el('h2','Operar sucursales','pro-section'));const ops=el('div',null,'pro-ops');for(const row of locals)ops.append(button('Abrir '+(row.local_name||'sucursal'),()=>openLocal(brand,row.local_id)));root.append(ops);}
+    if(locals.length){root.append(el('h2',localOnly?'Agenda de tu sucursal':'Operar sucursales','pro-section pro-ops-title'));const ops=el('div',null,'pro-ops');for(const row of locals)ops.append(button('Abrir '+(row.local_name||'sucursal'),()=>openLocal(brand,row.local_id),localOnly?'btn primary':'btn outline'));root.append(ops);}
   }
-  if(!allowed.includes('statistics')){root.append(el('p','El dueño todavía no te ha autorizado a consultar estadísticas.','sub'));return;}
+  if(!allowed.includes('statistics')){root.append(el('p','El dueño todavía no te ha autorizado a consultar estadísticas.','sub'));if(accessPanel)root.append(accessPanel);return;}
   let mode=isOwner?'executive':'operational',local=localOnly?member.local_id:null;
   const select=el('select');select.setAttribute('aria-label','Sucursal');select.hidden=localOnly;
   const period=el('select');period.setAttribute('aria-label','Periodo');
@@ -126,8 +149,9 @@ export function mountProDashboard(root,data,scope){
   }
   function setMode(next){if(mode===next)return;mode=next;period.value=next==='executive'?'month':'today';syncMode();refresh();}
   syncMode();
-  const status=el('p',null,'sub');status.setAttribute('role','status');const content=el('div');
-  root.append(controls,filters,dates,status,content);
+  const status=el('p',null,'sub pro-report-status');status.setAttribute('role','status');const content=el('div',null,'pro-report');
+  const retry=button('Reintentar',refresh);retry.hidden=true;
+  root.append(controls,filters,dates,status,retry,content);if(accessPanel)root.append(accessPanel);
   let sequence=0, locationsKnown=false;
   select.addEventListener('change',()=>{local=select.value||null;refresh();});
   period.addEventListener('change',()=>{if(mode!=='executive')return;syncMode();if(dates.hidden)refresh();});
@@ -136,32 +160,37 @@ export function mountProDashboard(root,data,scope){
     return {p_brand:brand,p_local:local,p_from:start,p_to:end,p_export:exporting};
   }
   async function refresh(){
-    const request=++sequence;status.textContent='Cargando resumen…';content.replaceChildren();
+    const request=++sequence;retry.hidden=true;content.replaceChildren();
+    const query=args();
+    if(period.value==='custom'&&(!query.p_from||!query.p_to||query.p_to<query.p_from||query.p_from<'1901-01-01'||query.p_to>'9998-12-31'||(new Date(query.p_to)-new Date(query.p_from))/86400000>365)){
+      status.textContent='Elige un periodo válido de hasta 366 días.';content.setAttribute('aria-busy','false');return;
+    }
+    status.textContent='Cargando resumen…';content.setAttribute('aria-busy','true');
     try{
-      const report=await data.proDashboard(args());
+      const report=await data.proDashboard(query);
       if(sequence!==request||!root.isConnected)return;
-      status.textContent='';
+      status.textContent='';content.setAttribute('aria-busy','false');
       if(!locationsKnown){
         if(!localOnly){const all=el('option','Todas las sucursales');all.value='';select.append(all);}
         for(const row of report.locations){const opt=el('option',row.name);opt.value=row.id;select.append(opt);}
         select.value=local||'';locationsKnown=true;
       }
-      renderReport(report);
-    }catch(error){if(sequence===request&&root.isConnected)status.textContent=error.message||'No se pudo cargar el resumen.';}
+      renderReport(report,query);
+    }catch(error){if(sequence===request&&root.isConnected){status.textContent=error.message||'No se pudo cargar el resumen.';content.setAttribute('aria-busy','false');retry.hidden=false;}}
   }
-  function renderReport(report){
+  function renderReport(report,query){
     const rows=report.locations;
-    content.append(el('p',mode==='operational'?'Operación de hoy · '+report.today:report.from+' a '+report.to,'sub'));
+    content.append(el('p',mode==='operational'?'Operación de hoy · '+prettyDate(report.today):prettyDate(report.from)+' – '+prettyDate(report.to),'sub pro-report-date'));
     const kpis=el('div',null,'pro-grid pro-kpis');content.append(kpis);
     if(mode==='operational'){
       const oc=occupancy(rows);
-      kpis.append(stat('Citas confirmadas hoy',num.format(sum(rows,'today_confirmed'))),stat('Citas con horario transcurrido',num.format(sum(rows,'today_elapsed'))),stat('Citas por transcurrir',num.format(sum(rows,'today_upcoming'))),stat('Canceladas hoy',num.format(sum(rows,'today_cancelled'))),stat('Ocupación prevista hoy',oc.pct===null?'Sin capacidad':oc.pct+'%'));
+      kpis.append(stat('Citas confirmadas hoy',num.format(sum(rows,'today_confirmed')),'primary'),stat('Citas con horario transcurrido',num.format(sum(rows,'today_elapsed'))),stat('Citas por transcurrir',num.format(sum(rows,'today_upcoming'))),stat('Canceladas hoy',num.format(sum(rows,'today_cancelled'))),stat('Ocupación prevista hoy',oc.pct===null?'Sin capacidad':oc.pct+'%','occupancy'));
     } else {
-      if(report.finance){const count=sum(rows,'confirmed'),value=sum(rows,'value');kpis.append(stat('Valor de citas confirmadas',money.format(value)),stat('Ticket promedio reservado',count?money.format(value/count):'—'));}
+      if(report.finance){const count=sum(rows,'confirmed'),value=sum(rows,'value');kpis.append(stat('Valor de citas confirmadas',money.format(value),'value'),stat('Ticket promedio reservado',count?money.format(value/count):'—'));}
       const count=sum(rows,'confirmed'),previous=sum(rows,'previous_count');
-      kpis.append(stat('Citas confirmadas',num.format(count)),stat('Canceladas',num.format(sum(rows,'cancelled'))),stat('Profesionales activos',num.format(sum(rows,'professionals'))),stat('Cambio frente al periodo anterior',previous?Math.round((count-previous)*100/previous)+'%':'Sin comparación'));
+      kpis.append(stat('Citas confirmadas',num.format(count),report.finance?'':'primary'),stat('Canceladas',num.format(sum(rows,'cancelled'))),stat('Profesionales activos',num.format(sum(rows,'professionals'))),stat('Cambio frente al periodo anterior',previous?((count>previous?'+':'')+Math.round((count-previous)*100/previous)+'%'):'Sin comparación'));
     }
-    content.append(el('h2','Por sucursal','pro-section'));
+    content.append(el('h2',localOnly?'Detalle de tu sucursal':'Por sucursal','pro-section'));
     const locationGrid=el('div',null,'pro-grid pro-locations-grid');content.append(locationGrid);
     if(!rows.length)locationGrid.append(el('p','No hay sucursales disponibles para este resumen.','sub'));
     for(const r of rows){
@@ -169,31 +198,37 @@ export function mountProDashboard(root,data,scope){
       if(mode==='operational'){
         const oc=occupancy([r]);card.append(el('p',r.today_confirmed+' confirmadas · '+r.today_upcoming+' por transcurrir · '+r.today_cancelled+' canceladas','sub'));
         card.append(el('p','Ocupación de hoy: '+(oc.pct===null?'Sin capacidad':oc.pct+'%'),'sub'));
-        if(oc.pct!==null)card.append(bar(oc.reserved,oc.capacity));
+        if(oc.pct!==null)card.append(bar(oc.reserved,oc.capacity,'Minutos reservados respecto a la capacidad de '+r.name,'occupancy'));
       }else{
-        card.append(el('p',r.confirmed+' confirmadas · '+r.cancelled+' canceladas','sub'),bar(r.confirmed,Math.max(1,...rows.map(x=>Number(x.confirmed)))));
-        if(report.finance)card.append(el('p',money.format(r.value)));
+        card.append(el('p',r.confirmed+' confirmadas · '+r.cancelled+' canceladas','sub'),bar(r.confirmed,Math.max(1,...rows.map(x=>Number(x.confirmed))),'Citas confirmadas de '+r.name));
+        if(report.finance)card.append(el('p',money.format(r.value),'pro-location-value'));
       }
       locationGrid.append(card);
     }
     if(mode==='executive'){
       content.append(el('h2','Evolución mensual','pro-section'));
-      const trendGrid=el('div',null,'pro-grid pro-trend-grid');content.append(trendGrid);
+      const trendGrid=el('div',null,'hcard pro-trend-chart');content.append(trendGrid);
+      const months=monthTotals(report),max=Math.max(1,...months.map(r=>r.confirmed));
       if(!report.trend.length)trendGrid.append(el('p','No hay citas confirmadas en el periodo.','sub'));
+      if(report.trend.length){
+        for(const r of months){const label=monthLabel.format(new Date(r.month+'-01T12:00:00Z')),row=el('div',null,'pro-trend-row'),numbers=el('div',null,'pro-trend-numbers');
+          numbers.append(el('strong',num.format(r.confirmed)+(r.confirmed===1?' cita':' citas')));if(report.finance)numbers.append(el('span',money.format(r.value),'sub'));
+          row.append(el('span',label,'pro-month'),bar(r.confirmed,max,'Citas confirmadas en '+label),numbers);trendGrid.append(row);
+        }
+      }
       const names=new Map(rows.map(r=>[r.id,r.name]));
-      const max=Math.max(1,...report.trend.map(r=>Number(r.confirmed)));
-      for(const r of report.trend){const card=el('div',null,'hcard');card.append(el('p',r.period_month.slice(0,7)+' · '+names.get(r.business_id)),el('p',num.format(r.confirmed)+' citas'+(report.finance?' · '+money.format(r.value):''),'sub'),bar(r.confirmed,max));trendGrid.append(card);}
       for(const [kind,label] of [['staff','Profesionales'],['service','Servicios']]){
         const details=el('details');details.append(el('summary',label));
-        for(const r of report.breakdown.filter(x=>x.kind===kind)){details.append(el('p',names.get(r.business_id)+' · '+r.label+' · '+r.confirmed+' citas'+(report.finance?' · '+money.format(r.value):''),'sub'));}
+        const entries=report.breakdown.filter(x=>x.kind===kind);if(!entries.length)details.append(el('p','Sin actividad en este periodo.','sub'));
+        for(const r of entries){const line=el('div',null,'pro-breakdown-row');line.append(el('span',r.label),el('small',names.get(r.business_id)||'','sub'),el('strong',num.format(r.confirmed)+' citas'+(report.finance?' · '+money.format(r.value):'')));details.append(line);}
         content.append(details);
       }
     }
     if(report.export)content.append(button('Descargar reporte CSV',async()=>{
-      status.textContent='Preparando reporte…';
-      try{download(await data.proDashboard(args(true)));status.textContent='';}catch(error){status.textContent=error.message;}
+      const exporting=sequence;status.textContent='Preparando reporte…';
+      try{const exported=await data.proDashboard({...query,p_export:true});if(sequence===exporting&&root.isConnected){download(exported);status.textContent='';}}catch(error){if(sequence===exporting&&root.isConnected)status.textContent=error.message||'No se pudo descargar el reporte.';}
     }));
-    content.append(el('p','Los importes representan citas confirmadas. La ocupación usa horarios y bloqueos vigentes.','sub'));
+    content.append(el('p',mode==='operational'?'La ocupación usa horarios y bloqueos vigentes.':report.finance?'Los importes representan citas confirmadas, no ingresos cobrados.':'El resumen incluye las citas confirmadas y canceladas del periodo.','sub pro-report-note'));
   }
   refresh();
 }
