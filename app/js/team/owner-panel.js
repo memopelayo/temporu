@@ -1,7 +1,7 @@
 import {roleAvatar} from './role-avatar.js';
 import { esc } from '../util.js';
 import { chooseMembership } from './access.js';
-import { permissionLabels, permissionDescriptions, permissionPickerHtml, readPermissionPicker, DEFAULT_INVITE_PERMISSIONS } from '../admin-permissions.js';
+import { permissionLabels, permissionDescriptions, permissionPickerHtml, readPermissionPicker, DEFAULT_INVITE_PERMISSIONS, normalizePermissionList } from '../admin-permissions.js';
 import { copyText } from '../dom.js';
 
 export { permissionLabels };
@@ -40,6 +40,19 @@ function textPermission(p){
   if(p.effective)return p.expires_at?'Autorizado hasta '+p.expires_at.slice(0,10):'Autorizado';
   return p.expires_at?'Otorgado · no efectivo · vence '+p.expires_at.slice(0,10):'Otorgado · no efectivo';
 }
+function invitePermissionKeys(invite){
+  const explicit=normalizePermissionList(invite&&invite.permissions);
+  return explicit.length?explicit:DEFAULT_INVITE_PERMISSIONS.slice();
+}
+function invitePermissionsHtml(invite){
+  if(!invite||invite.status!=='pending')return '';
+  const explicit=normalizePermissionList(invite.permissions);
+  const keys=invitePermissionKeys(invite);
+  const notice=explicit.length?'':'<p class="helper">Esta invitación no trae permisos explícitos. Usará los permisos base.</p>';
+  return '<div class="invite-perms" data-invite-perms="'+esc(invite.id)+'"><div class="invite-perms-title">Permisos asignados</div>'
+    +notice
+    +'<ul>'+keys.map(k=>'<li><b>'+esc(permissionLabels[k]||k)+'</b><small>'+esc(permissionDescriptions[k]||'')+'</small></li>').join('')+'</ul></div>';
+}
 export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=null,allowNew=false,readOnly=false,confirmation=null,busy=false,message='',error=false,draftName='',draftEmail='',onboardingDraft=null,mfaAvailable=false,stepUp=null}){
   const admin=roster.find(a=>a.id===selected);
   const intro='<div class="eyebrow" data-tour="team-access">Accesos</div><h1 class="h1" style="font-size:28px;margin-top:6px">Administradores y permisos</h1>';
@@ -53,11 +66,12 @@ export function renderOwnerTeam({roster=[],invites=[],selected=null,permissions=
   const list=roster.length?roster.map(a=>'<button type="button" class="setr" data-ot-select="'+esc(a.id)+'">'+roleAvatar('admin',null,40)+'<span class="t"><b>'+esc(adminName(a))+'</b><small>'+esc(a.suspended?'Suspendido':'Activo')+(a.email?' · '+esc(a.email):'')+'</small></span></button>').join('')
     :(pending.length?'<div class="empty">Hay una invitación pendiente. Todavía no entra como administrador.</div>':'<div class="empty">No hay administradores.</div>');
   const inv=invites.length?invites.map(i=>'<div class="invite-row"><div class="t"><span class="n">'+esc(i.name)+'</span><span class="d">'+esc(i.email)+' · '+esc(statusNames[i.status]||'Desconocida')+'</span></div>'
+    +invitePermissionsHtml(i)
     +(i.status==='pending'?'<div class="invite-actions">'+button('data-ot-copy="'+esc(i.id)+'"','Copiar liga')+button('data-ot-revoke="'+esc(i.id)+'"','Revocar')+'</div>':'')+'</div>').join(''):'<div class="empty">Sin invitaciones.</div>';
   const form=canInvite?'<div class="hcard"><div class="hh">Invitar administrador</div><div class="f"><label for="ot-name">Nombre</label><div class="inp"><input id="ot-name" maxlength="120" autocomplete="name" value="'+esc(draftName)+'"></div></div><div class="f"><label for="ot-email">Correo electrónico</label><div class="inp"><input id="ot-email" type="email" maxlength="254" autocomplete="email" value="'+esc(draftEmail)+'"></div></div><div class="sec"><h3>Permisos</h3></div>'+permissionPickerHtml(DEFAULT_INVITE_PERMISSIONS,'owner')+button('data-ot-create','Enviar invitación','primary')+'<p class="helper">Se envía el correo y puedes copiar la liga para compartirla por <i>WhatsApp</i>.</p></div>'
     :(allowNew?'<p class="helper">Team admite un administrador. Si hay uno activo o una invitación pendiente, no se puede invitar a otra persona.</p>':'<p class="helper">Tu plan no permite crear invitaciones en este momento.</p>');
   const proposal=onboardingDraft?'<div class="hcard"><div class="hh">Propuesta del alta</div><p class="sub">'+esc(onboardingDraft.name)+' · '+esc(onboardingDraft.email)+'</p><p class="helper">Todavía no tiene acceso. Confirma para enviar la invitación o descarta la propuesta.</p><div class="btn-row">'+button('data-ot-draft-confirm','Enviar invitación','primary',!allowNew||slotTaken)+button('data-ot-draft-discard','Descartar')+'</div></div>':'';
-  const panel=admin&&permissions?'<div class="hcard"><div class="hh">'+esc(adminName(admin))+'</div><p class="sub">'+(permissions.suspended?'Acceso suspendido':'Acceso activo')+'</p><div class="list">'+permissions.permissions.map(p=>'<div class="row perm-edit"><span class="t"><span class="n">'+esc(permissionLabels[p.key])+'</span><span class="d">'+esc(permissionDescriptions[p.key]||'')+' · '+esc(textPermission(p))+(finance(p.key)&&!p.enabled?' · Requiere verificación de identidad':'')+'</span></span>'+button('data-ot-permission="'+esc(p.key)+'"',p.enabled?'Revocar':'Otorgar',p.enabled?'outline':'primary',!permittedChange(p,readOnly,mfaAvailable&&allowNew&&!permissions.suspended))+'</div>').join('')+'</div><div class="btn-row">'+button('data-ot-suspend',permissions.suspended?'Reactivar acceso':'Suspender acceso','outline',readOnly&&permissions.suspended)+button('data-ot-remove','Quitar administrador','danger')+'</div></div>':'';
+  const panel=admin&&permissions?'<div class="hcard"><div class="hh">'+esc(adminName(admin))+'</div><p class="sub">'+(permissions.suspended?'Acceso suspendido':'Acceso activo')+'</p><div class="list">'+permissions.permissions.map(p=>'<div class="row perm-edit"><span class="t"><span class="n">'+esc(permissionLabels[p.key])+'</span><span class="d">'+esc(permissionDescriptions[p.key]||'')+'</span><span class="d">'+esc(textPermission(p))+(finance(p.key)&&!p.enabled?' · Requiere verificación de identidad':'')+'</span></span>'+button('data-ot-permission="'+esc(p.key)+'"',p.enabled?'Revocar':'Otorgar',p.enabled?'outline':'primary',!permittedChange(p,readOnly,mfaAvailable&&allowNew&&!permissions.suspended))+'</div>').join('')+'</div><div class="btn-row">'+button('data-ot-suspend',permissions.suspended?'Reactivar acceso':'Suspender acceso','outline',readOnly&&permissions.suspended)+button('data-ot-remove','Quitar administrador','danger')+'</div></div>':'';
   if(stepUp)return intro+feedback+renderStepUp(stepUp);
   if(confirmation)return intro+'<div class="hcard"><div class="hh">Confirmar cambio</div><p class="sub">'+esc(confirmation.text)+'</p><div class="btn-row">'+button('data-ot-confirm','Confirmar','primary')+button('data-ot-cancel','Volver')+'</div></div>';
   return intro+feedback+'<div class="setl">'+list+'</div>' +panel+proposal+form+'<div class="sec"><h3>Invitaciones</h3></div><div class="list">'+inv+'</div>'+refresh;

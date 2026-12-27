@@ -78,6 +78,33 @@ test('owner controller fails closed on loss of membership without reading roster
  await flush();
  assert(root.innerHTML.includes('cambió tu acceso'));assert(!root.innerHTML.includes('data-ot-create'));
 });
+test('pending invite lists assigned permissions and active admin shows permission descriptions',()=>{
+ const pending=renderOwnerTeam({
+  roster:[],
+  invites:[{id:invite,name:'Memo',email:'memo@example.invalid',status:'pending',permissions:['agenda.view','clients.manage']}],
+  allowNew:true
+ });
+ assert.match(pending,/Permisos asignados/);
+ assert.match(pending,/Consultar agenda/);
+ assert.match(pending,/Puede ver las citas del día y de la semana/);
+ assert.match(pending,/Gestionar clientes/);
+ assert.match(pending,/Puede ver y actualizar la lista de clientes/);
+ assert.match(pending,/Copiar liga/);
+ const legacy=renderOwnerTeam({
+  roster:[],
+  invites:[{id:invite,name:'Memo',email:'memo@example.invalid',status:'pending'}],
+  allowNew:true
+ });
+ assert.match(legacy,/permisos base/);
+ assert.match(legacy,/Gestionar citas/);
+ assert.match(legacy,/Puede anotar, mover o cancelar citas/);
+ const roster=rosterProjection(rows,invites),permissions=permissionProjection(raw());
+ const active=renderOwnerTeam({roster,invites,selected:admin,permissions,...opts});
+ assert.match(active,/Consultar agenda/);
+ assert.match(active,/Puede ver las citas del día y de la semana/);
+ assert.match(active,/Gestionar citas/);
+ assert.match(active,/Puede anotar, mover o cancelar citas/);
+});
 test('owner explicitly confirms draft, does not create a second account or invite from master',async()=>{
  const root=fakeRoot();let calls=0,draft={name:'Encargada',email:'qa@example.invalid'};
  const data={team:{businesses:async()=>[member],administrators:async()=>[],listInvites:async()=>[],
