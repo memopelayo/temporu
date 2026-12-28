@@ -1,8 +1,8 @@
-import { getPlan, PLANS } from '../plans.js';
-import { esc } from '../util.js';
-import { ic } from '../icons.js';
-import { specialtiesForGiro } from '../specialties.js';
-import { DEFAULT_INVITE_PERMISSIONS, permissionPickerHtml } from '../admin-permissions.js';
+import { getPlan, PLANS } from '../plans.js?v=dfe62ba4ce';
+import { esc } from '../util.js?v=4eeeb7f0e3';
+import { ic } from '../icons.js?v=9435651878';
+import { specialtiesForGiro } from '../specialties.js?v=850e091929';
+import { DEFAULT_INVITE_PERMISSIONS, permissionPickerHtml } from '../admin-permissions.js?v=a4732b06b2';
 
 export const onboardingDefaults=()=>({management:'self',ownerAttends:false,ownerName:'',ownerRole:'',adminName:'',adminEmail:'',adminPermissions:DEFAULT_INVITE_PERMISSIONS.slice()});
 export function planFits(planId,count,management) {

@@ -1,4 +1,4 @@
-import {ic} from '../icons.js';
+import {ic} from '../icons.js?v=9435651878';
 
 const num=new Intl.NumberFormat('es-MX'),mxn=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0}),dec=new Intl.NumberFormat('es-MX',{maximumFractionDigits:1});
 export const n=v=>Number(v)||0;

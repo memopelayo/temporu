@@ -4,25 +4,25 @@
  * Con Supabase, el master entra, registra al cliente en esta misma pantalla
  * y el negocio queda a nombre de esa cuenta, no de la master.
  */
-import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=20261227a';
-import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=20261227a';
-import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
-import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
-import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js?v=20261227c';
-import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
-import { mascotHtml } from './brand.js';
-import { GIROS, getGiro } from './giros/index.js';
-import { ic } from './icons.js';
-import { msgShareClient, msgShareOwner, waHref } from './messages.js';
-import { getPlan, planNameHtml, planPriceLine, PLANS, staffRoom } from './plans.js';
-import { clientBookUrl, ownerAgendaUrl } from './paths.js';
-import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
-import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js';
-import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js';
-import { readPermissionPicker } from './admin-permissions.js';
+import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=ab2f72d350';
+import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
+import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
+import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
+import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
+import { createData } from './data/index.js?v=e87d9c5048';
+import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
+import { mascotHtml } from './brand.js?v=2357325906';
+import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
+import { ic } from './icons.js?v=9435651878';
+import { msgShareClient, msgShareOwner, waHref } from './messages.js?v=5d6d731a5f';
+import { getPlan, planNameHtml, planPriceLine, PLANS, staffRoom } from './plans.js?v=dfe62ba4ce';
+import { clientBookUrl, ownerAgendaUrl } from './paths.js?v=e00f3d57f0';
+import { esc, hoursFromGiro, initials, slugify, uid } from './util.js?v=4eeeb7f0e3';
+import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js?v=7adf3f81ea';
+import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js?v=ab12d88fff';
+import { readPermissionPicker } from './admin-permissions.js?v=a4732b06b2';
 
-import { mountCommercialMaster } from './team/pro-commercial.js';
+import { mountCommercialMaster } from './team/pro-commercial.js?v=51c7b7d06d';
 
 const data = createData();
 const STEPS = 6;
@@ -39,6 +39,9 @@ let cuentaBusy = false;
 let waitToken = 0;
 let waitTimer = null;
 let waitClock = null;
+let resetConfirm = '';
+let resetBusy = false;
+let resetSummaryText = '';
 
 function ownerUrl(slug) {
   return ownerAgendaUrl(slug);
@@ -340,7 +343,26 @@ function renderHome() {
     + '<div class="btn-row"><button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>'
     + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
     + '</div>'
+    + renderResetPruebas()
     + '</div></div>';
+}
+
+function renderResetPruebas() {
+  if (data.kind !== 'supabase') return '';
+  const ready = resetConfirm === 'BORRAR' && !resetBusy;
+  return '<section class="reset-pruebas" data-testid="reset-pruebas">'
+    + '<div class="reset-pruebas-head">' + ic('trash', 18) + '<h2>Herramienta temporal de pruebas</h2></div>'
+    + '<p class="note">' + ic('info', 16) + '<span>Solo para pruebas. Se quitará antes de salir a producción comercial.</span></p>'
+    + '<p class="sub">Borra todos los negocios y las cuentas de prueba. Tu cuenta master no se toca.</p>'
+    + '<div class="f"><label for="reset-confirm">Escribe BORRAR para confirmar</label>'
+    + '<div class="inp"><input id="reset-confirm" data-testid="reset-confirm" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(resetConfirm) + '"'
+    + (resetBusy ? ' readonly' : '') + '></div></div>'
+    + '<button type="button" class="btn danger" data-reset-pruebas data-testid="reset-pruebas-go"'
+    + (ready ? '' : ' disabled') + '>'
+    + (resetBusy ? 'Borrando negocios y cuentas…' : 'Borrar todos los negocios y cuentas de prueba')
+    + '</button>'
+    + (resetSummaryText ? '<p class="reset-pruebas-result" data-testid="reset-pruebas-result">' + esc(resetSummaryText) + '</p>' : '')
+    + '</section>';
 }
 
 function render() {
@@ -747,9 +769,19 @@ document.getElementById('app').addEventListener('click', (e) => {
   }
   if (t.dataset.consulta) { setConsulta(t.dataset.consulta); return; }
   if (t.dataset.remove) { askRemove(t.dataset.remove); return; }
+  if (t.hasAttribute('data-reset-pruebas')) { resetPruebas(); return; }
 });
 
 document.getElementById('app').addEventListener('input', (e) => {
+  if (e.target.id === 'reset-confirm') {
+    resetConfirm = e.target.value;
+    const btn = document.querySelector('[data-reset-pruebas]');
+    if (btn) {
+      if (resetConfirm === 'BORRAR' && !resetBusy) btn.removeAttribute('disabled');
+      else btn.setAttribute('disabled', 'disabled');
+    }
+    return;
+  }
   if (!alta) return;
   if (e.target.id === 'biz-name' && !alta.slugTouched) {
     const slug = document.getElementById('biz-slug');
@@ -1089,6 +1121,43 @@ async function resendLink() {
     showErr(err.message || 'No se pudo volver a mandar el correo.');
   } finally {
     cuentaBusy = false;
+  }
+}
+
+function resetSummaryMessage(deletedBusinesses, deletedUsers) {
+  const biz = deletedBusinesses === 1 ? '1 negocio' : deletedBusinesses + ' negocios';
+  const accounts = deletedUsers === 1 ? '1 cuenta de prueba' : deletedUsers + ' cuentas de prueba';
+  return 'Se borraron ' + biz + ' y ' + accounts + '. Tu cuenta master sigue intacta.';
+}
+
+async function resetPruebas() {
+  if (resetBusy || data.kind !== 'supabase') return;
+  const input = document.getElementById('reset-confirm');
+  const typed = input ? input.value : resetConfirm;
+  if (typed !== 'BORRAR') {
+    showErr('Escribe BORRAR para confirmar.');
+    return;
+  }
+  resetBusy = true;
+  resetSummaryText = '';
+  render();
+  try {
+    const res = await data.resetMasterPruebas('BORRAR');
+    if (!res || !res.ok) {
+      resetBusy = false;
+      render();
+      showErr((res && res.message) || 'No se pudieron borrar los negocios de prueba.');
+      return;
+    }
+    resetConfirm = '';
+    resetBusy = false;
+    resetSummaryText = resetSummaryMessage(res.deletedBusinesses || 0, res.deletedUsers || 0);
+    await refresh();
+    toast(resetSummaryText);
+  } catch (err) {
+    resetBusy = false;
+    render();
+    showErr(err.message || 'No se pudieron borrar los negocios de prueba.');
   }
 }
 

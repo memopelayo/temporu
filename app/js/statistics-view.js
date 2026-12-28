@@ -1,9 +1,9 @@
-import {plannedOccupancy} from './occupancy.js';
-import {observations} from './statistics-observations.js';
-import {ORIGIN_DISCLOSURE} from './booking-origin.js';
-import {calculateStats,hasAdvancedStats,statsRange} from './statistics.js';
-import {esc,money,parseISO,MON_S} from './util.js';
-import {ic} from './icons.js';
+import {plannedOccupancy} from './occupancy.js?v=10eb8d3921';
+import {observations} from './statistics-observations.js?v=e0ace905b8';
+import {ORIGIN_DISCLOSURE} from './booking-origin.js?v=beee3d9696';
+import {calculateStats,hasAdvancedStats,statsRange} from './statistics.js?v=31a5e75722';
+import {esc,money,parseISO,MON_S} from './util.js?v=4eeeb7f0e3';
+import {ic} from './icons.js?v=9435651878';
 const dayLabel=iso=>{const d=parseISO(iso);return d.getDate()+' '+MON_S[d.getMonth()];};
 const periodLabel=(from,to)=>from===to?dayLabel(from):dayLabel(from)+' al '+dayLabel(to);
 const shownLabel=label=>/^\d{4}-\d{2}-\d{2}$/.test(label)?dayLabel(label):label;

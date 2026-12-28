@@ -1,37 +1,37 @@
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree,
-} from './availability.js';
-import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
-import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js?v=20261227pro5';
-import { chooseMembership, memberships } from './team/access.js';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261227pro3';
-import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
-import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
-import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
-import { roleAvatar } from './team/role-avatar.js';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro5';
-import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js';
-import { mountProLocations } from './team/pro-locations.js';
-import { mountCommercialOwner } from './team/pro-commercial.js';
-import { mountOwnerTeam } from './team/owner-panel.js';
-import {mountBusinessMedia} from './team/business-media.js';
-import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
-import { getGiro, hasModule } from './giros/index.js';
-import { mascotHtml } from './brand.js';
-import { ic } from './icons.js';
-import { msgConfirm, msgDue, msgReminder, waHref } from './messages.js';
-import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js';
-import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js';
-import { clientBookUrl, clientCitaUrl } from './paths.js';
-import { loadExample, wipeOperations } from './seed.js?v=20261227c';
-import { createTourHost } from './tour.js?v=20261227b';
+} from './availability.js?v=1e4c457e45';
+import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
+import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
+import { createData } from './data/index.js?v=e87d9c5048';
+import { chooseMembership, memberships } from './team/access.js?v=561b849608';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=eaa2d39eb4';
+import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
+import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
+import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
+import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
+import { mountProEntry } from './team/pro-dashboard.js?v=1a96ca2584';
+import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
+import { mountProLocations } from './team/pro-locations.js?v=6da6a02bdd';
+import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
+import { mountOwnerTeam } from './team/owner-panel.js?v=8b54a3a5dc';
+import {mountBusinessMedia} from './team/business-media.js?v=0e4ed20c92';
+import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
+import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
+import { mascotHtml } from './brand.js?v=2357325906';
+import { ic } from './icons.js?v=9435651878';
+import { msgConfirm, msgDue, msgReminder, waHref } from './messages.js?v=5d6d731a5f';
+import { getPlan, isReadOnly, planNameHtml, planPriceLine } from './plans.js?v=dfe62ba4ce';
+import { destroyMap, mountPlaceEditor, mountPlaceView, placeEditorHtml, placeViewHtml } from './place.js?v=e7912d51dc';
+import { clientBookUrl, clientCitaUrl } from './paths.js?v=e00f3d57f0';
+import { loadExample, wipeOperations } from './seed.js?v=fd2a7b118b';
+import { createTourHost } from './tour.js?v=ced689454a';
 import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
   initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart, appointmentReference, makeReferenceCode,
-} from './util.js?v=20261227c';
-import { appointmentOriginLabel } from './booking-origin.js';
+} from './util.js?v=4eeeb7f0e3';
+import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());

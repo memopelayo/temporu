@@ -1,4 +1,4 @@
-import {esc} from '../util.js';
+import {esc} from '../util.js?v=4eeeb7f0e3';
 
 const btn=(label,attrs='',kind='outline')=>'<button type="button" class="btn '+kind+'" '+attrs+'>'+esc(label)+'</button>';
 const status=(root,message)=>{root.innerHTML='<p class="note" role="status">'+esc(message)+'</p>';};

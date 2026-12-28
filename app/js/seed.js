@@ -1,7 +1,7 @@
 /** Datos claramente ficticios para probar la agenda en el aparato. */
 
-import { activeServices, activeStaff } from './availability.js';
-import { addDays, addMinutes, todayISO, uid, uniqueCode, makeReferenceCode } from './util.js?v=20261227c';
+import { activeServices, activeStaff } from './availability.js?v=1e4c457e45';
+import { addDays, addMinutes, todayISO, uid, uniqueCode, makeReferenceCode } from './util.js?v=4eeeb7f0e3';
 
 const FAKE = [
   { name: 'Ejemplo Ramírez', whatsapp: '2220001111', notes: 'Dato ficticio. Le gusta el mismo servicio de siempre.', freq: 3, lastDays: 40 },

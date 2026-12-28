@@ -1,5 +1,5 @@
-import {applyProUI} from './pro-ui.js';
-import {verifyProFinance} from './pro-mfa.js';
+import {applyProUI} from './pro-ui.js?v=08c6d7d786';
+import {verifyProFinance} from './pro-mfa.js?v=4839574c00';
 const capabilities=[['appointments','Agenda y clientes'],['staff','Profesionales y horarios'],['catalog','Servicios y precios públicos'],['statistics','Estadísticas'],['finance','Importes financieros'],['export','Exportar reportes']];
 function el(tag,t){const node=document.createElement(tag);if(t!==undefined)node.textContent=t;return node;}
 function action(t,fn){const b=el('button',t);b.type='button';b.className='btn outline';b.onclick=fn;return b;}

@@ -1,5 +1,5 @@
-import {esc} from '../util.js';
-import {chooseMembership,effectivePermissions} from './access.js';
+import {esc} from '../util.js?v=4eeeb7f0e3';
+import {chooseMembership,effectivePermissions} from './access.js?v=561b849608';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function projectContact(raw){
  if(!raw||!UUID.test(raw.id)||!UUID.test(raw.team_version)||typeof raw.name!=='string'||typeof raw.whatsapp!=='string'||(raw.freq_weeks!==null&&!Number.isInteger(raw.freq_weeks)))throw Error('Datos de cliente no válidos.');

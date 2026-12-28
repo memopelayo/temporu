@@ -1,5 +1,5 @@
 /** Toasts, hojas y color de la marca. */
-import {prepareLogo} from './team/brand-media.js';
+import {prepareLogo} from './team/brand-media.js?v=7adf3f81ea';
 
 let toastTimer = 0;
 

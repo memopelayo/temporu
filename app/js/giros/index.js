@@ -6,9 +6,9 @@
  *   2. Impórtalo aquí y mételo en GIROS.
  * No hace falta tocar agenda, reservas ni el alta.
  */
-import barberia from './barberia.js';
-import salon from './salon.js';
-import unas from './unas.js';
+import barberia from './barberia.js?v=e6d8de4190';
+import salon from './salon.js?v=d540e99776';
+import unas from './unas.js?v=1ebbd7f270';
 
 export const GIROS = [barberia, salon, unas];
 

@@ -1,5 +1,5 @@
 /** Ligas públicas de Temporu. Producción emite /negocios/<slug> y conserva el fallback de reservar.html. */
-import {bookingPath,legacyBookingPath} from './booking-routes.js';
+import {bookingPath,legacyBookingPath} from './booking-routes.js?v=acc9f5347f';
 
 export const PUBLIC_ORIGIN = 'https://temporu.com';
 

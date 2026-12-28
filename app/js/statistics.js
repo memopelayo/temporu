@@ -1,6 +1,6 @@
 // Resumen de reservas, no de pagos. Solo usa datos ya visibles para el propietario.
-import {normalizeBookingOrigin,bookingOriginLabel} from './booking-origin.js';
-import {addDays, diffDays, dow, weekStart, DOW_L} from './util.js';
+import {normalizeBookingOrigin,bookingOriginLabel} from './booking-origin.js?v=beee3d9696';
+import {addDays, diffDays, dow, weekStart, DOW_L} from './util.js?v=4eeeb7f0e3';
 export const ADVANCED_PLANS = ['barberia','pro']; // ID persistido de Team = barberia
 export const hasAdvancedStats = plan => ADVANCED_PLANS.includes(plan);
 const validDate = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && addDays(x,0) === x;

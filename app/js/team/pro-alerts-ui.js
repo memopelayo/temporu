@@ -1,5 +1,5 @@
-import {ic} from '../icons.js';
-import {renderDetailNav,renderDetailContext} from './pro-analysis-ui.js?v=20261227pro4';
+import {ic} from '../icons.js?v=9435651878';
+import {renderDetailNav,renderDetailContext} from './pro-analysis-ui.js?v=ce239ef4e2';
 const states={resolve:'Resuelta',dismiss:'Descartada',reopen:'Reabierta',snooze:'Pospuesta',assign:'Asignada al gerente',unassign:'Asignación retirada'};
 const categories={value_drop:['Caída de valor','trend-down','problem'],demand_drop:['Menor demanda','chart-bar','problem'],cancel_rate:['Cancelaciones','calendar-x','problem'],capacity:['Capacidad al límite','clock','problem'],low_capacity:['Espacios disponibles','clock','opportunity'],demand_growth:['Crecimiento de citas','trend-up','achievement'],value_growth:['Crecimiento de valor','trend-up','achievement']};
 const categoryLabels={problem:'Atención',opportunity:'Oportunidad',achievement:'Logro'};

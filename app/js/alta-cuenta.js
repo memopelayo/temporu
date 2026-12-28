@@ -1,9 +1,9 @@
 /** Pantallas del alta: cuenta del cliente y avisos de la cuenta master.
  *  El master anota el correo y escribe el código de 6 dígitos.
  *  La contraseña la crea el cliente en su teléfono. */
-import { mascotHtml } from './brand.js';
-import { ic } from './icons.js';
-import { esc } from './util.js';
+import { mascotHtml } from './brand.js?v=2357325906';
+import { ic } from './icons.js?v=9435651878';
+import { esc } from './util.js?v=4eeeb7f0e3';
 
 export function renderNoMaster(email, pending) {
   const who = email ? ' (' + esc(email) + ')' : '';

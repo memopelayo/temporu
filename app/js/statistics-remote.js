@@ -1,5 +1,5 @@
-import {addDays} from './util.js';
-import {hasAdvancedStats} from './statistics.js';
+import {addDays} from './util.js?v=4eeeb7f0e3';
+import {hasAdvancedStats} from './statistics.js?v=31a5e75722';
 export function statisticsRequest(state, ui, screen) {
   const plan=state.business.plan, advanced=hasAdvancedStats(plan), biz=screen==='negocio';
   const period=biz?'month':ui.statsPeriod;

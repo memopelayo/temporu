@@ -1,5 +1,5 @@
-import {esc} from '../util.js';
-import {prepareLogo,prepareLocalPhoto} from './brand-media.js';
+import {esc} from '../util.js?v=4eeeb7f0e3';
+import {prepareLogo,prepareLocalPhoto} from './brand-media.js?v=7adf3f81ea';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const valid=x=>typeof x==='string'&&UUID.test(x);
 const kinds=['logo','local'];

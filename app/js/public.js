@@ -1,22 +1,22 @@
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
-import { detectBookingOrigin } from './booking-origin.js';
-import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js';
-import { waHref } from './messages.js';
-import { showBlocked } from './auth.js';
-import { createData } from './data/index.js?v=20261227c';
-import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js';
-import { getGiro, hasModule } from './giros/index.js';
-import { mascotHtml, sealHtml } from './brand.js';
-import { ic } from './icons.js';
-import {roleAvatar} from './team/role-avatar.js';
-import { isReadOnly } from './plans.js';
-import { clientCitaUrl } from './paths.js';
-import {bookingSlugFromLocation} from './booking-routes.js';
-import {parseProBookingPath} from './booking-routes.js';
-import { destroyMap, mountPlaceView, placeViewHtml } from './place.js';
+import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
+import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
+import { waHref } from './messages.js?v=5d6d731a5f';
+import { showBlocked } from './auth.js?v=c3f9de5d18';
+import { createData } from './data/index.js?v=e87d9c5048';
+import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js?v=dee1b89adc';
+import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
+import { mascotHtml, sealHtml } from './brand.js?v=2357325906';
+import { ic } from './icons.js?v=9435651878';
+import {roleAvatar} from './team/role-avatar.js?v=c73b3ba3dc';
+import { isReadOnly } from './plans.js?v=dfe62ba4ce';
+import { clientCitaUrl } from './paths.js?v=e00f3d57f0';
+import {bookingSlugFromLocation} from './booking-routes.js?v=acc9f5347f';
+import {parseProBookingPath} from './booking-routes.js?v=acc9f5347f';
+import { destroyMap, mountPlaceView, placeViewHtml } from './place.js?v=e7912d51dc';
 import {
   addDays, addMinutes, cap, digits, DOW_S, dow, durTxt, esc, longDate, money, phoneOk, qs, t12, todayISO, uid, uniqueCode, makeReferenceCode, appointmentReference, codeOk,
-} from './util.js?v=20261227c';
+} from './util.js?v=4eeeb7f0e3';
 
 const data = createData();
 const page = document.body.dataset.page;

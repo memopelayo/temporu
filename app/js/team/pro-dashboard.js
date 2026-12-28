@@ -1,7 +1,7 @@
-import {applyProUI} from './pro-ui.js?v=20261227pro5';
-import {mountAdmin} from './panel.js?v=20261227pro3';
-import {mountProAccess} from './pro-access.js';
-import {mountProWorkspace} from './pro-workspace.js?v=20261227pro5';
+import {applyProUI} from './pro-ui.js?v=08c6d7d786';
+import {mountAdmin} from './panel.js?v=eaa2d39eb4';
+import {mountProAccess} from './pro-access.js?v=c9984f47b5';
+import {mountProWorkspace} from './pro-workspace.js?v=7f8a14c763';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
 const money=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const num=new Intl.NumberFormat('es-MX');

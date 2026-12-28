@@ -1,9 +1,9 @@
-import {applyProUI} from './pro-ui.js?v=20261227pro5';
-import {mountProAccess} from './pro-access.js';
-import {mountProLocations} from './pro-locations.js?v=20261227pro3';
-import {ic,ICONS} from '../icons.js';
-import {renderDimensionCards,renderMetricDetail,renderEntityDetail,renderInsights,renderDetailNav,renderDetailContext,metricTitle} from './pro-analysis-ui.js?v=20261227pro4';
-import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=20261227pro5';
+import {applyProUI} from './pro-ui.js?v=08c6d7d786';
+import {mountProAccess} from './pro-access.js?v=c9984f47b5';
+import {mountProLocations} from './pro-locations.js?v=6da6a02bdd';
+import {ic,ICONS} from '../icons.js?v=9435651878';
+import {renderDimensionCards,renderMetricDetail,renderEntityDetail,renderInsights,renderDetailNav,renderDetailContext,metricTitle} from './pro-analysis-ui.js?v=ce239ef4e2';
+import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=30edad9113';
 
 // Pro uses the existing Temporu shell, buttons, type and icon masks. New glyphs
 // are distinct outlines for the two global roles, not changes to Solo/Team.

@@ -1,7 +1,7 @@
 /** Recorridos guiados de Temporu Negocios. Lógica pura + motor de spotlight en vanilla. */
 
-import { ic } from './icons.js';
-import { esc } from './util.js';
+import { ic } from './icons.js?v=9435651878';
+import { esc } from './util.js?v=4eeeb7f0e3';
 
 export const TOUR_SCHEMA_VERSION = 1;
 export const TOUR_STORAGE_PREFIX = 'temporu.tours.v1:';

@@ -1,7 +1,7 @@
-import {esc} from '../util.js';
-import {roleAvatar} from './role-avatar.js';
-import {getGiro} from '../giros/index.js';
-import {chooseMembership,effectivePermissions} from './access.js';
+import {esc} from '../util.js?v=4eeeb7f0e3';
+import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
+import {getGiro} from '../giros/index.js?v=3251423e05';
+import {chooseMembership,effectivePermissions} from './access.js?v=561b849608';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hex=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
 export const mayViewStaff=p=>p.has('professionals.manage')||p.has('professionals.disable');

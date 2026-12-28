@@ -1,5 +1,5 @@
-import {applyProUI} from './pro-ui.js';
-import {passwordRules,passwordRuleMessage} from '../auth.js';
+import {applyProUI} from './pro-ui.js?v=08c6d7d786';
+import {passwordRules,passwordRuleMessage} from '../auth.js?v=c3f9de5d18';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readProInviteLink(href){
  const url=new URL(href),id=url.searchParams.get('proInvite'),raw=new URLSearchParams(url.hash.slice(1)).get('proToken');
