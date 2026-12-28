@@ -1,4 +1,4 @@
-import {applyProBrandLabel} from './team/pro-ui.js?v=07e97789bd';
+import {applyProBrandLabel} from './team/pro-ui.js?v=fe617b63cb';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree,
@@ -12,7 +12,7 @@ import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e7
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=9d2d35ff75';
+import { mountProEntry } from './team/pro-dashboard.js?v=c67aad68bd';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=6da6a02bdd';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';

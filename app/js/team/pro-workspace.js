@@ -1,5 +1,5 @@
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=293e884d77';
-import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=07e97789bd';
+import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=fe617b63cb';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProLocations} from './pro-locations.js?v=6da6a02bdd';
 import {ic,ICONS} from '../icons.js?v=9435651878';

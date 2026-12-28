@@ -1,5 +1,5 @@
 // Pro-only presentation: shared brand tokens live in app/styles.css. No auth or data changes.
-const PRO_STYLE_VERSION='38f6054e6b';
+const PRO_STYLE_VERSION='9c09aa1c68';
 export function applyProUI(root, className) {
   root.classList.add('pro-ui');
   if (className) root.classList.add(className);

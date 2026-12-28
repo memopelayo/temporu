@@ -339,3 +339,5 @@ body.pro-role-owner .brandbar .pw-brand-wordmark { clip-path:inset(0 0 0 34%);fi
 .pro-workspace.pw-owner .pw-header .agenda-notifications {color:#C8AE7A;background:#303437;border-color:#615B49;}
 .pro-workspace.pw-owner .pw-header .agenda-notification-count {border-color:#303437;color:#272B2E;background:#E7AF95;}
 .pw-notice-detail {margin-top:8px;}
+.pro-dashboard .pro-heading .pro-identity {flex:1 1 150px;}
+.pro-dashboard .pro-heading .agenda-notifications {flex:none;}

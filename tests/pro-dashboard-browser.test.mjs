@@ -10,7 +10,7 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   try{
    const pathname=new URL(req.url,'http://localhost').pathname;
    if(pathname.startsWith('/app/js/')||pathname==='/app/styles.css'){res.setHeader('Content-Type',pathname.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('..'+pathname,import.meta.url)));}
-   else{res.setHeader('Content-Type','text/html');res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app/styles.css"><body class="owner has-brand"><div id="app" class="app"></div></body>');}
+   else{res.setHeader('Content-Type','text/html');res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app/styles.css"><body class="owner has-brand"><header class="brandbar"><img alt="Temporu"></header><div id="app" class="app"></div><div id="sheetbg" class="sheet-bg" hidden></div></body>');}
   }catch{res.statusCode=404;res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -46,8 +46,12 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
      return makeReport(args,fin,exp);
     }};
     data.proAnalytics=data.proDashboard;
-    let alert=[{id:'alert-1',local_id:'brand',local_name:'Principal',rule:'cancel_rate',priority:'high',title:'Cancelaciones frecuentes',detail:'Ejemplo de seguimiento',status:'pending',is_current:true,assigned:false,first_seen:new Date().toISOString(),last_seen:new Date().toISOString(),history:[]}];
+    let alert=[{id:'00000000-0000-4000-8000-000000000001',local_id:'brand',local_name:'Principal',rule:'cancel_rate',priority:'high',title:'Cancelaciones frecuentes',detail:'Ejemplo de seguimiento',status:'pending',is_current:true,assigned:false,first_seen:new Date().toISOString(),last_seen:new Date().toISOString(),history:[]}];
     data.proAlertList=async()=>alert;
+    let read=false;const id=alert[0].id;
+    data.proNotificationFeed=async brand=>({unread:read?0:1,items:[{id,kind:'alert',is_read:read,title:alert[0].title,body:alert[0].detail,local_name:'Principal',priority:'high'}]});
+    data.proNotificationAck=async(brand,ids)=>{if(brand==='brand'&&ids.includes(id))read=true;return data.proNotificationFeed(brand);};
+    data.team={notificationFeed:async bid=>({unread:bid==='local'?1:0,items:bid==='local'?[{id,kind:'cancelled',is_read:false}]:[]}),notificationAck:async()=>({unread:0,items:[]})};
     data.proAlertAction=async({p_action})=>{alert=alert.map(a=>({...a,status:p_action==='resolve'?'resolved':a.status,history:[{action:p_action,actor_role:role,at:new Date().toISOString()}]}));};
     let preferences=[{rule:'low_capacity',category:'opportunity',title:'Espacios disponibles hoy',period:'Hoy',default_enabled:true,default_threshold:40,min_threshold:1,max_threshold:60,comparison:'al quedar por debajo de',description:'Minutos reservados / disponibles.',example:'120 de 600 equivale al 20%.',metric:'occupancy',enabled:true,threshold:40,priority:'auto',inherited:false},...(fin?[{rule:'value_growth',category:'achievement',title:'Crecimiento del valor reservado',period:'Mes a la fecha',default_enabled:false,default_threshold:20,min_threshold:1,max_threshold:300,comparison:'al crecer al menos',description:'Valor reservado.',example:'Crecimiento de 25%.',metric:'value',enabled:false,threshold:20,priority:'auto',inherited:false}]:[])];
     window.prefWrites=[];
@@ -68,6 +72,16 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   assert.equal(await page.locator('.pw-compare-row').first().locator('.pw-share').innerText(),'58.8%');
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.pw-metrics')).display==='grid');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.locator('.pw-brand-plan').innerText(),'PRO');
+  await page.getByRole('button',{name:'Notificaciones, 1 sin leer'}).click();
+  await page.getByText('Principal · Alta prioridad',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Marcar visibles como leídas'}).click();
+  await page.getByText('0 sin leer',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Ver alerta',exact:true}).click();
+  await page.getByRole('heading',{name:'Cancelaciones frecuentes',exact:true}).waitFor();
+  await page.locator('.pa-back').first().click();
+  await page.getByRole('button',{name:'Estadísticas',exact:true}).click();
+  await page.locator('.pw-primary').getByText('$850',{exact:true}).waitFor();
   await visual('OWNER_MOBILE');
   await page.setViewportSize({width:1280,height:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -173,6 +187,9 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await visual('MANAGER_DESKTOP');
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.getByRole('button',{name:'Notificaciones, 1 sin leer'}).click();
+  await page.getByText('Principal · Alta prioridad',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Cerrar notificaciones'}).click();
   await visual('MANAGER_MOBILE');
   await page.getByRole('button',{name:'Equipo',exact:true}).click();
   await page.getByRole('link',{name:'Profesionales',exact:true}).first().waitFor();
@@ -214,6 +231,10 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByText('Citas confirmadas hoy',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Sucursal').isVisible(),false);
   assert.equal(await page.getByLabel('Periodo').isVisible(),false);
+  assert.equal(await page.locator('.pw-brand-plan').innerText(),'PRO');
+  await page.getByRole('button',{name:'Notificaciones, 1 sin leer'}).click();
+  await page.getByText('Cita cancelada',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Cerrar notificaciones'}).click();
   await visual('LOCAL_MOBILE');
   assert.equal(await page.getByRole('button',{name:'Abrir Principal'}).count(),0);
   await page.setViewportSize({width:1280,height:900});await visual('LOCAL_DESKTOP');

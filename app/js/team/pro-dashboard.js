@@ -1,4 +1,5 @@
-import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=07e97789bd';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=293e884d77';
+import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=fe617b63cb';
 import {mountAdmin} from './panel.js?v=b63f72003d';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProWorkspace} from './pro-workspace.js?v=8c070af9f2';
@@ -114,12 +115,19 @@ export function mountProDashboard(root,data,scope){
   document.body.classList.remove('pro-global','pro-role-owner','pro-role-manager');
   applyProUI(root,'pro-dashboard');
   const member=scope[0];if(!member){root.textContent='No tienes acceso a esta marca.';return;}
+  applyProBrandLabel();
   const brand=member.brand_id,localOnly=member.role_name==='local_admin',isOwner=member.role_name==='owner';
   const allowed=member.permissions||[];
   const title=isOwner?'Resumen global':member.role_name==='general_manager'?'Gerencia general':'Tu sucursal';
   const heading=el('div',null,'pro-heading'),identity=el('div',null,'pro-identity');
   identity.append(el('h1',title,'h1 pro-entry-title'),el('p',localOnly?[member.brand_name,member.local_name].filter(Boolean).join(' · '):member.brand_name||'','sub pro-identity-name'));
   heading.append(identity);root.replaceChildren(heading);
+  if(localOnly&&allowed.includes('appointments')&&data.team?.notificationFeed){
+    const wrap=el('div');wrap.innerHTML=notificationButton();const bell=wrap.firstElementChild;heading.append(bell);
+    const notices=createAgendaNotifications({data,bid:member.local_id,root:heading,canRead:()=>heading.isConnected});
+    bell.onclick=()=>notices.show();void notices.refresh();
+    const timer=setInterval(()=>{if(!heading.isConnected){clearInterval(timer);return;}if(document.visibilityState==='visible'&&document.getElementById('sheetbg')?.hidden!==false)void notices.refresh();},45000);
+  }
   let accessPanel=null;
   if(isOwner&&new URL(location.href).searchParams.has('pro'))heading.append(button('Volver a mi agenda',()=>location.assign('/app/?n='+encodeURIComponent(scope.find(x=>x.local_id===brand)?.slug||''))));
   if(!isOwner)heading.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
