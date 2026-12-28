@@ -5,7 +5,7 @@ export function applyProUI(root, className) {
   if (!document.querySelector('link[data-pro-ui]')) {
     const link=document.createElement('link');
     link.rel='stylesheet';
-    link.href=new URL('./pro-ui.css?v=20261227pro5',import.meta.url).href;
+    link.href=new URL('./pro-ui.css?v=4e6fc04369',import.meta.url).href;
     link.dataset.proUi='true';
     document.head.append(link);
   }

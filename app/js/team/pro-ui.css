@@ -214,6 +214,9 @@ body.pro-role-owner .brandbar img { filter:brightness(0) invert(1); }
 
 /* Gold symbol over original wordmark: two non-destructive clipped layers.
    The original asset, type, proportions and other plan logos are preserved. */
+body.pro-global .brandbar { gap:10px; }
+body.pro-global .brandbar .pw-brand-plan { color:var(--pw-ink); font-size:13px; letter-spacing:.12em; font-weight:700; line-height:1.1; flex:none; }
+body.pro-role-owner .brandbar .pw-brand-plan { color:var(--pw-accent); }
 body.pro-role-owner .brandbar .pw-brand-logo { width:104px;height:32px;position:relative;display:block;flex:none; }
 body.pro-role-owner .brandbar .pw-brand-logo img { position:absolute;inset:0;width:104px;height:32px;max-width:none;object-fit:contain; }
 body.pro-role-owner .brandbar .pw-brand-symbol { clip-path:inset(0 66% 0 0);filter:grayscale(1) sepia(1) saturate(1.5) hue-rotate(4deg) brightness(1.35) contrast(1.1); }
@@ -256,7 +259,9 @@ body.pro-role-owner .brandbar .pw-brand-wordmark { clip-path:inset(0 0 0 34%);fi
 .pro-workspace .pw-alert-tabs { display:flex; }
 .pro-workspace .pw-alert-tabs button { flex:1;min-height:42px;font-size:12px; }
 .pro-workspace .pw-alert-filters { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
-.pro-workspace .pw-alert-filters select { font-size:12px; }
+.pro-workspace .pw-alert-filters select { min-width:0; width:100%; min-height:42px; font-size:13px; }
+@media(max-width:599px) { .pro-workspace .pw-alert-filters select:first-child { grid-column:1/-1; } }
+@media(max-width:355px) { .pro-workspace .pw-alert-filters { grid-template-columns:minmax(0,1fr); } }
 .pro-workspace .pw-alert-card { display:grid;gap:10px;margin:0;text-align:left;width:100%; }
 .pro-workspace .pw-alert-top { display:flex;align-items:center;justify-content:space-between;gap:8px; }
 .pro-workspace .pw-priority { border-radius:8px;background:#E8EDF1;color:#354C63;padding:5px 8px;font-size:11px;font-weight:700; width:max-content; }
@@ -303,9 +308,10 @@ body.pro-role-owner .brandbar .pw-brand-wordmark { clip-path:inset(0 0 0 34%);fi
 @media(min-width:600px){.pro-workspace .pa-ranking {grid-template-columns:repeat(2,minmax(0,1fr));}.pro-workspace .pa-breadcrumb {font-size:13px;}}
 .pro-workspace .pa-branch-rank { grid-template-columns:minmax(65px,1fr) minmax(36px,1fr) auto 14px;text-align:left;width:100%;min-height:40px; }
 /* Personal rules: short list and progressive explanations; no extra dashboard tab. */
-.pro-workspace .pa-alert-heading { display:flex;align-items:center;justify-content:space-between;gap:8px; }
-.pro-workspace .pa-alert-heading>div { min-width:0; }
-.pro-workspace .pa-alert-heading>.btn { flex:none; }
+.pro-workspace .pa-alert-heading { display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+.pro-workspace .pa-alert-heading>div { min-width:0;flex:1 1 180px; }
+.pro-workspace .pa-alert-heading>.btn { flex:0 0 auto;width:auto;max-width:100%;padding:0 12px;white-space:nowrap; }
+@media(max-width:425px){ .pro-workspace .pa-alert-heading>div { flex-basis:100%; } }
 .pro-workspace .pw-priority.opportunity { background:#E3EEF7;color:#285776; }
 .pro-workspace .pw-priority.achievement { background:#E3EEE4;color:#326444; }
 .pro-workspace .pa-alert-guidance { border-left:3px solid var(--pw-accent);padding:5px 9px;font-size:13px;line-height:1.45; }

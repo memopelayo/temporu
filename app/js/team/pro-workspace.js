@@ -3,7 +3,7 @@ import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProLocations} from './pro-locations.js?v=6da6a02bdd';
 import {ic,ICONS} from '../icons.js?v=9435651878';
 import {renderDimensionCards,renderMetricDetail,renderEntityDetail,renderInsights,renderDetailNav,renderDetailContext,metricTitle} from './pro-analysis-ui.js?v=ce239ef4e2';
-import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=30edad9113';
+import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=b2c8fa970b';
 
 // Pro uses the existing Temporu shell, buttons, type and icon masks. New glyphs
 // are distinct outlines for the two global roles, not changes to Solo/Team.
@@ -80,6 +80,7 @@ export function mountProWorkspace(root,data,inputScope){
  applyProUI(shell);document.body.classList.remove('pro-role-owner','pro-role-manager');document.body.classList.add('pro-global',owner?'pro-role-owner':'pro-role-manager');
  const brandbar=document.querySelector('.brandbar');
  if(owner&&brandbar){const original=brandbar.querySelector('img:not(.pw-brand-symbol):not(.pw-brand-wordmark)');if(original){const wrap=node('span',null,'pw-brand-logo');const symbol=original.cloneNode(true),wordmark=original.cloneNode(true);symbol.className='pw-brand-symbol';symbol.alt='';symbol.setAttribute('aria-hidden','true');symbol.removeAttribute('data-testid');wordmark.className='pw-brand-wordmark';original.replaceWith(wrap);wrap.append(symbol,wordmark);}}
+ if(brandbar&&!brandbar.querySelector('.pw-brand-plan'))brandbar.append(node('span','PRO','pw-brand-plan'));
  root.replaceChildren(shell);document.title=(member.brand_name||'Temporu')+' · Temporu Pro';
  const page=node('main',null,'scroll pad-nav pw-page'),header=node('header',null,'topbar pw-header'),identity=node('div',null,'who'),heading=node('h1'),subtitle=node('small',(member.brand_name||'Temporu')+' · '+(owner?'Dueño':'Gerente general'));
  identity.append(heading,subtitle);header.append(identity,action('Cuenta',()=>{navigate(owner?'company':'management','account');},'pw-account','user'));const pad=node('div',null,'pad pw-content');page.append(header,pad);
