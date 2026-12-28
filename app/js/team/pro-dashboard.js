@@ -1,7 +1,7 @@
-import {applyProUI} from './pro-ui.js?v=29072ffb88';
-import {mountAdmin} from './panel.js?v=8e6357bbb2';
+import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=07e97789bd';
+import {mountAdmin} from './panel.js?v=b63f72003d';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
-import {mountProWorkspace} from './pro-workspace.js?v=e2326e10e6';
+import {mountProWorkspace} from './pro-workspace.js?v=8c070af9f2';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
 const money=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const num=new Intl.NumberFormat('es-MX');
@@ -79,6 +79,7 @@ export function mountProEntry(root,data,scope,requested,userId){
   const brands=[...new Set(scope.map(r=>r.brand_id))];
   const target=requested&&brands.includes(requested)?requested:!requested&&brands.length===1?brands[0]:null;
   if(target){
+    applyProBrandLabel();
     const rows=scope.filter(r=>r.brand_id===target);
     const selected=new URL(location.href).searchParams.get('proLocal');
     const row=rows.find(x=>x.local_id===selected&&x.role_name!=='owner'&&canOperate(x));
@@ -86,7 +87,8 @@ export function mountProEntry(root,data,scope,requested,userId){
       const member=asMember(row);
       const adapter={...data,team:{...data.team,
         businesses:async()=> (await data.proMyLocations()).filter(x=>x.brand_id===target&&x.role_name!=='owner').map(asMember),
-        permissions:(bid)=>data.proOperationPermissions(bid)
+        permissions:(bid)=>data.proOperationPermissions(bid),
+        ...(row.role_name==='general_manager'?{notificationFeed:()=>data.proNotificationFeed(target),notificationAck:(_,ids)=>data.proNotificationAck(target,ids)}:{})
       }};
       mountAdmin(adapter,member,userId,row.role_name==='general_manager'?{brand:target,role:row.role_name,localName:row.local_name}:null);return;
     }

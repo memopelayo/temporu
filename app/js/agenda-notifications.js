@@ -2,13 +2,13 @@ import {esc,longDate,hhmm,t12} from './util.js?v=4eeeb7f0e3';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {ic} from './icons.js?v=9435651878';
 
-const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu'};
-const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text'};
+const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu',alert:'Alerta operativa'};
+const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text',alert:'bell'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function normalizeNotifications(value) {
   if(!value||!Number.isSafeInteger(Number(value.unread))||Number(value.unread)<0||!Array.isArray(value.items))throw Error('No se pudo consultar notificaciones');
-  const items=value.items.filter(row=>row&&uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean'&&(row.kind!=='announcement'||(typeof row.title==='string'&&typeof row.body==='string')));
+  const items=value.items.filter(row=>row&&uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean'&&(!['announcement','alert'].includes(row.kind)||(typeof row.title==='string'&&typeof row.body==='string')));
   return {unread:Number(value.unread),items};
 }
 export function notificationButton(unread=0) {
@@ -24,22 +24,23 @@ function eventDate(value){
   if(!Number.isFinite(date.getTime()))return '';
   return new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(date);
 }
-function notificationRow(row){
-  const announcement=row.kind==='announcement';
+function notificationRow(row,showAlert=false){
+  const announcement=row.kind==='announcement',alert=row.kind==='alert',message=announcement||alert;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(row.appointment_date||'')?longDate(row.appointment_date):'';
   const timestamp=[date,time(row.start_min)].filter(Boolean).join(' · ');
   const detail=[row.client_name,row.service_name].filter(Boolean).join(' · ');
   const published=eventDate(row.event_at);
   return '<article class="agenda-notification-row kind-'+row.kind+(row.is_read?'':' unread')+'">'
     +'<span class="agenda-notification-icon" aria-hidden="true">'+ic(kindIcons[row.kind],20)+'</span><div class="agenda-notification-content">'
-    +(announcement?'<span class="agenda-notification-source">Temporu</span>':'')
-    +'<b>'+esc(announcement?row.title:kinds[row.kind])+'</b>'
-    +(announcement?'<p class="agenda-notification-body">'+esc(row.body)+'</p>':(detail?'<p>'+esc(detail)+'</p>':''))
-    +(!announcement&&timestamp?'<small>'+esc(timestamp)+'</small>':'')
+    +(announcement?'<span class="agenda-notification-source">Temporu</span>':alert?'<span class="agenda-notification-source">'+esc(row.local_name||'Sucursal')+(row.priority==='high'?' · Alta prioridad':'')+'</span>':'')
+    +'<b>'+esc(message?row.title:kinds[row.kind])+'</b>'
+    +(message?'<p class="agenda-notification-body">'+esc(row.body)+'</p>':(detail?'<p>'+esc(detail)+'</p>':''))
+    +(!message&&timestamp?'<small>'+esc(timestamp)+'</small>':'')
     +(published?'<time class="agenda-notification-date">'+esc(published)+'</time>':'')
+    +(alert&&showAlert?'<button type="button" class="btn outline sm pw-notice-detail" data-notifications-alert="'+esc(row.id)+'">Ver alerta</button>':'')
     +'</div><i class="agenda-notification-dot" aria-hidden="true"></i></article>';
 }
-export function notificationPanel(feed,{loading=false,error='',busy=false,available=true}={}) {
+export function notificationPanel(feed,{loading=false,error='',busy=false,available=true,global=false,showAlert=false}={}) {
   const items=feed?.items||[];
   const unread=feed?.unread||0;
   return '<section data-notifications-panel aria-label="Notificaciones" class="agenda-notification-panel"><div class="agenda-notification-heading"><div><h3>Notificaciones</h3>'
@@ -48,14 +49,14 @@ export function notificationPanel(feed,{loading=false,error='',busy=false,availa
     +(!available?'<p class="sub">Las notificaciones están disponibles en la agenda en línea.</p>':'')
     +(error?'<p class="err" role="status">'+esc(error)+'</p><button type="button" class="btn outline sm" data-notifications-retry>Reintentar</button>':'')
     +(loading&&!items.length?'<p class="sub" role="status">Consultando notificaciones…</p>':'')
-    +(available&&!loading&&!error&&!items.length?'<div class="agenda-notification-empty"><span>'+ic('bell',26)+'</span><b>Todavía no hay notificaciones</b><p>Aquí verás la actividad de tu agenda y los comunicados de Temporu.</p></div>':'')
-    +(items.length?'<div class="agenda-notification-list">'+items.map(notificationRow).join('')+'</div>':'')
+    +(available&&!loading&&!error&&!items.length?'<div class="agenda-notification-empty"><span>'+ic('bell',26)+'</span><b>Todavía no hay notificaciones</b><p>'+(global?'Aquí verás las alertas relevantes para tu función.':'Aquí verás la actividad de tu agenda y los comunicados de Temporu.')+'</p></div>':'')
+    +(items.length?'<div class="agenda-notification-list">'+items.map(row=>notificationRow(row,showAlert)).join('')+'</div>':'')
     +(items.some(r=>!r.is_read)?'<button type="button" class="btn outline sm agenda-notification-ack" data-notifications-ack'+(busy?' disabled':'')+'>'+ic('checks',18)+'Marcar visibles como leídas</button>':'')+'</section>';
 }
-export function createAgendaNotifications({data,bid,root,canRead=()=>true}){
+export function createAgendaNotifications({data,bid,root,canRead=()=>true,global=false,onAlert=null}){
   let feed={unread:0,items:[]},request=0,loading=false,busy=false,error='';
   const available=typeof data.team?.notificationFeed==='function';
-  const opened=()=>document.getElementById('sheetbg')?.querySelector('[data-notifications-panel]');
+  const opened=()=>canRead()&&document.getElementById('sheetbg')?.querySelector('[data-notifications-panel]');
   function badge(){
     root.querySelectorAll('[data-notifications-open]').forEach(button=>{
       const count=feed.unread,span=button.querySelector('.agenda-notification-count');
@@ -69,10 +70,11 @@ export function createAgendaNotifications({data,bid,root,canRead=()=>true}){
     });
   }
   function paint(focus=false){
+    if(!canRead())return;
     badge();
     const panel=opened();
     if(panel){
-      panel.outerHTML=notificationPanel(feed,{loading,error,busy,available});
+      panel.outerHTML=notificationPanel(feed,{loading,error,busy,available,global,showAlert:!!onAlert});
       if(focus)opened()?.querySelector('[data-notifications-close]')?.focus();
     }
   }
@@ -91,7 +93,7 @@ export function createAgendaNotifications({data,bid,root,canRead=()=>true}){
   }
   function show(){
     if(!canRead())return;
-    error='';openSheet(notificationPanel(feed,{loading:available,busy,error,available}));
+    error='';openSheet(notificationPanel(feed,{loading:available,busy,error,available,global,showAlert:!!onAlert}));
     opened()?.querySelector('[data-notifications-close]')?.focus();
     void refresh();
   }
@@ -114,6 +116,7 @@ export function createAgendaNotifications({data,bid,root,canRead=()=>true}){
   document.getElementById('sheetbg')?.addEventListener('click',event=>{
     if(!opened())return;
     const button=event.target.closest('button');
+    if(button?.hasAttribute('data-notifications-alert')&&onAlert){const id=button.dataset.notificationsAlert;close();onAlert(id);return;}
     if(button?.hasAttribute('data-notifications-close'))close();
     if(button?.hasAttribute('data-notifications-retry'))void refresh();
     if(button?.hasAttribute('data-notifications-ack'))void ack();

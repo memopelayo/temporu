@@ -31,3 +31,15 @@ test('announcement presentation is ready without emitting synthetic notification
  assert.match(notificationButton(1),/has-unread/);
  assert.doesNotMatch(notificationButton(0),/has-unread/);
 });
+
+test('Pro supervisory alert is distinct from a booking and its action is optional',()=>{
+ const item={id,kind:'alert',is_read:false,title:'Demanda <alta>',body:'Revisa el indicador',local_name:'Centro <1>',priority:'high',event_at:'2026-12-28T10:30:00Z'};
+ const feed=normalizeNotifications({unread:1,items:[item,{...item,title:null}]});
+ assert.equal(feed.items.length,1);
+ const html=notificationPanel(feed,{global:true,showAlert:true});
+ assert.match(html,/Centro &lt;1&gt; · Alta prioridad/);
+ assert.match(html,/Demanda &lt;alta&gt;/);
+ assert.match(html,/data-notifications-alert=/);
+ assert.doesNotMatch(notificationPanel(feed),/data-notifications-alert=/);
+ assert.match(notificationPanel({unread:0,items:[]},{global:true}),/alertas relevantes para tu función/);
+});

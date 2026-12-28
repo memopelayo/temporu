@@ -476,6 +476,8 @@ export function createSupabaseAdapter(config) {
     proRevokeAccess: (brand,user) => proRpc('pro_set_access',{p_brand:brand,p_user:user,p_local:null,p_seat:1,p_permissions:null}),
     proDashboard: args => proRpc('pro_dashboard', args),
     proAnalytics: ({p_export,...args}) => proRpc('pro_analytics', args),
+    proNotificationFeed: brand => proRpc('pro_notification_feed',{p_brand:brand}),
+    proNotificationAck: (brand,ids) => proRpc('pro_notification_ack',{p_brand:brand,p_ids:ids}),
     proAlertList: brand => proRpc('pro_alert_list',{p_brand:brand}),
     proAlertCount: brand => proRpc('pro_alert_count',{p_brand:brand}),
     proAlertPreferences: (brand,local=null) => proRpc('pro_alert_preferences',{p_brand:brand,p_local:local}),

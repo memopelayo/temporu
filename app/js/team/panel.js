@@ -15,7 +15,7 @@ import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=61406ca076';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=293e884d77';
 
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
@@ -121,7 +121,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   function openInitialPanel(){if(!initialPanel)return;const panel=initialPanel;initialPanel=null;root.querySelector('['+panel+']')?.click();}
   let renderEpoch=0;
   let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false;
-  const notifications=createAgendaNotifications({data,bid:member.id,root,canRead:()=>Boolean(agenda&&!disposed&&perms.has('agenda.view'))});
+  const notifications=createAgendaNotifications({data,bid:member.id,root,global:proContext?.role==='general_manager',canRead:()=>Boolean(agenda&&!disposed&&perms.has('agenda.view'))});
   const tour=createTourHost({
     getContext:()=>({
       role:'admin',

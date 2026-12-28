@@ -1,4 +1,5 @@
-import {applyProUI} from './pro-ui.js?v=29072ffb88';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=293e884d77';
+import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=07e97789bd';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProLocations} from './pro-locations.js?v=6da6a02bdd';
 import {ic,ICONS} from '../icons.js?v=9435651878';
@@ -80,16 +81,19 @@ export function mountProWorkspace(root,data,inputScope){
  applyProUI(shell);document.body.classList.remove('pro-role-owner','pro-role-manager');document.body.classList.add('pro-global',owner?'pro-role-owner':'pro-role-manager');
  const brandbar=document.querySelector('.brandbar');
  if(owner&&brandbar){const original=brandbar.querySelector('img:not(.pw-brand-symbol):not(.pw-brand-wordmark)');if(original){const wrap=node('span',null,'pw-brand-logo');const symbol=original.cloneNode(true),wordmark=original.cloneNode(true);symbol.className='pw-brand-symbol';symbol.alt='';symbol.setAttribute('aria-hidden','true');symbol.removeAttribute('data-testid');wordmark.className='pw-brand-wordmark';original.replaceWith(wrap);wrap.append(symbol,wordmark);}}
- if(brandbar&&!brandbar.querySelector('.pw-brand-plan'))brandbar.append(node('span','PRO','pw-brand-plan'));
+ applyProBrandLabel();
  root.replaceChildren(shell);document.title=(member.brand_name||'Temporu')+' · Temporu Pro';
  const page=node('main',null,'scroll pad-nav pw-page'),header=node('header',null,'topbar pw-header'),identity=node('div',null,'who'),heading=node('h1'),subtitle=node('small',(member.brand_name||'Temporu')+' · '+(owner?'Dueño':'Gerente general'));
- identity.append(heading,subtitle);header.append(identity,action('Cuenta',()=>{navigate(owner?'company':'management','account');},'pw-account','user'));const pad=node('div',null,'pad pw-content');page.append(header,pad);
+ identity.append(heading,subtitle);const bellWrap=node('div');bellWrap.innerHTML=notificationButton();const bell=bellWrap.firstElementChild;header.append(identity,bell);const pad=node('div',null,'pad pw-content');page.append(header,pad);
  const nav=node('nav',null,'ownernav pw-nav');nav.setAttribute('aria-label','Navegación Temporu Pro');nav.style.gridTemplateColumns='repeat('+tabs.length+',minmax(0,1fr))';shell.append(page,nav);
  const navItems=new Map();
  for(const [id,label,glyph] of tabs){const b=action(label,()=>navigate(id),'',glyph);b.dataset.proNav=id;navItems.set(id,b);nav.append(b);}
+ const notifications=createAgendaNotifications({data:{team:{notificationFeed:data.proNotificationFeed?()=>data.proNotificationFeed(brand):undefined,notificationAck:(_,ids)=>data.proNotificationAck(brand,ids)}},bid:brand,root:shell,global:true,canRead:()=>shell.isConnected,onAlert:id=>{alertView.selected=id;navigate('alerts');}});
+ bell.onclick=()=>notifications.show();
  function updateBadge(list){const b=navItems.get('alerts');b.querySelector('.pw-alert-badge')?.remove();const count=alertPendingCount(list);if(count){const badge=node('span',count>99?'99+':String(count),'pw-alert-badge');badge.setAttribute('aria-label',count+' alertas pendientes');b.append(badge);}}
- function loadAlerts(fresh=false){if(alertRequest)return alertRequest;if(!fresh&&alertRows)return Promise.resolve(alertRows);alertRequest=data.proAlertList(brand).then(list=>{alertRows=list;alertsLoadedAt=Date.now();if(shell.isConnected)updateBadge(list);return list;}).finally(()=>{alertRequest=null;});return alertRequest;}
- if(allowed('statistics')&&data.proAlertList)loadAlerts().catch(()=>{});
+ function loadAlerts(fresh=false){if(alertRequest)return alertRequest;if(!fresh&&alertRows)return Promise.resolve(alertRows);alertRequest=data.proAlertList(brand).then(list=>{alertRows=list;alertsLoadedAt=Date.now();if(shell.isConnected){updateBadge(list);void notifications.refresh();}return list;}).finally(()=>{alertRequest=null;});return alertRequest;}
+ if(allowed('statistics')&&data.proAlertList)loadAlerts().catch(()=>{void notifications.refresh();});else void notifications.refresh();
+ const noticeTimer=setInterval(()=>{if(!shell.isConnected){clearInterval(noticeTimer);return;}if(document.visibilityState!=='visible'||document.getElementById('sheetbg')?.hidden===false)return;if(allowed('statistics')&&data.proAlertList&&Date.now()-alertsLoadedAt>120000)loadAlerts(true).catch(()=>{void notifications.refresh();});else void notifications.refresh();},45000);
  function snapshot(){return {tab,local,period,custom:[...custom],subpage,scroll:window.scrollY||0,pageScroll:page.scrollTop,open:[...pad.querySelectorAll('.pa-dim-toggle[aria-expanded="true"]')].map(b=>b.dataset.dimension)};}
  function titleOf(state){const d=state.subpage;if(state.tab==='statistics'){
   if(d?.metric)return metricTitle(d.metric);if(d?.kind)return d.label||(d.kind==='staff'?'Profesional':'Servicio');if(d==='reports')return 'Reportes y descargas';
@@ -198,7 +202,7 @@ export function mountProWorkspace(root,data,inputScope){
   if(tab==='alerts'&&data.proAlertList){
     const status=node('p','Cargando alertas…','pw-date');status.setAttribute('role','status');pad.append(status);
     try{const list=await loadAlerts(alertRows!==null&&Date.now()-alertsLoadedAt>60000);if(request!==seq||!shell.isConnected)return;status.remove();
-      mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);},view:alertView,onDetail:a=>{move('statistics',{metric:['value_drop','value_growth'].includes(a.rule)?'value':a.rule==='cancel_rate'?'cancelled':['capacity','low_capacity'].includes(a.rule)?'occupancy':'confirmed'},{drill:true,branch:a.local_id,newPeriod:['capacity','low_capacity'].includes(a.rule)?'today':'month'});}});restorePosition();
+      mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);void notifications.refresh();},view:alertView,onDetail:a=>{move('statistics',{metric:['value_drop','value_growth'].includes(a.rule)?'value':a.rule==='cancel_rate'?'cancelled':['capacity','low_capacity'].includes(a.rule)?'occupancy':'confirmed'},{drill:true,branch:a.local_id,newPeriod:['capacity','low_capacity'].includes(a.rule)?'today':'month'});}});restorePosition();
     }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudieron consultar alertas.';pad.append(action('Reintentar',render));}
     return;
   }

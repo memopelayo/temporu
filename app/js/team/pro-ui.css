@@ -214,9 +214,10 @@ body.pro-role-owner .brandbar img { filter:brightness(0) invert(1); }
 
 /* Gold symbol over original wordmark: two non-destructive clipped layers.
    The original asset, type, proportions and other plan logos are preserved. */
-body.pro-global .brandbar { gap:10px; }
-body.pro-global .brandbar .pw-brand-plan { color:var(--pw-ink); font-size:15px; letter-spacing:.12em; font-weight:800; line-height:1.1; flex:none; transform:translateY(1.5px); }
-body.pro-role-owner .brandbar .pw-brand-plan { color:var(--pw-accent); }
+body .brandbar.pw-brand-marked { gap:10px; }
+body .brandbar.pw-brand-marked .pw-brand-plan { color:var(--forest); font-size:15px; letter-spacing:.12em; font-weight:800; line-height:1.1; flex:none; transform:translateY(1.5px); }
+body.pro-global .brandbar.pw-brand-marked .pw-brand-plan { color:var(--pw-ink); }
+body.pro-role-owner .brandbar.pw-brand-marked .pw-brand-plan { color:var(--pw-accent); }
 body.pro-role-owner .brandbar .pw-brand-logo { width:104px;height:32px;position:relative;display:block;flex:none; }
 body.pro-role-owner .brandbar .pw-brand-logo img { position:absolute;inset:0;width:104px;height:32px;max-width:none;object-fit:contain; }
 body.pro-role-owner .brandbar .pw-brand-symbol { clip-path:inset(0 66% 0 0);filter:grayscale(1) sepia(1) saturate(1.5) hue-rotate(4deg) brightness(1.35) contrast(1.1); }
@@ -333,3 +334,8 @@ body.pro-role-owner .brandbar .pw-brand-wordmark { clip-path:inset(0 0 0 34%);fi
 .pro-workspace .pa-pref-fields { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px; }
 .pro-workspace .pa-pref-example { border-top:1px solid var(--line);padding-top:8px; }
 .pro-workspace .pa-pref-card .sub,.pro-workspace .pa-alert-help .sub { font-size:12px;line-height:1.5; }
+
+.pro-workspace .pw-header .agenda-notifications {color:var(--pw-ink);border-color:var(--line);}
+.pro-workspace.pw-owner .pw-header .agenda-notifications {color:#C8AE7A;background:#303437;border-color:#615B49;}
+.pro-workspace.pw-owner .pw-header .agenda-notification-count {border-color:#303437;color:#272B2E;background:#E7AF95;}
+.pw-notice-detail {margin-top:8px;}
