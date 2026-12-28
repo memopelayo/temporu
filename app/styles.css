@@ -965,3 +965,11 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .pro-local-manager a .ic { color:#B7D4EA; }
 .pro-local-context:after { content:'';display:block;height:3px;background:linear-gradient(90deg,#292D32,#C8AE7A,#292D32); }
 .pro-local-manager:after { background:linear-gradient(90deg,#2C4E70,#B7D4EA,#2C4E70); }
+
+/* Recarga de agenda: objetivo táctil de 44px, icono ligero y sin salto de vista. */
+.agenda-refresh {display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--forest);padding:0;cursor:pointer;}
+.agenda-refresh:focus-visible {outline:2px solid var(--forest);outline-offset:2px;}
+.agenda-refresh[aria-busy="true"] {cursor:wait;opacity:.75;}
+.agenda-refresh[aria-busy="true"] svg {animation:agenda-refresh-spin .9s linear infinite;}
+@keyframes agenda-refresh-spin {to {transform:rotate(360deg);}}
+@media(prefers-reduced-motion:reduce){.agenda-refresh[aria-busy="true"] svg {animation:none;}}

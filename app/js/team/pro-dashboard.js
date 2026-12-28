@@ -1,5 +1,5 @@
 import {applyProUI} from './pro-ui.js?v=08c6d7d786';
-import {mountAdmin} from './panel.js?v=eaa2d39eb4';
+import {mountAdmin} from './panel.js?v=bc48126567';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProWorkspace} from './pro-workspace.js?v=7f8a14c763';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.

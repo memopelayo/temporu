@@ -6,7 +6,7 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=eaa2d39eb4';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=bc48126567';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -33,6 +33,8 @@ import {
 } from './util.js?v=4eeeb7f0e3';
 import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
+import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=a649316c5b';
+
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
 function onlineStats(){return data.kind==='supabase';}
@@ -47,6 +49,7 @@ let tourHost = null;
 let saving = false;
 let reloadRequired = false;
 let mediaDispose=null;
+let agendaEpoch=0;
 
 function v() { return giro.vocab; }
 function ro() { return isReadOnly(state.business, todayISO()); }
@@ -62,6 +65,7 @@ function writeOk() {
 async function persist(options) {
   if (!writeOk()) return false;
   saving = true;
+  agendaEpoch++; // invalidate a response that began before this write
   try {
     state = await data.save(state, options);
     return true;
@@ -137,7 +141,7 @@ function logoMark(size) {
 }
 
 function topbar() {
-  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div><button type="button" class="stats-account" data-go="cuenta" aria-label="Mi cuenta">' + roleAvatar('owner',null,36) + '</button></div>';
+  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div>' + (ui.screen==='agenda'?refreshButton('data-agenda-refresh',agendaRefresh.busy):'') + '<button type="button" class="stats-account" data-go="cuenta" aria-label="Mi cuenta">' + roleAvatar('owner',null,36) + '</button></div>';
 }
 
 function nav(active) {
@@ -652,6 +656,7 @@ function screenAjustes() {
 }
 
 function render() {
+  agendaEpoch++;
   if(mediaDispose){mediaDispose();mediaDispose=null;}
   if(onlineStats()&&['resumen','negocio'].includes(ui.screen))statsLoader.load(statisticsRequest(state,ui,ui.screen));else statsLoader.clear();
   const map = {
@@ -900,6 +905,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
   }
+  if (t.hasAttribute('data-agenda-refresh')) { void refreshAgenda(true); return; }
   if (t.dataset.nav) { statsLoader.clear(); ui.screen = t.dataset.nav; render(); return; }
   if (t.hasAttribute('data-stats-retry')) { statsLoader.clear();render();return; }
   if (t.dataset.statsPeriod) {
@@ -1277,27 +1283,34 @@ async function main() {
   ensureTourHost().maybeAutoStart();
 }
 
-let agendaRefreshing=false;
-async function refreshAgenda() {
-  if (!state || ui?.screen!=='agenda' || data.kind!=='supabase' || saving || reloadRequired || agendaRefreshing || document.getElementById('sheetbg')?.hidden===false) return;
-  const businessId=state.business.id;
-  agendaRefreshing=true;
-  try {
-    const fresh = await data.load(businessId);
-    if (!fresh || state?.business?.id!==businessId || ui?.screen!=='agenda' || saving || reloadRequired || document.getElementById('sheetbg')?.hidden===false) return;
-    state = fresh;
-    giro = getGiro(state.business.giroId);
-    render();
-  } catch (e) { /* se queda lo que ya estaba en pantalla */ }
-  finally { agendaRefreshing=false; }
+function agendaRefreshContext() {
+  if (!state || ui?.screen!=='agenda' || saving || reloadRequired || document.visibilityState!=='visible'
+      || document.getElementById('sheetbg')?.hidden===false || tourHost?.isActive()) return null;
+  return state.business.id+':'+agendaEpoch;
 }
-
+const agendaRefresh=createAgendaRefresh({
+  context:agendaRefreshContext,
+  load:async()=>{
+    const fresh=await data.load(state.business.id);
+    if(!fresh) throw new Error('No se pudo abrir la agenda');
+    return fresh;
+  },
+  apply:fresh=>{
+    if(sameAgenda(state,fresh))return;
+    state=fresh;
+    giro=getGiro(state.business.giroId);
+    if(ui.staff!=='all'&&!activeStaff(state).some(person=>person.id===ui.staff))ui.staff='all';
+    applyTheme(giro,state.business.brandColor);
+    renderAtScroll(document.getElementById('app'),render);
+  },
+  onBusy:busy=>setRefreshBusy(document.getElementById('app'),busy),
+  onManual:ok=>toast(ok?'Agenda actualizada':'No se pudo actualizar. Intenta de nuevo.'),
+});
+function refreshAgenda(manual=false){return agendaRefresh.run(manual);}
 function bindAgendaRefresh() {
-  if (bindAgendaRefresh.done) return;
-  bindAgendaRefresh.done = true;
-  const wake = () => { if (document.visibilityState === 'visible') refreshAgenda(); };
-  document.addEventListener('visibilitychange', wake);
-  window.addEventListener('focus', wake);
+  if(bindAgendaRefresh.done)return;
+  bindAgendaRefresh.done=true;
+  bindAgendaPolling(agendaRefresh);
 }
 
 main();
