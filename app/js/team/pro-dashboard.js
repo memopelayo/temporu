@@ -1,6 +1,7 @@
-import {applyProUI} from './pro-ui.js';
-import {mountAdmin} from './panel.js';
+import {applyProUI} from './pro-ui.js?v=20261227pro2';
+import {mountAdmin} from './panel.js?v=20261227pro2';
 import {mountProAccess} from './pro-access.js';
+import {mountProWorkspace} from './pro-workspace.js?v=20261227pro2';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
 const money=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const num=new Intl.NumberFormat('es-MX');
@@ -72,6 +73,7 @@ function download(report){
   const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='Temporu-Pro-'+report.from+'-'+report.to+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export function mountProEntry(root,data,scope,requested,userId){
+  document.body.classList.remove('pro-global','pro-role-owner','pro-role-manager');
   const pad=el('div',null,'pad pro-entry');root.replaceChildren(pad);applyProUI(pad);
   pad.append(el('h1','Temporu Pro','h1'));
   const brands=[...new Set(scope.map(r=>r.brand_id))];
@@ -88,6 +90,7 @@ export function mountProEntry(root,data,scope,requested,userId){
       }};
       mountAdmin(adapter,member,userId);return;
     }
+    if(rows.some(x=>['owner','general_manager'].includes(x.role_name))){mountProWorkspace(root,data,rows);return;}
     mountProDashboard(pad,data,rows);return;
   }
   if(!brands.length||requested){pad.append(el('p','No tienes acceso a esta marca.','sub')); }
@@ -105,6 +108,8 @@ function openLocal(brand,local){
   const url=new URL(location.href);url.searchParams.set('pro',brand);url.searchParams.set('proLocal',local);url.searchParams.delete('n');url.searchParams.delete('team');location.assign(url.href);
 }
 export function mountProDashboard(root,data,scope){
+  if(scope.some(x=>['owner','general_manager'].includes(x.role_name))){mountProWorkspace(root,data,scope);return;}
+  document.body.classList.remove('pro-global','pro-role-owner','pro-role-manager');
   applyProUI(root,'pro-dashboard');
   const member=scope[0];if(!member){root.textContent='No tienes acceso a esta marca.';return;}
   const brand=member.brand_id,localOnly=member.role_name==='local_admin',isOwner=member.role_name==='owner';

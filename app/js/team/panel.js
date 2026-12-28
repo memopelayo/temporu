@@ -29,7 +29,7 @@ function routeTo(slug) {
 function choosePage() {
   const url=new URL(location.href);url.searchParams.delete('n');
   // Explicit selector is required even for a single active membership.
-  if(url.searchParams.has('proLocal')) {url.searchParams.delete('proLocal');url.searchParams.delete('team');}
+  if(url.searchParams.has('proLocal')) {url.searchParams.delete('proLocal');url.searchParams.delete('proPanel');url.searchParams.delete('team');}
   else url.searchParams.set('team','select');
   location.assign(url.href);
 }
@@ -106,6 +106,9 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
 }
 export function mountAdmin(data,member,userId) {
   const root=app();
+  const proParams=new URL(location.href).searchParams;
+  let initialPanel=proParams.has('proLocal')?({equipo:'data-team-manage-staff',bloqueos:'data-team-manage-availability',servicios:'data-team-manage-services'}[proParams.get('proPanel')]||null):null;
+  function openInitialPanel(){if(!initialPanel)return;const panel=initialPanel;initialPanel=null;root.querySelector('['+panel+']')?.click();}
   let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false;
   const tour=createTourHost({
     getContext:()=>({
@@ -159,7 +162,7 @@ export function mountAdmin(data,member,userId) {
       if(!p)return;
       if(!p.has('agenda.view')){
         if(!p.has('clients.manage')&&!mayViewStaff(p)&&!mayViewServices(p)&&!mayViewAvailability(p)&&!mayViewSettings(p)&&!mayViewFinance(p))throw Error('view');
-        perms=p;root.innerHTML=frame('<div data-tour="admin-home">'+roleAvatar('admin',null,40)+'<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+financeButtons(p)+(mayViewSettings(p)?'<button type="button" class="btn outline" data-tour="admin-brand" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-tour="admin-hours" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-tour="admin-services" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-tour="admin-staff" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn outline" data-team-help>Ayuda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div>');tour.maybeAutoStart();return;
+        perms=p;root.innerHTML=frame('<div data-tour="admin-home">'+roleAvatar('admin',null,40)+'<h1 class="h1">'+esc(member.name)+'</h1><p class="sub">No tienes acceso a la agenda.</p>'+(p.has('clients.manage')?'<button type="button" class="btn primary" data-team-manage-clients>Gestionar clientes</button>':'')+financeButtons(p)+(mayViewSettings(p)?'<button type="button" class="btn outline" data-tour="admin-brand" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(p)?'<button type="button" class="btn outline" data-tour="admin-hours" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(p)?'<button type="button" class="btn outline" data-tour="admin-services" data-team-manage-services>'+(p.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(p)?'<button type="button" class="btn outline" data-tour="admin-staff" data-team-manage-staff>Gestionar profesionales</button>':'')+'<button type="button" class="btn outline" data-team-help>Ayuda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div>');openInitialPanel();if(!clientMode)tour.maybeAutoStart();return;
       }
       const a=agendaProjection(await data.team.agenda(member.id,wanted),member.id,wanted);
       if(id!==request||disposed)return;
@@ -168,7 +171,7 @@ export function mountAdmin(data,member,userId) {
       if(filter!=='all'&&!agenda.staff.some(s=>s.active&&s.id===filter))filter='all';
       applyTheme(getGiro(agenda.business.giro_id),null);
       document.title=agenda.business.name+' · Temporu';render();
-      if(!helpMode)tour.maybeAutoStart();
+      openInitialPanel();if(!helpMode&&!clientMode)tour.maybeAutoStart();
     }catch{if(id===request&&!disposed)clear('No se pudo abrir la agenda o tu acceso cambió.');}
   }
   async function cancel(id) {

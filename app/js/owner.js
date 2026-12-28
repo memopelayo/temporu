@@ -11,7 +11,7 @@ import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
-import { mountProDashboard, mountProEntry } from './team/pro-dashboard.js';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro2';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js';
 import { mountProLocations } from './team/pro-locations.js';
 import { mountCommercialOwner } from './team/pro-commercial.js';
@@ -157,7 +157,8 @@ function shell(inner, opts) {
   const sub = opts.sub
     ? '<div class="topbar"><button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button><div class="who"><b>' + esc(opts.sub) + '</b><small>' + esc(state.business.name) + '</small></div></div>'
     : topbar();
-  return banner() + '<div class="scroll ' + pad + '" data-screen="' + esc(ui.screen) + '">' + sub + inner + '</div>'
+  const proBack=data.kind==='supabase'&&qs('proBranch')==='1'&&qs('proReturn')?'<div class="pad" style="padding-bottom:0"><a class="btn outline sm" href="/app/?pro='+encodeURIComponent(qs('proReturn'))+'&amp;proTab=locations">'+ic('arrow-left',18)+' Volver a Temporu Pro</a></div>':'';
+  return banner() + '<div class="scroll ' + pad + '" data-screen="' + esc(ui.screen) + '">' + proBack + sub + inner + '</div>'
     + (opts.action || '') + (opts.action ? '' : nav(opts.tab || 'agenda'));
 }
 
@@ -683,7 +684,7 @@ function render() {
     data.proScope().then(scope=>{
       if(!root.isConnected)return;
       const entry=scope.find(row=>row.local_id===id&&row.role_name==='owner');
-      if(entry)mountProDashboard(root,data,scope.filter(row=>row.brand_id===entry.brand_id));
+      if(entry){location.assign('/app/?pro='+encodeURIComponent(entry.brand_id)+'&proTab='+ (qs('proBranch')==='1'?'company':'statistics'));}
       else root.textContent='El plan Pro todavía no está activado.';
     }).catch(err=>{if(root.isConnected)root.textContent=err.message;});
   }
@@ -1231,6 +1232,15 @@ async function main() {
       }
       const invites = await data.team.invites();
       if (!Array.isArray(invites)) throw new Error('No se pudieron verificar las invitaciones.');
+      if(data.proScope&&!requestedPro&&!qs('n')&&qs('team')!=='select'&&raw.length>1&&!invites.length){
+        try{
+          const scope=await data.proMyLocations(),owned=scope.filter(r=>r.role_name==='owner');
+          const brands=[...new Set(owned.map(r=>r.brand_id))];
+          if(brands.length===1&&raw.every(r=>r.role==='owner'&&!r.suspended&&owned.some(x=>x.local_id===r.id))){
+            mountProEntry(document.getElementById('app'),data,scope,brands[0],user.id);return;
+          }
+        }catch{/* Preserve the conventional membership picker if Pro scope cannot be loaded. */}
+      }
       canSelectBusiness = raw.length > 1 || invites.length > 0;
       const slug = qs('n');
       const route = qs('team') === 'select' && !slug
@@ -1249,11 +1259,19 @@ async function main() {
     return;
   }
   if (!state) { missing(); return; }
+  if(data.kind==='supabase'&&state.business.plan==='pro'&&data.proScope&&qs('proBranch')!=='1'){
+    try{
+      const scope=await data.proMyLocations();
+      const entry=scope.find(row=>row.local_id===state.business.id&&row.role_name==='owner');
+      if(entry){mountProEntry(document.getElementById('app'),data,scope,entry.brand_id,accountUserId);return;}
+    }catch(error){showBlocked(error.message||'No se pudo abrir Temporu Pro.');return;}
+  }
   await data.setActive(state.business.id);
   giro = getGiro(state.business.giroId);
   applyTheme(giro, state.business.brandColor);
   document.title = state.business.name + ' · Temporu';
   ui = freshUi();
+  if(data.kind==='supabase'&&qs('proBranch')==='1'&&['equipo','ajustes','servicios','bloqueos'].includes(qs('proScreen')))ui.screen=qs('proScreen');
   render();
   bindAgendaRefresh();
   ensureTourHost().maybeAutoStart();

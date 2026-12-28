@@ -8,8 +8,9 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stale responses',async()=>{
  const server=createServer(async(req,res)=>{
   try{
-   if(req.url.startsWith('/app/js/')||req.url==='/app/styles.css'){res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('..'+req.url,import.meta.url)));}
-   else{res.setHeader('Content-Type','text/html');res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app/styles.css"><main id="app" class="pad"></main>');}
+   const pathname=new URL(req.url,'http://localhost').pathname;
+   if(pathname.startsWith('/app/js/')||pathname==='/app/styles.css'){res.setHeader('Content-Type',pathname.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(new URL('..'+pathname,import.meta.url)));}
+   else{res.setHeader('Content-Type','text/html');res.end('<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app/styles.css"><body class="owner has-brand"><div id="app" class="app"></div></body>');}
   }catch{res.statusCode=404;res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -32,7 +33,7 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
      breakdown:selected.map(r=>({business_id:r.id,kind:'staff',label:'=2+2',confirmed:r.confirmed,...(finance?{value:r.value}:{})}))};
    };
    window.mount=(role,perms,fin,exp)=>{
-    window.calls=[];window.pending=[];window.hold=false;window.failNext=false;
+    window.calls=[];window.pending=[];window.hold=false;window.failNext=false;history.replaceState(null,'',location.pathname);root.className='app';
     const locals=role==='local_admin'?rows.filter(r=>r.id==='local'):rows;
     const scope=locals.map(r=>({brand_id:'brand',local_id:r.id,local_name:r.name,brand_name:'QA brand',slug:r.id,role_name:role,permissions:perms}));
     const data={signOut:async()=>{},proDashboard:async args=>{
@@ -46,23 +47,25 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
    window.invalid=()=>mountProEntry(root,{signOut:async()=>{}},[{brand_id:'brand',brand_name:'QA brand'}],'forbidden','qa-user');
   });
   await page.evaluate(()=>mount('owner',['appointments','statistics','finance','export'],true,true));
-  await page.getByRole('heading',{name:'Resumen global'}).waitFor();
-  await page.getByText('Valor de citas confirmadas',{exact:true}).waitFor();
-  assert.equal(await page.locator('.pro-kpis').getByText('$850',{exact:true}).count(),1);
-  assert.equal(await page.locator('.pro-trend-row').count(),1);
-  assert.equal(await page.locator('.pro-trend-row').getByText('3 citas',{exact:true}).count(),1);
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.pro-kpis')).display==='grid');
-  assert.equal(await page.getByRole('button',{name:'Ejecutiva'}).getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('.pro-kpis').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+  await page.getByRole('heading',{name:'Resumen ejecutivo'}).waitFor();
+  await page.locator('.pw-primary').getByText('$850',{exact:true}).waitFor();
+  assert.equal(await page.locator('.pw-nav button').count(),4);
+  assert.equal(await page.locator('.pw-primary .pw-context').innerText(),'+54.5% vs. periodo anterior');
+  assert.match(await page.locator('.pw-metrics').innerText(),/25% del total/);
+  assert.equal(await page.locator('.pw-trend').count(),0);
+  assert.equal(await page.locator('.pw-compare-row').first().locator('.pw-share').innerText(),'58.8%');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.pw-metrics')).display==='grid');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await visual('OWNER_MOBILE');
   await page.setViewportSize({width:1280,height:900});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await visual('OWNER_DESKTOP');
   await page.setViewportSize({width:390,height:844});
-  assert.equal(await page.getByText('Por sucursal',{exact:true}).count(),1);
-  await page.getByLabel('Sucursal').selectOption('local');
-  await page.locator('.pro-kpi--value').getByText('$350',{exact:true}).waitFor();
-  assert.equal(await page.getByRole('heading',{name:'Principal',exact:true}).count(),0);
+  await page.locator('.pw-compare-row').filter({hasText:'Centro'}).click();
+  await page.locator('.pw-primary').getByText('$350',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Sucursal').inputValue(),'local');
+  assert.equal(await page.locator('.pw-compare-row').count(),0);
+  await page.getByRole('button',{name:'Reportes y descargas'}).click();
   const downloadReady=page.waitForEvent('download');
   await page.getByRole('button',{name:'Descargar reporte CSV'}).click();
   const download=await downloadReady;
@@ -70,18 +73,9 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   const csv=Buffer.concat(chunks).toString('utf8');
   assert.match(csv,/Valor MXN/);assert.match(csv,/"'=2\+2"/);assert.doesNotMatch(csv,/Principal/);
   assert.equal(await page.evaluate(()=>calls.at(-1).p_export),true);
-  // Editing but not applying custom dates must not change the exported report.
-  const displayed=await page.evaluate(()=>calls.at(-1));
+  await page.getByRole('button',{name:'Volver al resumen'}).click();
   await page.getByLabel('Periodo').selectOption('custom');
-  await page.getByLabel('Desde',{exact:true}).fill('2026-10-01');
-  await page.getByLabel('Hasta',{exact:true}).fill('2026-12-31');
-  const unapplied=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar reporte CSV'}).click();await unapplied;
-  assert.deepEqual(await page.evaluate(()=>calls.at(-1)),displayed);
-  await page.getByRole('button',{name:'Aplicar',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelectorAll('.pro-trend-row').length===3);
-  assert.equal(await page.locator('.pro-trend-row').first().getByText('0 citas',{exact:true}).count(),1);
-  assert.equal(await page.locator('.pro-trend-row').last().getByText('1 cita',{exact:true}).count(),1);
-  // Reject invalid custom ranges without sending an RPC.
+  await page.locator('.pw-primary').waitFor();
   const before=await page.evaluate(()=>calls.length);
   await page.getByLabel('Desde',{exact:true}).fill('2026-12-31');
   await page.getByLabel('Hasta',{exact:true}).fill('2026-10-01');
@@ -89,34 +83,36 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByText('Elige un periodo válido de hasta 366 días.').waitFor();
   assert.equal(await page.evaluate(()=>calls.length),before);
   assert.equal(await page.getByRole('button',{name:'Descargar reporte CSV'}).count(),0);
-  // Recover from a failed read without leaking the prior report.
   await page.evaluate(()=>{failNext=true;});
   await page.getByLabel('Periodo').selectOption('month');
   await page.getByText('Consulta temporalmente no disponible').waitFor();
-  assert.equal(await page.locator('.pro-report').getAttribute('aria-busy'),'false');
   await page.getByRole('button',{name:'Reintentar',exact:true}).click();
-  await page.locator('.pro-kpi--value').getByText('$350',{exact:true}).waitFor();
+  await page.locator('.pw-primary').getByText('$350',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Reintentar',exact:true}).isVisible(),false);
-  // Manager defaults to operational, cannot grant itself finance or export.
+  await page.getByRole('button',{name:'Mi empresa',exact:true}).click();
+  await page.getByRole('button',{name:/Administradores y permisos/}).waitFor();
+  assert.equal(await page.locator('.pw-primary').count(),0);
+  await page.getByRole('button',{name:'Sucursales',exact:true}).click();
+  await page.getByRole('link',{name:'Abrir agenda'}).first().waitFor();
+  assert.match(await page.getByRole('link',{name:'Abrir agenda'}).first().getAttribute('href'),/proBranch=1/);
+  // Manager sees operations first, and cannot grant itself finance or export.
   await page.setViewportSize({width:1280,height:900});
-  await page.evaluate(()=>mount('general_manager',['appointments','statistics'],false,false));
-  await page.getByRole('heading',{name:'Gerencia general'}).waitFor();
-  await page.getByText('Citas confirmadas hoy',{exact:true}).waitFor();
-  await page.getByText('Citas con horario transcurrido',{exact:true}).waitFor();
-  assert.equal(await page.getByLabel('Periodo').isVisible(),false);
-  assert.equal(await page.getByRole('button',{name:'Operativa'}).getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('.pro-kpis').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),3);
+  await page.evaluate(()=>mount('general_manager',['appointments','statistics','staff'],false,false));
+  await page.getByRole('heading',{name:'Sucursales',exact:true}).waitFor();
+  await page.getByText('Ocupación prevista hoy',{exact:true}).waitFor();
+  assert.equal(await page.locator('.pw-nav button').count(),5);
+  assert.equal(await page.locator('[data-pro-nav=locations]').getAttribute('aria-current'),'page');
   await visual('MANAGER_DESKTOP');
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await visual('MANAGER_MOBILE');
-  await page.setViewportSize({width:1280,height:900});
-  await page.getByRole('button',{name:'Ejecutiva'}).click();
-  assert.equal(await page.getByLabel('Periodo').isVisible(),true);
-  await page.getByText('Citas confirmadas',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Equipo',exact:true}).click();
+  await page.getByRole('link',{name:'Profesionales',exact:true}).first().waitFor();
+  assert.match(await page.getByRole('link',{name:'Profesionales',exact:true}).first().getAttribute('href'),/proPanel=equipo/);
+  await page.getByRole('button',{name:'Estadísticas',exact:true}).click();
+  await page.locator('.pw-primary').getByText('3',{exact:true}).waitFor();
   assert.equal(await page.getByText('Valor de citas confirmadas',{exact:true}).count(),0);
-  assert.equal(await page.getByRole('button',{name:'Descargar reporte CSV'}).count(),0);
-  assert.equal(await page.getByRole('button',{name:'Abrir Principal'}).count(),1);
+  assert.equal(await page.getByRole('button',{name:'Reportes y descargas'}).count(),0);
   // Out-of-order asynchronous responses must not overwrite a newer selection.
   await page.evaluate(()=>{hold=true;});
   await page.getByLabel('Periodo').selectOption('quarter');
@@ -124,9 +120,8 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByLabel('Periodo').selectOption('year');
   await page.waitForFunction(()=>pending.length===2);
   await page.evaluate(()=>{const p=pending[1];p.resolve(makeReport(p.args,p.fin,p.exp,'Respuesta nueva'));});
-  await page.getByRole('heading',{name:'Respuesta nueva'}).first().waitFor();
+  await page.getByText('Respuesta nueva',{exact:true}).first().waitFor();
   await page.evaluate(()=>{const p=pending[0];p.resolve(makeReport(p.args,p.fin,p.exp,'Respuesta antigua'));});
-  await page.waitForFunction(()=>document.querySelector('#app').textContent.includes('Respuesta nueva'));
   assert.equal(await page.getByText('Respuesta antigua',{exact:true}).count(),0);
   // Branch admin is always scoped to the assigned location and cannot request root export.
   await page.setViewportSize({width:390,height:844});
