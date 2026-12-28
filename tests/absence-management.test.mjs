@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {absenceUrgency} from '../app/js/absence-management.js';
+import {renderAppointmentUpdate} from '../supabase/functions/_shared/appointment-update-email.mjs';
+import {normalizeNotifications,notificationPanel} from '../app/js/agenda-notifications.js';
+const code='ABCD2345EFGH',token='a'.repeat(64),id='00000000-0000-4000-8000-000000000001';
+const payload={business_name:'Atlas <script>',staff_name:'Luis',service_name:'Corte',date:'2026-12-28',start_min:600,price:250,reference:'ABC234',client_name:'Cliente <img>',code,token};
+test('urgency is based on the original appointment in Mexico City',()=>{
+ assert.equal(absenceUrgency({date:'2026-12-28',start_min:600},{date:'2026-12-28',minute:570}),'attention');
+ assert.equal(absenceUrgency({date:'2026-12-28',start_min:600},{date:'2026-12-28',minute:571}),'urgent');
+ assert.equal(absenceUrgency({date:'2026-12-29',start_min:600},{date:'2026-12-28',minute:600}),'normal');
+});
+test('proposal has only capability link, escaped names and latest availability warning',()=>{
+ const mail=renderAppointmentUpdate('proposal',{...payload,options:[{...payload,day:'2026-12-28'}]},'https://temporu.com');
+ assert.match(mail.html,new RegExp('/cita.html#ausencia='+token));
+ assert.doesNotMatch(mail.html,/<script>|<img>|codigo=/);
+ assert.match(mail.html,/Los horarios no están apartados/);
+ assert.throws(()=>renderAppointmentUpdate('proposal',{...payload,token:'bad'},'https://temporu.com'));
+});
+test('every real change and cancellation shows original reference and before/after',()=>{
+ for(const kind of ['change','cancelled']){
+  const mail=renderAppointmentUpdate(kind,{...payload,before:{...payload,staff_name:'Carlos'}},'https://temporu.com');
+  assert.match(mail.html,/Carlos/);assert.match(mail.html,/Luis/);assert.match(mail.html,/ABC234/);
+  assert.match(mail.text,/Anterior:/);assert.match(mail.html,/codigo=ABCD2345EFGH/);
+ }
+});
+test('absence notices are separate from regular appointments and escaped',()=>{
+ const items=[{id,kind:'absence',title:'Ausencia',body:'Carlos <x>',is_read:false},{id,kind:'absence_accepted',is_read:false},{id,kind:'absence_response',is_read:false}];
+ const feed=normalizeNotifications({unread:3,items});assert.equal(feed.items.length,3);
+ const html=notificationPanel(feed,{showAlert:true,global:true});assert.match(html,/Cliente aceptó el cambio/);assert.match(html,/Cliente solicita otra alternativa/);assert.match(html,/Carlos &lt;x&gt;/);
+});

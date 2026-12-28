@@ -1,5 +1,5 @@
-import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=293e884d77';
-import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=fe617b63cb';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=be61685800';
+import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=ecd1a0a3a3';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProLocations} from './pro-locations.js?v=6da6a02bdd';
 import {ic,ICONS} from '../icons.js?v=9435651878';
@@ -74,6 +74,7 @@ export function mountProWorkspace(root,data,inputScope){
  const rowAllowed=(r,k)=>owner||(r.permissions||[]).includes(k);
  const tabs=owner?ownerTabs:managerTabs;
  const requested=new URL(location.href).searchParams.get('proTab');
+ let absenceFocus=null;
  let tab=tabs.some(x=>x[0]===requested)?requested:owner?'statistics':'locations';
  let local=null,period=owner?'month':'week',custom=range(period),subpage=null,seq=0,lastReport=null,lastQuery='',reuseReport=false,alertRows=null,alertRequest=null,alertsLoadedAt=0,parents=[],restore=null;
  const alertView={};
@@ -88,7 +89,7 @@ export function mountProWorkspace(root,data,inputScope){
  const nav=node('nav',null,'ownernav pw-nav');nav.setAttribute('aria-label','Navegación Temporu Pro');nav.style.gridTemplateColumns='repeat('+tabs.length+',minmax(0,1fr))';shell.append(page,nav);
  const navItems=new Map();
  for(const [id,label,glyph] of tabs){const b=action(label,()=>navigate(id),'',glyph);b.dataset.proNav=id;navItems.set(id,b);nav.append(b);}
- const notifications=createAgendaNotifications({data:{team:{notificationFeed:data.proNotificationFeed?()=>data.proNotificationFeed(brand):undefined,notificationAck:(_,ids)=>data.proNotificationAck(brand,ids)}},bid:brand,root:shell,global:true,canRead:()=>shell.isConnected,onAlert:id=>{alertView.selected=id;navigate('alerts');}});
+ const notifications=createAgendaNotifications({data:{team:{notificationFeed:data.proNotificationFeed?()=>data.proNotificationFeed(brand):undefined,notificationAck:(_,ids)=>data.proNotificationAck(brand,ids)}},bid:brand,root:shell,global:true,canRead:()=>shell.isConnected,onAlert:(id,kind)=>{if(kind==='absence'){absenceFocus=id;alertView.selected=null;}else alertView.selected=id;navigate('alerts');}});
  bell.onclick=()=>notifications.show();
  function updateBadge(list){const b=navItems.get('alerts');b.querySelector('.pw-alert-badge')?.remove();const count=alertPendingCount(list);if(count){const badge=node('span',count>99?'99+':String(count),'pw-alert-badge');badge.setAttribute('aria-label',count+' alertas pendientes');b.append(badge);}}
  function loadAlerts(fresh=false){if(alertRequest)return alertRequest;if(!fresh&&alertRows)return Promise.resolve(alertRows);alertRequest=data.proAlertList(brand).then(list=>{alertRows=list;alertsLoadedAt=Date.now();if(shell.isConnected){updateBadge(list);void notifications.refresh();}return list;}).finally(()=>{alertRequest=null;});return alertRequest;}
@@ -198,10 +199,16 @@ export function mountProWorkspace(root,data,inputScope){
   const request=++seq;updateNav();heading.textContent=tab==='statistics'?(local?'Estadísticas de sucursal':subpage?'Estadísticas':owner?'Resumen ejecutivo':'Rendimiento operativo'):tabs.find(x=>x[0]===tab)?.[1]||'Temporu Pro';pad.replaceChildren();shell.classList.toggle('pw-branch-view',tab==='statistics'&&!!local);shell.classList.toggle('pw-detail-view',!!subpage);breadcrumbs();
   if(tab==='company'){company();restorePosition();return;}if(tab==='management'){management();restorePosition();return;}
   if(tab==='statistics'){filterBar();if(local&&!subpage)renderDetailContext(pad,scope.find(x=>x.local_id===local)?.local_name||'Sucursal','Detalle de sucursal · '+(owner?'Vista del dueño':'Vista del gerente general'),owner?'pro-building':'pro-network');}
-  if(!allowed('statistics')){if(tab==='locations')locations(null);else if(tab==='team')team(null);else empty(pad,'No tienes autorización para consultar estadísticas.');return;}
+  if(!allowed('statistics')&&tab!=='alerts'){if(tab==='locations')locations(null);else if(tab==='team')team(null);else empty(pad,'No tienes autorización para consultar estadísticas.');return;}
   if(tab==='alerts'&&data.proAlertList){
     const status=node('p','Cargando alertas…','pw-date');status.setAttribute('role','status');pad.append(status);
-    try{const list=await loadAlerts(alertRows!==null&&Date.now()-alertsLoadedAt>60000);if(request!==seq||!shell.isConnected)return;status.remove();
+    try{
+      const [list,absenceRows]=await Promise.all([allowed('statistics')?loadAlerts(alertRows!==null&&Date.now()-alertsLoadedAt>60000):Promise.resolve([]),data.proAbsenceOverview?data.proAbsenceOverview(brand):Promise.resolve([])]);
+      if(request!==seq||!shell.isConnected)return;status.remove();
+      if(absenceRows.length){const section=node('section',null,'pw-absence-section');section.append(node('h2','Ausencias de profesionales','pw-absence-title'));
+       for(const a of absenceRows){const card=node('div',null,'hcard pw-absence-card'+(absenceFocus===a.id?' focused':''));const title=node('div',null,'pw-alert-top');title.append(node('strong',a.staff_name+' · '+a.local_name),node('span',a.closed?'Finalizada':a.urgent>0?'Urgente':'En seguimiento','pw-date'));card.append(title,node('p',a.done+' de '+a.total+' citas finalizadas','sub'));const meterBar=meter(a.total?100*a.done/a.total:100,'Citas finalizadas');card.append(meterBar);const row=scope.find(r=>r.local_id===a.local_id);if(row&&rowAllowed(row,'appointments'))card.append(link('Gestionar ausencia',scopedLink(brand,row,owner)+'&absenceCase='+encodeURIComponent(a.id),'calendar-x'));section.append(card);}
+       pad.append(section);if(absenceFocus){const focused=section.querySelector('.focused');requestAnimationFrame(()=>focused?.scrollIntoView({block:'nearest'}));absenceFocus=null;}}
+      if(!allowed('statistics')){if(!absenceRows.length)empty(pad,'Sin ausencias en seguimiento.');return;}
       mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);void notifications.refresh();},view:alertView,onDetail:a=>{move('statistics',{metric:['value_drop','value_growth'].includes(a.rule)?'value':a.rule==='cancel_rate'?'cancelled':['capacity','low_capacity'].includes(a.rule)?'occupancy':'confirmed'},{drill:true,branch:a.local_id,newPeriod:['capacity','low_capacity'].includes(a.rule)?'today':'month'});}});restorePosition();
     }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudieron consultar alertas.';pad.append(action('Reintentar',render));}
     return;

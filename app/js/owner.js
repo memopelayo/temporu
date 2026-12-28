@@ -1,4 +1,5 @@
-import {applyProBrandLabel} from './team/pro-ui.js?v=fe617b63cb';
+import {openAbsenceManager} from './absence-management.js?v=09f2a845d4';
+import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree,
@@ -7,7 +8,7 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=b63f72003d';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=a123041458';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -36,7 +37,7 @@ import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=293e884d77';
+import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=be61685800';
 
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
@@ -238,6 +239,7 @@ function screenAgenda() {
     body = '<div class="hd-row"><div><div class="eyebrow">Semana</div><h1 class="h1" style="font-size:26px">' + monthLabel + '</h1></div>'
       + '<div class="datenav"><button type="button" data-shift="-7" aria-label="Semana anterior">' + ic('caret-left', 16) + '</button>'
       + '<button type="button" data-shift="7" aria-label="Semana siguiente">' + ic('caret-right', 16) + '</button></div></div>'
+      + (data.kind==='supabase'&&data.absenceList?'<button type="button" class="btn outline sm abs-entry" data-owner-absence>'+ic('calendar-x',18)+'Gestionar ausencias</button>':'')
       + view + filters + '<div class="week" style="margin-top:12px">' + cols.join('') + '</div>';
   } else {
     const blocks = (state.blocks || []).filter((b) => {
@@ -270,6 +272,7 @@ function screenAgenda() {
       + '<div class="stats"><div class="st dark"><div class="k">' + ic('coins', 14) + ' Estimado</div><div class="v">' + money(income) + '</div><div class="s">Citas del día</div></div>'
       + '<div class="st"><div class="k">' + ic('calendar-check', 14) + ' Citas</div><div class="v">' + live.length + '</div><div class="s">activas</div></div>'
       + '<div class="st staff-stat"><div class="k">' + ic('users', 14) + ' ' + esc(soloOne && people[0] ? people[0].name : v().staffMany) + '</div><div class="v">' + people.length + '</div><div class="s">' + (people.length === 1 ? 'activo' : 'activos') + '</div></div></div>'
+      + (data.kind==='supabase'&&data.absenceList?'<button type="button" class="btn outline sm abs-entry" data-owner-absence>'+ic('calendar-x',18)+'Gestionar ausencias</button>':'')
       + view + filters
       + (rows.length ? '<div class="tl" data-tour="appt-card" style="margin-top:12px">' + rows.map((r) => r.html).join('') + '</div>'
         : '<div class="empty with-mascot" data-testid="empty-day">' + mascotHtml(76, 'mascot-empty', 'poses/general-cafe-laptop.webp')
@@ -800,6 +803,7 @@ async function saveAppt() {
     ui.draft = created.id;
   }
   if (!await persist()) return;
+  if(d.id&&data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:state.business.id,appointment:d.id});
   if (createdCode) {
     const made = state.appointments.find((a) => a.code === createdCode)
       || state.appointments.find((a) => a.date === patch.date && a.start === patch.start && a.clientName === patch.clientName);
@@ -909,6 +913,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
   }
+  if(t.hasAttribute('data-owner-absence')&&data.absenceList){openAbsenceManager({data,bid:state.business.id,staff:activeStaff(state),canWrite:!ro(),onClose:()=>{void refreshAgenda();}});return;}
   if (t.hasAttribute('data-notifications-open')) { ownerNotifications?.show(); return; }
   if (t.hasAttribute('data-agenda-refresh')) { void refreshAgenda(true); return; }
   if (t.dataset.nav) { statsLoader.clear(); ui.screen = t.dataset.nav; render(); return; }
@@ -1163,6 +1168,7 @@ bindSheet(async (btn) => {
     a.status = 'cancelada';
     a.updatedAt = new Date().toISOString();
     if (!await persist()) return;
+    if(data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:state.business.id,appointment:a.id});
     toast('Cita cancelada. El horario quedó libre.');
     ui.screen = 'detail';
     ui.draft = a.id;
@@ -1288,7 +1294,8 @@ async function main() {
   render();
   void ownerNotifications.refresh();
   bindAgendaRefresh();
-  ensureTourHost().maybeAutoStart();
+  if(qs('absenceCase')&&data.absenceList){openAbsenceManager({data,bid:state.business.id,staff:activeStaff(state),canWrite:!ro(),initialCase:qs('absenceCase'),onClose:()=>{void refreshAgenda();}});}
+  else ensureTourHost().maybeAutoStart();
 }
 
 function agendaRefreshContext() {

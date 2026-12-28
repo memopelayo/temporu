@@ -1,3 +1,4 @@
+import {mountAbsenceOffer} from './absence-management.js?v=09f2a845d4';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
@@ -549,6 +550,7 @@ function bootBook() {
 }
 
 document.getElementById('app').addEventListener('click', (e) => {
+  if (page === 'cita' && location.hash.startsWith('#ausencia=')) return;
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
   if (appointmentBusy) { e.preventDefault(); return; }
@@ -634,6 +636,8 @@ async function main() {
 
 async function openPage() {
   if (page === 'cita') {
+    const offerToken=new URLSearchParams(location.hash.slice(1)).get('ausencia');
+    if(offerToken&&data.absencePublicOffer){mountAbsenceOffer(data,offerToken,document.getElementById('app'));return;}
     const code = (qs('codigo') || '').trim().toUpperCase();
     if (!code) { missing('Falta la liga de la cita.'); return; }
     if(data.kind==='supabase'&&!codeOk(code)){missing('Esta referencia no permite abrir la cita. Pide al negocio una liga personal actualizada.');return;}

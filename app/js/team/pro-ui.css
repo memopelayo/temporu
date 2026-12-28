@@ -341,3 +341,8 @@ body.pro-role-owner .brandbar .pw-brand-wordmark { clip-path:inset(0 0 0 34%);fi
 .pw-notice-detail {margin-top:8px;}
 .pro-dashboard .pro-heading .pro-identity {flex:1 1 150px;}
 .pro-dashboard .pro-heading .agenda-notifications {flex:none;}
+
+.pw-absence-section{display:grid;gap:10px;margin:0 0 22px;}
+.pw-absence-title{font-size:19px;font-weight:750;letter-spacing:-.025em;}
+.pw-absence-card{display:grid;gap:8px;padding:14px!important;}
+.pw-absence-card.focused{outline:2px solid var(--pw-accent);}

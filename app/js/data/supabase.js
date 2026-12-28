@@ -231,6 +231,7 @@ export function createSupabaseAdapter(config) {
     });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cambiar el horario.');
+    void sendAppointmentUpdate({code:input.code});
     return data;
   }
 
@@ -239,6 +240,7 @@ export function createSupabaseAdapter(config) {
     const { data, error } = await client.rpc('public_cancel', { p_code: code });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cancelar la cita.');
+    void sendAppointmentUpdate({code});
     return data;
   }
 
@@ -440,7 +442,25 @@ export function createSupabaseAdapter(config) {
     return data;
   }
 
+  async function sendAppointmentUpdate(input={}) {
+    try {
+      const client=await ensure();const r=await client.functions.invoke('appointment-updates',{body:input});
+      const parsed=await readFunction(r.data,r.error);
+      return parsed||{ok:false,reason:'pending'};
+    } catch {return {ok:false,reason:'pending'};}
+  }
   return {
+    sendAppointmentUpdate,
+    absenceList:bid=>proRpc('absence_list',{p_bid:bid}),
+    absenceRegister:args=>proRpc('absence_register',args),
+    absenceRelease:(bid,id)=>proRpc('absence_release',{p_bid:bid,p_case:id}),
+    absenceCandidates:(bid,item,day)=>proRpc('absence_candidates',{p_bid:bid,p_item:item,p_day:day}),
+    absenceOfferCreate:(bid,item,options,id)=>proRpc('absence_offer_create',{p_bid:bid,p_item:item,p_options:options,p_request:id}),
+    absenceManual:args=>proRpc('absence_manual',args),
+    absenceLatestToken:token=>proRpc('absence_latest_token',{p_token:token}),
+    absencePublicOffer:token=>proRpc('absence_public_offer',{p_token:token}),
+    absenceAccept:(token,id)=>proRpc('absence_accept',{p_token:token,p_option:id}),
+    absenceRequestOther:token=>proRpc('absence_request_other',{p_token:token}),
     proCommercialPreview: brand => proRpc('pro_commercial_preview',{p_brand:brand}),
     proCommercialApprove: (brand,fingerprint,accept) => proRpc('pro_commercial_approve',{p_brand:brand,p_fingerprint:fingerprint,p_accept:accept}),
     proCommercialApply: args => proRpc('pro_commercial_apply',args),
@@ -476,6 +496,7 @@ export function createSupabaseAdapter(config) {
     proRevokeAccess: (brand,user) => proRpc('pro_set_access',{p_brand:brand,p_user:user,p_local:null,p_seat:1,p_permissions:null}),
     proDashboard: args => proRpc('pro_dashboard', args),
     proAnalytics: ({p_export,...args}) => proRpc('pro_analytics', args),
+    proAbsenceOverview: brand => proRpc('pro_absence_overview',{p_brand:brand}),
     proNotificationFeed: brand => proRpc('pro_notification_feed',{p_brand:brand}),
     proNotificationAck: (brand,ids) => proRpc('pro_notification_ack',{p_brand:brand,p_ids:ids}),
     proAlertList: brand => proRpc('pro_alert_list',{p_brand:brand}),

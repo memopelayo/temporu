@@ -2,13 +2,13 @@ import {esc,longDate,hhmm,t12} from './util.js?v=4eeeb7f0e3';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {ic} from './icons.js?v=9435651878';
 
-const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu',alert:'Alerta operativa'};
-const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text',alert:'bell'};
+const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu',alert:'Alerta operativa',absence:'Ausencia de profesional',absence_accepted:'Cliente aceptó el cambio',absence_response:'Cliente solicita otra alternativa'};
+const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text',alert:'bell',absence:'calendar-x',absence_accepted:'checks',absence_response:'chat-circle-text'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function normalizeNotifications(value) {
   if(!value||!Number.isSafeInteger(Number(value.unread))||Number(value.unread)<0||!Array.isArray(value.items))throw Error('No se pudo consultar notificaciones');
-  const items=value.items.filter(row=>row&&uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean'&&(!['announcement','alert'].includes(row.kind)||(typeof row.title==='string'&&typeof row.body==='string')));
+  const items=value.items.filter(row=>row&&uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean'&&(!['announcement','alert','absence'].includes(row.kind)||(typeof row.title==='string'&&typeof row.body==='string')));
   return {unread:Number(value.unread),items};
 }
 export function notificationButton(unread=0) {
@@ -25,7 +25,7 @@ function eventDate(value){
   return new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(date);
 }
 function notificationRow(row,showAlert=false){
-  const announcement=row.kind==='announcement',alert=row.kind==='alert',message=announcement||alert;
+  const announcement=row.kind==='announcement',alert=row.kind==='alert'||row.kind==='absence',message=announcement||alert;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(row.appointment_date||'')?longDate(row.appointment_date):'';
   const timestamp=[date,time(row.start_min)].filter(Boolean).join(' · ');
   const detail=[row.client_name,row.service_name].filter(Boolean).join(' · ');
@@ -116,7 +116,7 @@ export function createAgendaNotifications({data,bid,root,canRead=()=>true,global
   document.getElementById('sheetbg')?.addEventListener('click',event=>{
     if(!opened())return;
     const button=event.target.closest('button');
-    if(button?.hasAttribute('data-notifications-alert')&&onAlert){const id=button.dataset.notificationsAlert;close();onAlert(id);return;}
+    if(button?.hasAttribute('data-notifications-alert')&&onAlert){const id=button.dataset.notificationsAlert;const kind=feed.items.find(x=>x.id===id)?.kind;close();onAlert(id,kind);return;}
     if(button?.hasAttribute('data-notifications-close'))close();
     if(button?.hasAttribute('data-notifications-retry'))void refresh();
     if(button?.hasAttribute('data-notifications-ack'))void ack();
