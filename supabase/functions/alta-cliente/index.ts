@@ -17,6 +17,7 @@ import {
   startDecision,
 } from '../_shared/alta-password.mjs';
 import { isolatedClientOptions, otpOk, verifySignupOtp } from '../_shared/alta-otp.mjs';
+import { sendDirectQaOtp, usesDirectQaOtp } from '../_shared/qa-direct-otp.mjs';
 import { requestRuntime, signupResendArgs, recoveryRedirectTo, authMailRecipientAllowed, combinedQaAllowlist } from '../_shared/temporu-runtime.mjs';
 
 Deno.serve(async (req) => {
@@ -114,7 +115,7 @@ async function start(admin, anon, masterId, email, runtime) {
     return confirmedReady(row.user_id, email, true);
   }
   if (decision.action === 'resend_confirm') {
-    return sendLink(anon, email, row.user_id, runtime);
+    return sendLink(admin, anon, masterId, email, row.user_id, runtime);
   }
 
   const created = await admin.auth.admin.createUser({
@@ -136,7 +137,7 @@ async function start(admin, anon, masterId, email, runtime) {
     await admin.auth.admin.deleteUser(userId);
     return json({ ok: false, message: 'No se pudo completar.' }, 500);
   }
-  return sendLink(anon, email, userId, runtime);
+  return sendLink(admin, anon, masterId, email, userId, runtime);
 }
 
 async function resend(admin, anon, masterId, email, runtime) {
@@ -158,10 +159,22 @@ async function resend(admin, anon, masterId, email, runtime) {
     if (sent.status !== 200) return sent;
     return confirmedReady(row.user_id, email, true);
   }
-  return sendLink(anon, email, row.user_id, runtime);
+  return sendLink(admin, anon, masterId, email, row.user_id, runtime);
 }
 
-async function sendLink(anon, email, userId, runtime) {
+async function sendLink(admin, anon, masterId, email, userId, runtime) {
+  if (usesDirectQaOtp(runtime)) {
+    const result = await sendDirectQaOtp({admin, runtime, email, userId, masterId, env:{
+      apiKey: Deno.env.get('BREVO_API_KEY') || '',
+      senderEmail: Deno.env.get('BREVO_SENDER_EMAIL') || '',
+      senderName: Deno.env.get('BREVO_SENDER_NAME') || 'Temporu',
+    }});
+    if (!result.ok) {
+      if (result.reason === 'rate_limit') return json({ok:false,message:'Espera dos minutos antes de pedir otro código.'},429);
+      return json({ok:false,message:'No pudimos enviar el código. Intenta más tarde.'},502);
+    }
+    return json({ok:true,pending:true,userId,email});
+  }
   const sent = await anon.auth.resend(signupResendArgs(runtime, email));
   if (sent.error) return json({ ok: false, message: authMessage(sent.error) }, 400);
   return json({ ok: true, pending: true, userId, email });
@@ -217,7 +230,7 @@ async function verify(admin, masterId, email, token, runtime) {
   const cfg = serverConfig();
   if (!cfg.url || !cfg.anonKey) return json({ ok: false, message: 'Falta la configuración del servidor.' }, 500);
   const isolated = createClient(cfg.url, cfg.anonKey, isolatedClientOptions());
-  const checked = await verifySignupOtp(isolated.auth, email, token);
+  const checked = await verifySignupOtp(isolated.auth, email, token, usesDirectQaOtp(runtime) ? 'email' : 'signup');
   if (!checked.ok) {
     if (checked.invalid) return json({ ok: false, message: checked.message }, 400);
     return json({ ok: false, message: otpAuthMessage(checked.error) }, 400);

@@ -23,14 +23,14 @@ export function isolatedClientOptions() {
   return { auth: { ...ISOLATED_OTP_AUTH } };
 }
 
-export async function verifySignupOtp(auth, email, token) {
+export async function verifySignupOtp(auth, email, token, type = 'signup') {
   const code = normalizeOtp(token);
   if (!otpOk(code)) {
     return { ok: false, invalid: true, message: 'Escribe los 6 dígitos del correo.' };
   }
   let result;
   try {
-    result = await auth.verifyOtp({ email, token: code, type: 'email' });
+    result = await auth.verifyOtp({ email, token: code, type: type === 'email' ? 'email' : 'signup' });
   } catch (error) {
     try { await auth.signOut({ scope: 'local' }); } catch (_) { /* isolated */ }
     return { ok: false, error };
