@@ -68,9 +68,9 @@ Deno.serve(async (req) => {
   if (loaded.error) return json({ ok: true, sent: false, reason: 'not_configured' });
 
   if (Deno.env.get('CITA_EMAIL_ENABLED') !== 'true' || !Deno.env.get('BREVO_API_KEY') || !Deno.env.get('BREVO_SENDER_EMAIL')) return json({ok:true,sent:false,reason:'not_configured'});
-  if (!deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')))) return json({ok:true,sent:false,reason:'qa_delivery_disabled'});
+  if (!deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, combinedQaAllowlist(combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')), Deno.env.get('QA_BOOKING_EMAIL_ALLOWLIST')))) return json({ok:true,sent:false,reason:'qa_delivery_disabled'});
   const env = {
-    CITA_EMAIL_ENABLED: deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA'))) ? 'true' : 'false',
+    CITA_EMAIL_ENABLED: deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, combinedQaAllowlist(combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')), Deno.env.get('QA_BOOKING_EMAIL_ALLOWLIST'))) ? 'true' : 'false',
     BREVO_API_KEY: Deno.env.get('BREVO_API_KEY') || '',
     BREVO_SENDER_EMAIL: Deno.env.get('BREVO_SENDER_EMAIL') || '',
     BREVO_SENDER_NAME: Deno.env.get('BREVO_SENDER_NAME') || '',

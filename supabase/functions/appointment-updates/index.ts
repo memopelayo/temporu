@@ -36,7 +36,7 @@ Deno.serve(async(req)=>{
   const claim=dispatch?await admin.rpc('appointment_mail_claim_dispatch',{p_dispatch:dispatch}):await admin.rpc('appointment_mail_claim',{p_code:code,p_token:token,p_appt:appointment});
   if(claim.error)return json({ok:false,reason:'queue_pending'});
   const row=claim.data;if(!row)break;
-  if(!deliveryAllowed(runtime,Deno.env.get('CITA_EMAIL_ENABLED'),row.recipient,combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'),Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')))){
+  if(!deliveryAllowed(runtime,Deno.env.get('CITA_EMAIL_ENABLED'),row.recipient,combinedQaAllowlist(combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'),Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')),Deno.env.get('QA_BOOKING_EMAIL_ALLOWLIST')))){
    // QA non-allowlisted destination must not send, retry or leak recipient.
    await admin.rpc('appointment_mail_finish',{p_id:row.id,p_state:'unknown',p_error:'qa_delivery_disabled'});
    return json({ok:false,reason:'qa_delivery_disabled'});
