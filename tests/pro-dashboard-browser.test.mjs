@@ -49,6 +49,10 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
     let alert=[{id:'alert-1',local_id:'brand',local_name:'Principal',rule:'cancel_rate',priority:'high',title:'Cancelaciones frecuentes',detail:'Ejemplo de seguimiento',status:'pending',is_current:true,assigned:false,first_seen:new Date().toISOString(),last_seen:new Date().toISOString(),history:[]}];
     data.proAlertList=async()=>alert;
     data.proAlertAction=async({p_action})=>{alert=alert.map(a=>({...a,status:p_action==='resolve'?'resolved':a.status,history:[{action:p_action,actor_role:role,at:new Date().toISOString()}]}));};
+    let preferences=[{rule:'low_capacity',category:'opportunity',title:'Espacios disponibles hoy',period:'Hoy',default_enabled:true,default_threshold:40,min_threshold:1,max_threshold:60,comparison:'al quedar por debajo de',description:'Minutos reservados / disponibles.',example:'120 de 600 equivale al 20%.',metric:'occupancy',enabled:true,threshold:40,priority:'auto',inherited:false},...(fin?[{rule:'value_growth',category:'achievement',title:'Crecimiento del valor reservado',period:'Mes a la fecha',default_enabled:false,default_threshold:20,min_threshold:1,max_threshold:300,comparison:'al crecer al menos',description:'Valor reservado.',example:'Crecimiento de 25%.',metric:'value',enabled:false,threshold:20,priority:'auto',inherited:false}]:[])];
+    window.prefWrites=[];
+    data.proAlertPreferences=async(brand,local)=>preferences.map(r=>({...r,inherited:!!local}));
+    data.proSaveAlertPreferences=async args=>{prefWrites.push(args);preferences=preferences.map(r=>({...r,...args.p_rules.find(p=>p.rule===r.rule)}));return preferences;};
     data.proListAccess=async()=>[];
     mountProDashboard(root,data,scope);
    };
@@ -139,6 +143,21 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByRole('link',{name:'Gestionar sucursal'}).first().waitFor();
   assert.match(await page.getByRole('link',{name:'Gestionar sucursal'}).first().getAttribute('href'),/proBranch=1/);
   await page.locator('[data-pro-nav=alerts]').click();
+  await page.getByRole('button',{name:'Configurar',exact:true}).click();
+  await page.getByRole('heading',{name:'Mis alertas'}).waitFor();
+  await page.getByLabel('Umbral de Espacios disponibles hoy',{exact:true}).fill('35');
+  await page.getByLabel('Prioridad de Espacios disponibles hoy',{exact:true}).selectOption('high');
+  await page.getByRole('button',{name:'Guardar configuración'}).click();
+  await page.getByText('Configuración guardada.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>prefWrites[0].p_rules.find(r=>r.rule==='low_capacity').threshold),35);
+  await page.getByLabel('Configurar sucursal',{exact:true}).selectOption('local');
+  await page.getByLabel('Usar regla general de Espacios disponibles hoy',{exact:true}).uncheck();
+  await page.getByLabel('Umbral de Espacios disponibles hoy',{exact:true}).fill('30');
+  await page.getByRole('button',{name:'Guardar configuración'}).click();
+  await page.waitForFunction(()=>prefWrites.length===2);
+  assert.equal(await page.evaluate(()=>prefWrites[1].p_local),'local');
+  await page.getByText('Configuración guardada.',{exact:true}).waitFor();
+  await page.locator('.pa-back').first().click();
   await page.getByRole('button',{name:/Cancelaciones frecuentes/}).click();
   await page.getByRole('button',{name:'Marcar como resuelta'}).click();
   await page.getByRole('button',{name:'Historial',exact:true}).click();
@@ -169,6 +188,14 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.locator('.pa-back').first().click();
   await page.getByRole('heading',{name:'Citas confirmadas',exact:true}).waitFor();
   await page.locator('.pa-back').first().click();
+  await page.locator('.pw-primary').waitFor();
+  await page.locator('[data-pro-nav=alerts]').click();
+  await page.getByRole('button',{name:'Configurar',exact:true}).click();
+  await page.getByRole('heading',{name:'Mis alertas'}).waitFor();
+  await page.getByLabel('Activar Espacios disponibles hoy',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Crecimiento del valor reservado',{exact:true}).count(),0);
+  await page.locator('.pa-back').first().click();
+  await page.getByRole('button',{name:'Estadísticas',exact:true}).click();
   await page.locator('.pw-primary').waitFor();
   // Out-of-order asynchronous responses must not overwrite a newer selection.
   await page.evaluate(()=>{hold=true;});

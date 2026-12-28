@@ -1,9 +1,9 @@
-import {applyProUI} from './pro-ui.js?v=20261227pro4';
+import {applyProUI} from './pro-ui.js?v=20261227pro5';
 import {mountProAccess} from './pro-access.js';
 import {mountProLocations} from './pro-locations.js?v=20261227pro3';
 import {ic,ICONS} from '../icons.js';
 import {renderDimensionCards,renderMetricDetail,renderEntityDetail,renderInsights,renderDetailNav,renderDetailContext,metricTitle} from './pro-analysis-ui.js?v=20261227pro4';
-import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=20261227pro4';
+import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=20261227pro5';
 
 // Pro uses the existing Temporu shell, buttons, type and icon masks. New glyphs
 // are distinct outlines for the two global roles, not changes to Solo/Team.
@@ -197,7 +197,7 @@ export function mountProWorkspace(root,data,inputScope){
   if(tab==='alerts'&&data.proAlertList){
     const status=node('p','Cargando alertas…','pw-date');status.setAttribute('role','status');pad.append(status);
     try{const list=await loadAlerts(alertRows!==null&&Date.now()-alertsLoadedAt>60000);if(request!==seq||!shell.isConnected)return;status.remove();
-      mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);},view:alertView,onDetail:a=>{move('statistics',{metric:a.rule==='value_drop'?'value':a.rule==='cancel_rate'?'cancelled':a.rule==='capacity'?'occupancy':'confirmed'},{drill:true,branch:a.local_id,newPeriod:a.rule==='capacity'?'today':'month'});}});restorePosition();
+      mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);},view:alertView,onDetail:a=>{move('statistics',{metric:['value_drop','value_growth'].includes(a.rule)?'value':a.rule==='cancel_rate'?'cancelled':['capacity','low_capacity'].includes(a.rule)?'occupancy':'confirmed'},{drill:true,branch:a.local_id,newPeriod:['capacity','low_capacity'].includes(a.rule)?'today':'month'});}});restorePosition();
     }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudieron consultar alertas.';pad.append(action('Reintentar',render));}
     return;
   }

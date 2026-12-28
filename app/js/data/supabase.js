@@ -459,6 +459,8 @@ export function createSupabaseAdapter(config) {
     proAnalytics: ({p_export,...args}) => proRpc('pro_analytics', args),
     proAlertList: brand => proRpc('pro_alert_list',{p_brand:brand}),
     proAlertCount: brand => proRpc('pro_alert_count',{p_brand:brand}),
+    proAlertPreferences: (brand,local=null) => proRpc('pro_alert_preferences',{p_brand:brand,p_local:local}),
+    proSaveAlertPreferences: args => proRpc('pro_save_alert_preferences',args),
     proAlertAction: args => proRpc('pro_alert_action',args),
     proLocations: brand => proRpc('pro_locations', { p_brand: brand }),
     proCreateLocation: args => proRpc('pro_create_location', args),

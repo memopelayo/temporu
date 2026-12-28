@@ -302,3 +302,28 @@ body.pro-role-owner .brandbar .pw-brand-wordmark { clip-path:inset(0 0 0 34%);fi
 .pro-workspace .pa-entity-card:focus-visible,.pro-workspace .pa-back:focus-visible,.pro-workspace .pa-crumb:focus-visible { outline:2px solid var(--pw-ink);outline-offset:2px; }
 @media(min-width:600px){.pro-workspace .pa-ranking {grid-template-columns:repeat(2,minmax(0,1fr));}.pro-workspace .pa-breadcrumb {font-size:13px;}}
 .pro-workspace .pa-branch-rank { grid-template-columns:minmax(65px,1fr) minmax(36px,1fr) auto 14px;text-align:left;width:100%;min-height:40px; }
+/* Personal rules: short list and progressive explanations; no extra dashboard tab. */
+.pro-workspace .pa-alert-heading { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+.pro-workspace .pa-alert-heading>div { min-width:0; }
+.pro-workspace .pa-alert-heading>.btn { flex:none; }
+.pro-workspace .pw-priority.opportunity { background:#E3EEF7;color:#285776; }
+.pro-workspace .pw-priority.achievement { background:#E3EEE4;color:#326444; }
+.pro-workspace .pa-alert-guidance { border-left:3px solid var(--pw-accent);padding:5px 9px;font-size:13px;line-height:1.45; }
+.pro-workspace .pa-alert-help { display:grid;gap:10px;margin:0; }
+.pro-workspace .pa-alert-help summary,.pro-workspace .pa-pref-example summary { cursor:pointer;font-weight:600;font-size:13px;color:var(--pw-ink); }
+.pro-workspace .pa-alert-help[open]>*+*,.pro-workspace .pa-pref-example[open]>*+* { margin-top:8px; }
+.pro-workspace .pa-help-row { border-top:1px solid var(--line);padding-top:8px;font-size:13px; }
+.pro-workspace .pa-pref-form,.pro-workspace .pa-pref-group,.pro-workspace .pa-pref-area { display:grid;gap:10px;min-width:0; }
+.pro-workspace .pa-pref-group h3 { font-size:16px;margin:7px 0 0; }
+.pro-workspace .pa-pref-card { margin:0;padding:12px;display:grid;gap:10px;min-width:0; }
+.pro-workspace .pa-pref-title { display:flex;align-items:center;gap:8px; }
+.pro-workspace .pa-pref-title>div { flex:1;min-width:0;display:grid;gap:2px;font-size:14px; }
+.pro-workspace .pa-pref-title>.ic { color:var(--pw-ink);flex:none; }
+.pro-workspace .pa-pref-field { display:grid;gap:5px;font-size:12px;color:var(--muted);min-width:0; }
+.pro-workspace .pa-pref-field select,.pro-workspace .pa-pref-field input[type=number] { min-height:40px;min-width:0;width:100%;font-size:14px; }
+.pro-workspace .pa-pref-toggle,.pro-workspace .pa-pref-inherit { display:flex;align-items:center;gap:7px; }
+.pro-workspace .pa-pref-toggle { flex-direction:column-reverse;gap:2px;font-size:10px; }
+.pro-workspace .pa-pref-toggle input,.pro-workspace .pa-pref-inherit input { accent-color:var(--pw-ink);width:21px;height:21px;flex:none; }
+.pro-workspace .pa-pref-fields { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px; }
+.pro-workspace .pa-pref-example { border-top:1px solid var(--line);padding-top:8px; }
+.pro-workspace .pa-pref-card .sub,.pro-workspace .pa-alert-help .sub { font-size:12px;line-height:1.5; }

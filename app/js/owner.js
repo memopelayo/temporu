@@ -4,14 +4,14 @@ import {
 } from './availability.js';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
 import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js?v=20261227pro3';
+import { createData } from './data/index.js?v=20261227pro5';
 import { chooseMembership, memberships } from './team/access.js';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261227pro3';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro4';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro5';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js';
 import { mountProLocations } from './team/pro-locations.js';
 import { mountCommercialOwner } from './team/pro-commercial.js';
