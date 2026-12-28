@@ -7,10 +7,10 @@
 import {
   authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
-} from './map.js?v=e97f2cf2c3';
-import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=e9ac4a870d';
+} from './map.js?v=9635d3b3b8';
+import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=900aed9688';
 import { normalizeBookingOrigin } from '../booking-origin.js?v=beee3d9696';
-import { createTeamAccess } from '../team/connection.js?v=90f2bdc080';
+import { createTeamAccess } from '../team/connection.js?v=ad207c4d3e';
 import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js?v=0e4ed20c92';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
@@ -169,6 +169,7 @@ export function createSupabaseAdapter(config) {
   async function bookPublic(input) {
     const client = await ensure();
     const email = cleanBookingEmail(input && input.email);
+    if (!email || email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("El correo electrónico válido es obligatorio para reservar.");
     const args = {
       p_slug: input.slug,
       p_service_id: input.serviceId,
@@ -189,26 +190,10 @@ export function createSupabaseAdapter(config) {
       }
       if(attributed.error.code!=='PGRST202')throw fail(attributed.error);
     }
-    // Sin correo no se manda p_email: la función que ya está en línea no lo conoce.
-    if (!email) {
-      const { data, error } = await client.rpc('public_book', args);
-      if (error) throw fail(error);
-      if (!data) throw new Error('No se pudo apartar ese horario.');
-      return data;
-    }
-    const first = await client.rpc('public_book', Object.assign({ p_email: email }, args));
-    if (!first.error) {
-      if (!first.data) throw new Error('No se pudo apartar ese horario.');
-      return first.data;
-    }
-    // La migración del correo todavía no está en la base. La cita se aparta igual.
-    const raw = [first.error.message, first.error.details, first.error.hint, first.error.code].join(' ');
-    if (!/could not find the function|schema cache|PGRST202/i.test(raw)) throw fail(first.error);
-    const again = await client.rpc('public_book', args);
-    if (again.error) throw fail(again.error);
-    if (!again.data) throw new Error('No se pudo apartar ese horario.');
-    again.data.emailDropped = true;
-    return again.data;
+    const result = await client.rpc('public_book', {...args,p_email:email});
+    if (result.error) throw fail(result.error);
+    if (!result.data) throw new Error('No se pudo apartar ese horario.');
+    return result.data;
   }
 
   async function sendCitaConfirmacion(code) {

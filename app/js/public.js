@@ -247,9 +247,9 @@ function renderDatos() {
     + '<input id="c-name" data-testid="client-name" autocomplete="name" placeholder="Nombre y apellido"></div></div>'
     + '<div class="f" data-phone-field><p class="err field-err" id="phone-err" hidden></p><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp" id="phone-wrap"><span class="pre">+52</span>'
     + '<input id="c-phone" data-testid="client-phone" inputmode="numeric" autocomplete="tel" placeholder="222 000 0000"></div></div>'
-    + '<div class="f"><label for="c-email">Tu correo <span class="opt">opcional</span></label><div class="inp">' + ic('paper-plane-right', 18)
-    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación"></div>'
-    + '<p class="helper"><span>Si el correo está disponible, te enviaremos la confirmación. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
+    + '<div class="f"><label for="c-email">Tu correo electrónico</label><div class="inp">' + ic('paper-plane-right', 18)
+    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación" required></div>'
+    + '<p class="helper"><span>Te enviaremos la confirmación y cualquier cambio de tu cita a este correo.</span></p></div></div>'
     + '<p class="err" id="err" hidden></p>'
     + '<p class="note">' + ic('lock-simple', 16) + '<span>El negocio podrá contactarte en tu WhatsApp. No se envían recordatorios automáticos por WhatsApp.</span></p>'
     + '</div></div>'
@@ -349,7 +349,7 @@ async function confirmBooking() {
   if (!name) { showErr('Escribe tu nombre para apartar la cita.'); return; }
   if (!phoneOk(phone)) { showPhoneErr('Faltan números: el WhatsApp lleva 10 dígitos.'); return; }
   showPhoneErr('');
-  if (email == null) { showErr('Revisa tu correo: tiene que verse como nombre@correo.com.'); return; }
+  if (!email) { showErr('Revisa tu correo: tiene que verse como nombre@correo.com.'); return; }
   if (data.kind === 'supabase') {
     await confirmBookingRemote(name, phone, email);
     return;

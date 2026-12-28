@@ -1,5 +1,5 @@
 import {createMfaAccess} from './mfa.js?v=cf2e346f0d';
-import {logoUrl} from '../data/map.js?v=e97f2cf2c3';
+import {logoUrl} from '../data/map.js?v=9635d3b3b8';
 import {knownLogoPath,uploadSpec} from './brand-media.js?v=7adf3f81ea';
 // Pass the one existing lazy client factory. No new Supabase client/session.
 export function createTeamAccess(ensure,baseUrl=null) {
@@ -61,7 +61,7 @@ export function createTeamAccess(ensure,baseUrl=null) {
     saveStaff:({bid,id=null,expected=null,name,role='',color=null})=>rpc('team_admin_save_staff',{p_bid:bid,p_id:id,p_expected:expected,p_name:name,p_role:role,p_color:color}),
     staffActive:({bid,id,expected,active})=>rpc('team_admin_staff_active',{p_bid:bid,p_id:id,p_expected:expected,p_active:active}),
     saveClient:({bid,id=null,expected=null,name,phone='',freq=null})=>rpc('team_admin_save_client',{p_bid:bid,p_id:id,p_expected:expected,p_name:name,p_phone:phone,p_freq:freq}),
-    book:({bid,requestId,clientId=null,name,phone,serviceId,staffId,date,startMin,source='local'})=>rpc('team_admin_book',{p_bid:bid,p_request:requestId,p_client:clientId,p_name:name,p_phone:phone,p_service:serviceId,p_staff:staffId,p_date:date,p_start:startMin,p_source:source}),
+    book:({bid,requestId,clientId=null,name,phone,email,serviceId,staffId,date,startMin,source='local'})=>rpc('team_admin_book_contact',{p_bid:bid,p_request:requestId,p_client:clientId,p_name:name,p_phone:phone,p_email:email||null,p_service:serviceId,p_staff:staffId,p_date:date,p_start:startMin,p_source:source}),
     reschedule:({bid,id,expected,staffId,date,startMin})=>rpc('team_admin_reschedule',{p_bid:bid,p_id:id,p_expected:expected,p_staff:staffId,p_date:date,p_start:startMin}),
     cancel:(bid,id,expected)=>rpc('team_admin_cancel',{p_bid:bid,p_appointment:id,p_expected_updated_at:expected})
   });

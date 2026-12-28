@@ -8,7 +8,7 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=a123041458';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=a3345108e0';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -289,6 +289,7 @@ function readForm() {
   if (!n) return;
   d.clientName = n.value;
   d.whatsapp = document.getElementById('c-phone').value;
+  d.clientEmail = document.getElementById('c-email')?.value || '';
   d.notes = document.getElementById('c-notes').value;
 }
 
@@ -317,6 +318,7 @@ function screenForm() {
     + '<div class="form"><div class="f"><label for="c-pick">' + esc(v().clientOne) + '</label><div class="inp"><select id="c-pick">' + opts + '</select></div></div>'
     + '<div class="f2"><div class="f"><label for="c-name">Nombre</label><div class="inp"><input id="c-name" data-testid="appt-name" value="' + esc(d.clientName) + '" placeholder="Nombre"></div></div>'
     + '<div class="f"><label for="c-phone"><i>WhatsApp</i></label><div class="inp"><input id="c-phone" data-testid="appt-phone" inputmode="numeric" value="' + esc(d.whatsapp) + '" placeholder="10 dígitos"></div></div></div>'
+    + '<div class="f"><label for="c-email">Correo electrónico</label><div class="inp"><input id="c-email" type="email" autocomplete="email" value="' + esc(d.clientEmail || '') + '" placeholder="nombre@correo.com"></div></div>'
     + '<div class="f"><label for="c-notes">Notas</label><div class="inp"><input id="c-notes" value="' + esc(d.notes || '') + '" placeholder="Opcional"></div></div></div>'
     + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
     + '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="chips">' + staffBtns + '</div>'
@@ -383,7 +385,7 @@ function screenWalk() {
     + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
     + preview
     + '<div class="form"><div class="f"><label for="wi-name">Nombre</label><div class="inp"><input id="wi-name" data-testid="walkin-name" value="' + esc(w.name) + '" placeholder="Nombre"></div></div>'
-    + '<div class="f"><label for="wi-phone"><i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span><input id="wi-phone" data-testid="walkin-phone" inputmode="numeric" value="' + esc(w.phone) + '" placeholder="222 000 0000"></div></div></div>'
+    + '<div class="f"><label for="wi-phone"><i>WhatsApp</i> (opcional)</label><div class="inp"><span class="pre">+52</span><input id="wi-phone" data-testid="walkin-phone" inputmode="numeric" value="' + esc(w.phone) + '" placeholder="222 000 0000"></div></div><div class="f"><label for="wi-email">Correo (opcional)</label><div class="inp"><input type="email" id="wi-email" value="' + esc(w.email||'') + '" placeholder="nombre@correo.com"></div></div></div>'
     + '<p class="err" id="err" hidden></p></div>', { sub: v().walkInTitle, action, tab: 'agenda' });
 }
 
@@ -726,7 +728,7 @@ function openNew() {
   const staff = activeStaff(state)[0];
   if (!svc || !staff) { toast('Primero agrega un servicio y una persona en Ajustes.'); return; }
   ui.draft = {
-    id: null, clientId: '', clientName: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
+    id: null, clientId: '', clientName: '', clientEmail: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
     date: ui.date < todayISO() ? todayISO() : ui.date, start: '', notes: '', durationMin: svc.durationMin, price: svc.price, serviceName: svc.name,
   };
   ui.back = 'agenda';
@@ -738,7 +740,7 @@ function openEdit(id) {
   const a = state.appointments.find((x) => x.id === id);
   if (!a) return;
   ui.draft = {
-    id: a.id, clientId: a.clientId, clientName: a.clientName, whatsapp: a.whatsapp, serviceId: a.serviceId,
+    id: a.id, clientId: a.clientId, clientName: a.clientName, clientEmail: a.clientEmail || '', whatsapp: a.whatsapp, serviceId: a.serviceId,
     staffId: a.staffId, date: a.date, start: a.start, notes: a.notes || '', durationMin: a.durationMin, price: a.price, serviceName: a.serviceName,
   };
   ui.back = 'detail';
@@ -751,7 +753,9 @@ async function saveAppt() {
   readForm();
   const d = ui.draft;
   if (!d.clientName.trim()) { showErr('Escribe el nombre.'); return; }
-  if (d.whatsapp && !phoneOk(d.whatsapp)) { showErr('El WhatsApp lleva 10 dígitos, o déjalo vacío.'); return; }
+  if ((!d.id || d.whatsapp) && !phoneOk(d.whatsapp)) { showErr('El WhatsApp debe tener 10 dígitos.'); return; }
+  const email=String(d.clientEmail||'').trim().toLowerCase();
+  if ((!d.id || email) && (email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { showErr('Ingresa un correo electrónico válido.'); return; }
   if (!d.start) { showErr('Elige una hora de inicio.'); return; }
   const dur = durationFor(state, d.serviceId, d.durationMin);
   const staffId = assignStaff(state, d.staffId, d.date, d.start, dur, d.id);
@@ -771,6 +775,7 @@ async function saveAppt() {
   const patch = {
     clientId: client.id,
     clientName: client.name,
+    clientEmail: email,
     whatsapp: client.whatsapp || '',
     staffId,
     staffName: st ? st.name : '',
@@ -820,14 +825,17 @@ async function saveWalk() {
   const w = ui.walk;
   w.name = document.getElementById('wi-name').value;
   w.phone = document.getElementById('wi-phone').value;
-  if (!w.name.trim()) { showErr('Escribe el nombre.'); return; }
-  if (!phoneOk(w.phone)) { showErr('El WhatsApp lleva 10 dígitos.'); return; }
+  w.email = document.getElementById('wi-email')?.value || '';
+  if (w.phone && !phoneOk(w.phone)) { showErr('El WhatsApp lleva 10 dígitos.'); return; }
+  const email=String(w.email||'').trim().toLowerCase();
+  if (email && (email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { showErr('Revisa el correo.'); return; }
+  w.name=w.name.trim()||'Cliente sin cita';
   const dur = durationFor(state, w.serviceId, 45);
   const spot = nextWalkin(state, w.staffId, dur);
   if (!spot) { showErr('Ya no hay hueco hoy.'); return; }
   const svc = serviceById(state, w.serviceId);
   const st = staffById(state, spot.staffId);
-  let client = state.clients.find((c) => digits(c.whatsapp) === digits(w.phone));
+  let client = phoneOk(w.phone)?state.clients.find((c) => digits(c.whatsapp) === digits(w.phone)):null;
   if (!client) {
     client = { id: uid('cli'), name: w.name.trim(), whatsapp: digits(w.phone), notes: 'Llegó sin cita.', freqWeeks: giro.returnWeeks, createdAt: new Date().toISOString() };
     state.clients.push(client);
@@ -838,6 +846,7 @@ async function saveWalk() {
     ...(data.kind==='local'?{referenceCode:makeReferenceCode()}:{}),
     clientId: client.id,
     clientName: client.name,
+    clientEmail: email,
     whatsapp: digits(w.phone),
     staffId: spot.staffId,
     staffName: st ? st.name : '',
@@ -955,7 +964,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     if (!writeOk()) return;
     const svc = activeServices(state)[0];
     const only = activeStaff(state);
-    ui.walk = { staffId: (only.length <= 1 || state.business.plan === 'solo') && only[0] ? only[0].id : 'any', serviceId: svc ? svc.id : '', name: '', phone: '' };
+    ui.walk = { staffId: (only.length <= 1 || state.business.plan === 'solo') && only[0] ? only[0].id : 'any', serviceId: svc ? svc.id : '', name: '', phone: '', email: '' };
     ui.back = 'agenda';
     ui.screen = 'sincita';
     render();
@@ -980,8 +989,8 @@ document.getElementById('app').addEventListener('click', (e) => {
     openSheet('<h3>¿Cancelar esta cita?</h3><p>El horario queda libre para alguien más. La cita sigue visible, marcada como cancelada.</p><div class="btn-row"><button type="button" class="btn danger" data-cancel-yes="' + t.dataset.askCancel + '" data-testid="confirm-cancel">Sí, cancelar</button><button type="button" class="btn outline" data-sheet-no>No, dejarla</button></div>');
     return;
   }
-  if (t.dataset.wiStaff) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.staffId = t.dataset.wiStaff; render(); return; }
-  if (t.dataset.wiSvc) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.serviceId = t.dataset.wiSvc; render(); return; }
+  if (t.dataset.wiStaff) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.email = document.getElementById('wi-email')?.value || ''; ui.walk.staffId = t.dataset.wiStaff; render(); return; }
+  if (t.dataset.wiSvc) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.email = document.getElementById('wi-email')?.value || ''; ui.walk.serviceId = t.dataset.wiSvc; render(); return; }
   if (t.hasAttribute('data-save-walk')) { saveWalk(); return; }
   if (t.dataset.seg) { ui.seg = t.dataset.seg; render(); return; }
   if (t.dataset.client) { ui.clientId = t.dataset.client; ui.back = 'clientes'; ui.screen = 'ficha'; render(); return; }
@@ -1041,7 +1050,7 @@ document.getElementById('app').addEventListener('change', async (e) => {
     readForm();
     const c = state.clients.find((x) => x.id === e.target.value);
     ui.draft.clientId = c ? c.id : '';
-    if (c) { ui.draft.clientName = c.name; ui.draft.whatsapp = c.whatsapp || ''; }
+    if (c) { ui.draft.clientName = c.name; ui.draft.whatsapp = c.whatsapp || ''; ui.draft.clientEmail = (state.appointments||[]).filter(a=>a.clientId===c.id&&a.clientEmail).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.clientEmail||''; }
     render();
   }
   if (!data.media && e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {

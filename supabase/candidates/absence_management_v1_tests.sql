@@ -12,15 +12,15 @@ begin
  where bx.plan='barberia' and bx.plan_status='activo' limit 1;
  if b is null then raise exception 'No fixture';end if;
  select user_id into other from public.business_members where user_id<>own and business_id<>b limit 1;
- insert into public.appointments(id,business_id,code,client_name,client_email,staff_id,staff_name,service_id,service_name,date,start_min,end_min,duration_min,price_mxn,source,status,reference_code)
- values(ap,b,code,'Fixture QA','qa-fixture@example.invalid',st,sname,svc,svcname,d,m,m+dur,dur,cost,'local','confirmada','QAZ782');
+ insert into public.appointments(id,business_id,code,client_name,whatsapp,client_email,staff_id,staff_name,service_id,service_name,date,start_min,end_min,duration_min,price_mxn,source,status,reference_code)
+ values(ap,b,code,'Fixture QA','0000000000','qa-fixture@example.invalid',st,sname,svc,svcname,d,m,m+dur,dur,cost,'local','confirmada','QAZ782');
  perform set_config('request.jwt.claim.sub',own::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',own,'role','authenticated')::text,true);
  f:=public.absence_register(b,st,d,0,d,1440,'salud',ca);
  select id into it from temporu_team_private.absence_items where case_id=ca and appointment_id=ap;
  if it is null or public.slot_free(b,st,d,m,dur,ap) then raise exception 'Block/item missing';end if;
- begin insert into public.appointments(business_id,code,client_name,staff_id,service_id,service_name,date,start_min,end_min,duration_min,reference_code)
- values(b,upper(replace(gen_random_uuid()::text,'-','')),'Fixture blocked',st,svc,svcname,d,m,m+dur,dur,'QAZ783');raise exception 'Absent professional accepted booking';exception when others then if sqlerrm='Absent professional accepted booking' then raise;end if;end;
+ begin insert into public.appointments(business_id,code,client_name,whatsapp,client_email,staff_id,service_id,service_name,date,start_min,end_min,duration_min,reference_code)
+ values(b,upper(replace(gen_random_uuid()::text,'-','')),'Fixture blocked','0000000000','qa-fixture@example.invalid',st,svc,svcname,d,m,m+dur,dur,'QAZ783');raise exception 'Absent professional accepted booking';exception when others then if sqlerrm='Absent professional accepted booking' then raise;end if;end;
  choices:=public.absence_candidates(b,it,d);
  select x into candidate from jsonb_array_elements(choices) x where x->>'staff_id'<>st::text and x->>'business_id'=b::text and (x->>'start_min')::int=m limit 1;
  if candidate is null then select x into candidate from jsonb_array_elements(choices) x where x->>'staff_id'<>st::text and x->>'business_id'=b::text limit 1;end if;
@@ -30,8 +30,8 @@ begin
  select id into opt from temporu_team_private.absence_options where offer_id=off;
  if (public.absence_public_offer(tok)->>'status')<>'open' then raise exception 'Offer invalid';end if;
  -- Simulate competing booking after email.
- insert into public.appointments(business_id,code,client_name,staff_id,service_id,service_name,date,start_min,end_min,duration_min,reference_code)
- values(b,upper(replace(gen_random_uuid()::text,'-','')),'Fixture competing',(candidate->>'staff_id')::uuid,svc,svcname,d,(candidate->>'start_min')::int,(candidate->>'start_min')::int+dur,dur,'QAZ784') returning id into bid;
+ insert into public.appointments(business_id,code,client_name,whatsapp,client_email,staff_id,service_id,service_name,date,start_min,end_min,duration_min,reference_code)
+ values(b,upper(replace(gen_random_uuid()::text,'-','')),'Fixture competing','0000000000','qa-fixture@example.invalid',(candidate->>'staff_id')::uuid,svc,svcname,d,(candidate->>'start_min')::int,(candidate->>'start_min')::int+dur,dur,'QAZ784') returning id into bid;
  if (public.absence_public_offer(tok)->'options'->0->>'available')::boolean then raise exception 'Stale alternative marked free';end if;
  begin perform public.absence_accept(tok,opt);raise exception 'Accepted occupied alternative';exception when others then if sqlerrm='Accepted occupied alternative' then raise;end if;end;
  update public.appointments set status='cancelada' where id=bid;

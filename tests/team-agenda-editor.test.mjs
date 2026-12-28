@@ -4,6 +4,10 @@ import {agendaProjection,mayBook,mayReschedule} from '../app/js/team/access.js';
 import {availableStarts,cityClock,newEditor,moveEditor,renderEditor,validateEditor,validateSavedAppointment,mutationFeedback,clientPageProjection,renderClientPicker} from '../app/js/team/agenda-editor.js';
 import {renderAdminAgenda,mountAdmin} from '../app/js/team/panel.js';
 import {createTeamAccess} from '../app/js/team/connection.js';
+const oldWindow=globalThis.window,oldLocation=globalThis.location;
+globalThis.location={href:'https://fixture.invalid/app/'};
+globalThis.window={addEventListener(){},removeEventListener(){},setInterval(){return 1},clearInterval(){}};
+test.after(()=>{globalThis.window=oldWindow;globalThis.location=oldLocation;});
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const date='2026-12-24',now={date,minute:500},bid=id(1),svc=id(2),staff=id(3),other=id(4),appt=id(5);
 const all=new Set(['agenda.view','agenda.manage','clients.manage']),manage=new Set(['agenda.view','agenda.manage']),view=new Set(['agenda.view']);
@@ -34,16 +38,17 @@ test('booking needs three permissions, reschedule needs two, read-only blocks bo
  const b=a();b.business.read_only=true;assert(!mayBook(all,b));assert(!mayReschedule(all,b,b.appointments[0]));
 });
 test('new booking transmits no prices or management codes, exact request identity',()=>{
- const d={...newEditor(a(),date,'local',id(8)),name:' Persona ',phone:'1234567890',staffId:'any',startMin:'565'};
- assert.deepEqual(validateEditor(d,a(),all,now),{bid,requestId:id(8),name:'Persona',phone:'1234567890',serviceId:svc,staffId:null,date,startMin:565,source:'local'});
+ const d={...newEditor(a(),date,'local',id(8)),name:' Persona ',phone:'1234567890',email:'fixture@example.invalid',staffId:'any',startMin:'565'};
+ assert.deepEqual(validateEditor(d,a(),all,now),{bid,requestId:id(8),name:'Persona',phone:'1234567890',email:'fixture@example.invalid',serviceId:svc,staffId:null,date,startMin:565,source:'local'});
  assert.throws(()=>validateEditor(d,a(),manage,now));
  assert.throws(()=>validateEditor({...d,staffId:staff},a(),all,now));
  assert.throws(()=>validateEditor({...d,phone:'123'},a(),all,now));
  assert.throws(()=>validateEditor({...d,startMin:''},a(),all,now));
 });
-test('walk-in requires valid WhatsApp and today',()=>{
+test('walk-in contact is optional, must be valid if present, and today',()=>{
  const d={...newEditor(a(),date,'sincita',id(8)),name:'Persona',phone:'',startMin:'565'};
- assert.throws(()=>validateEditor(d,a(),all,now));
+ assert.equal(validateEditor({...d,name:''},a(),all,now).name,'Cliente sin cita');
+ assert.throws(()=>validateEditor({...d,phone:'123'},a(),all,now));
  assert.equal(validateEditor({...d,phone:'1234567890'},a(),all,now).source,'sincita');
  assert.throws(()=>validateEditor({...d,phone:'1234567890',date:'2026-12-25'},a(),all,now));
 });
@@ -66,13 +71,13 @@ test('same SDK uses exact book and reschedule contracts',async()=>{
  const calls=[],c=createTeamAccess(async()=>({rpc:async(name,args)=>{calls.push([name,args]);return {data:{},error:null}}}));
  await c.book({bid,requestId:id(8),name:'Persona',phone:'',serviceId:svc,staffId:null,date,startMin:565});
  await c.reschedule({bid,id:appt,expected:'version',staffId:staff,date,startMin:565});
- assert.deepEqual(calls,[['team_admin_book',{p_bid:bid,p_request:id(8),p_client:null,p_name:'Persona',p_phone:'',p_service:svc,p_staff:null,p_date:date,p_start:565,p_source:'local'}],['team_admin_reschedule',{p_bid:bid,p_id:appt,p_expected:'version',p_staff:staff,p_date:date,p_start:565}]]);
+ assert.deepEqual(calls,[['team_admin_book_contact',{p_bid:bid,p_request:id(8),p_client:null,p_name:'Persona',p_phone:'',p_email:null,p_service:svc,p_staff:null,p_date:date,p_start:565,p_source:'local'}],['team_admin_reschedule',{p_bid:bid,p_id:appt,p_expected:'version',p_staff:staff,p_date:date,p_start:565}]]);
 });
 test('controller clears agenda and does not read protected data after membership removed',async()=>{
  let revoked=false,reads=0,click;
  const oldDoc=globalThis.document;
- const root={innerHTML:'',addEventListener:(k,f)=>{if(k==='click')click=f;},querySelector:()=>null};
- globalThis.document={getElementById:()=>root,body:{dataset:{}},querySelector:()=>null,documentElement:{style:{setProperty(){}}},addEventListener(){}};
+ const root={innerHTML:'',addEventListener:(k,f)=>{if(k==='click')click=f;},querySelector:()=>null,querySelectorAll:()=>[]};
+ globalThis.document={visibilityState:'visible',getElementById:id=>id==='toast'?{innerHTML:'',hidden:false}:id==='sheetbg'?{hidden:true,addEventListener(){}}:root,body:{dataset:{}},querySelector:()=>null,documentElement:{style:{setProperty(){}}},addEventListener(){}};
  const data={team:{businesses:async()=>revoked?[]:[member],permissions:async()=>({suspended:false,permissions:[...all].map(key=>({key,effective:true}))}),agenda:async(_,wanted)=>{reads++;const r=raw();r.appointments[0].date=wanted;return r;}}};
  const tick=()=>new Promise(r=>setImmediate(r));
  try{
@@ -97,7 +102,7 @@ test('controller books target date once and reloads on uncertain response withou
   mountAdmin(data,member,id(9));await flush();
   assert(root.innerHTML.includes('data-team-new'));
   await click('data-team-new');assert(root.innerHTML.includes('team-ed-date'));
-  inputs['#team-ed-name']='Nombre';inputs['#team-ed-phone']='1234567890';
+  inputs['#team-ed-name']='Nombre';inputs['#team-ed-phone']='1234567890';inputs['#team-ed-email']='fixture@example.invalid';
   handlers.change({target:{id:'team-ed-date',value:tomorrow}});await flush();
   assert(root.innerHTML.includes('value="Nombre"'));
   inputs['#team-ed-service']=svc;inputs['#team-ed-staff']='any';inputs['#team-ed-start']='550';
@@ -122,10 +127,12 @@ test('existing client is selected by ID, not duplicate name or phone; no private
  const rows=clientPageProjection([{id:id(9),name:'<Persona>',whatsapp:'1234567890',notes:'PRIVATE',freq_weeks:2}]);
  assert.deepEqual(rows,[{id:id(9),name:'<Persona>',hasPhone:true,last4:'7890'}]);
  assert(!renderClientPicker(rows).includes('1234567890'));assert(!renderClientPicker(rows).includes('<Persona>'));
- const d={...newEditor(a(),date,'local',id(8)),clientId:id(9),clientLabel:'Persona',clientHasPhone:true,startMin:'565'};
+ const d={...newEditor(a(),date,'local',id(8)),clientId:id(9),clientLabel:'Persona',clientHasPhone:true,email:'fixture@example.invalid',startMin:'565'};
  const payload=validateEditor(d,a(),all,now);
  assert.equal(payload.clientId,id(9));assert.equal(payload.name,null);assert.equal(payload.phone,null);
- assert.throws(()=>validateEditor({...d,source:'sincita',clientHasPhone:false},a(),all,now));
+ assert.equal(validateEditor({...d,source:'sincita',clientHasPhone:false},a(),all,now).source,'sincita');
+ assert.throws(()=>validateEditor({...d,clientHasPhone:false},a(),all,now));
+ assert.throws(()=>validateEditor({...d,email:''},a(),all,now));
  assert.throws(()=>validateEditor(d,a(),manage,now));
  assert.throws(()=>clientPageProjection([{id:'invalid',name:'x',whatsapp:''}]));
 });

@@ -11,7 +11,7 @@ import { mountAvailabilityManager, mayViewAvailability } from './availability-pa
 import { mountServiceManager, mayViewServices } from './services-panel.js?v=5ac0022cf6';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=123912c5ac';
 import { mountClientManager } from './clients-panel.js?v=941401f0b2';
-import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=8e5acbde53';
+import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=2cfe0db02c';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
@@ -200,7 +200,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   }
   function captureEditor(){
     if(!editor)return;
-    for(const [selector,key] of [['team-ed-name','name'],['team-ed-phone','phone'],['team-ed-service','serviceId'],['team-ed-staff','staffId'],['team-ed-start','startMin']]){
+    for(const [selector,key] of [['team-ed-name','name'],['team-ed-phone','phone'],['team-ed-email','email'],['team-ed-service','serviceId'],['team-ed-staff','staffId'],['team-ed-start','startMin']]){
       const input=root.querySelector('#'+selector);if(input)editor[key]=input.value;
     }
   }
@@ -290,7 +290,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
         if(t.hasAttribute('data-team-clients-next')&&clientPage.length===50){await loadClients([...clientCursors,clientPage.at(-1).id]);return;}
         if(t.hasAttribute('data-team-clients-prev')&&clientCursors.length>1){await loadClients(clientCursors.slice(0,-1));return;}
         const c=clientPage.find(x=>x.id===t.dataset.teamClientId);
-        if(c){editor.clientId=c.id;editor.clientLabel=c.name;editor.clientHasPhone=c.hasPhone;editor.name='';editor.phone='';clientPage=null;clientCursors=[];note='';render();}
+        if(c){editor.clientId=c.id;editor.clientLabel=c.name;editor.clientHasPhone=c.hasPhone;editor.name='';editor.phone='';editor.email='';clientPage=null;clientCursors=[];note='';render();}
         return;
       }
       if(t.hasAttribute('data-team-clients')){await loadClients();return;}
