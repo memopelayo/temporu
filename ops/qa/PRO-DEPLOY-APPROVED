@@ -1,1 +1,1 @@
-2026-12-28 — QA Pro: ajuste óptico de texto PRO (15 px, peso 800, 1.5 px abajo) solicitado por Guillermo, candidato d26eccb5fe04085e96143ce2a35cd386c0087f0c, CI 52295222683. Solo ajuste de marca y caché, sin cambios funcionales ni de producción.
+2026-12-28 — QA Pro bloque 1: campana por rol, lecturas independientes, marca PRO en perfiles autenticados. Candidato 8006f7c33ce7eb8eda36ee7b8619bfb10faaa2be; CI 52297634752 exitosa. Migración QA 20261228124052_pro_notification_feed_v1 aplicada y pruebas SQL con rollback exitosas. Solo QA, ninguna modificación en producción.
