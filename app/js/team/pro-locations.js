@@ -1,4 +1,4 @@
-import {applyProUI} from './pro-ui.js?v=34fba0f164';
+import {applyProUI} from './pro-ui.js?v=29072ffb88';
 // Owner-only location management. All writes are validated in the database.
 function element(tag, text, className) {
   const node = document.createElement(tag);

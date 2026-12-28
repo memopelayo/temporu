@@ -1,4 +1,4 @@
-import {applyProUI} from './pro-ui.js?v=34fba0f164';
+import {applyProUI} from './pro-ui.js?v=29072ffb88';
 import {mountAdmin} from './panel.js?v=8e6357bbb2';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProWorkspace} from './pro-workspace.js?v=e2326e10e6';

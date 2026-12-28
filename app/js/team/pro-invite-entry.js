@@ -1,4 +1,4 @@
-import {applyProUI} from './pro-ui.js?v=34fba0f164';
+import {applyProUI} from './pro-ui.js?v=29072ffb88';
 import {passwordRules,passwordRuleMessage} from '../auth.js?v=c3f9de5d18';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readProInviteLink(href){
