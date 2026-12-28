@@ -87,7 +87,8 @@ for (const [id, sample] of Object.entries(samples)) {
   expect(urlHits >= 2, id + ' no tiene las dos ligas');
   expect(mail.html.includes('Cambiar horario o cancelar'), id + ' no ofrece cambiar y cancelar');
   expect(mail.html.includes('#F9F9F7') && mail.html.includes('#1B4332') && mail.html.includes('#B08948') && !mail.html.includes('.webp'), id + ' no trae los colores');
-  expect(mail.html.includes('Plus Jakarta Sans'), id + ' no trae la tipografía');
+  expect(mail.html.includes('#E6E4DD'), id + ' no trae el borde cálido');
+  expect(mail.html.includes('Plus Jakarta Sans') && mail.html.includes('-apple-system'), id + ' no trae la tipografía');
   expect(mail.html.includes('<i>WhatsApp</i>'), id + ' no marca WhatsApp');
   expect(mail.html.includes('viewport'), id + ' no está pensado para el teléfono');
   expect(!mail.html.includes('<López>') && !mail.html.includes('<script>'), id + ' deja HTML sin escapar');

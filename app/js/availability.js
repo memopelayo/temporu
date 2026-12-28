@@ -1,6 +1,6 @@
 /** Horario, huecos, bloqueos y citas. La hora de fin no se teclea: se calcula. */
 
-import { addMinutes, hhmm, minutes, parseISO, rangesOverlap, todayISO } from './util.js';
+import { addMinutes, hhmm, minutes, parseISO, rangesOverlap, todayISO } from './util.js?v=4eeeb7f0e3';
 
 export function activeStaff(state) {
   return (state.staff || []).filter((s) => s.active !== false);

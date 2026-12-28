@@ -218,3 +218,13 @@
 .hero h1 .line > span{transform:none;animation:mk-heading-fade .45s ease both}
 @keyframes mk-heading-fade{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.hero h1 .line > span{animation:none}}
+
+/* Acceso de clientes que ya tienen cuenta. */
+.menu a.menu-login{color:var(--forest);font-weight:600}
+.menu-drop a.menu-login{
+  margin-top:12px;
+  padding-top:20px;
+  border-top:1px solid var(--border);
+  color:var(--forest);
+  font-weight:600;
+}

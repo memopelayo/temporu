@@ -5,6 +5,11 @@
  * No incluye contraseñas ni datos de otras citas.
  */
 
+import {
+  BORDER, FONT, FOREST, INK, MUTED,
+  asset, button, copyLink, esc, headerBlock, noteBox, wrapEmail,
+} from './correo-layout.mjs';
+
 const GIROS = {
   barberia: {
     label: 'Barbería',
@@ -41,13 +46,6 @@ const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 's
 const MON = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const CODE_RE = /^(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}|[0-9A-F]{32})$/;
 const SECRET_KEYS = ['password', 'pass', 'contrasena', 'contraseña', 'clave', 'api_key', 'apikey'];
-const FONT = '\'Plus Jakarta Sans\',\'Segoe UI\',Helvetica,Arial,sans-serif';
-
-function esc(value) {
-  return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
-}
 
 function giroOf(id) {
   return GIROS[id] || GENERIC;
@@ -111,14 +109,6 @@ function manageUrl(code, origin) {
   return (origin || 'https://temporu.com') + '/cita.html?codigo=' + clean;
 }
 
-function asset(base, file) {
-  return String(base || 'https://temporu.com/app/assets/brand').replace(/\/$/, '') + '/' + file;
-}
-
-function img(src, alt, width, height) {
-  return '<img src="' + esc(src) + '" alt="' + esc(alt) + '" width="' + width + '" height="' + height + '" bgcolor="#FFFFFF" style="width:' + width + 'px;height:auto;display:block;border:0;margin:0 auto;background:#FFFFFF;">';
-}
-
 function changeLine(hours) {
   const n = Number(hours);
   if (!Number.isFinite(n) || n < 0) return 'Desde esa liga puedes cambiar el horario o cancelar la cita.';
@@ -169,8 +159,8 @@ export function renderCitaEmail(input, options) {
   const phone = phonePretty(raw.whatsapp);
   const businessPhone = phonePretty(raw.businessWhatsapp);
   const code = clip(raw.code, 64).toUpperCase();
-  const rawRef=clip(raw.referenceCode,64).toUpperCase();
-  const reference=/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(rawRef)?rawRef:'';
+  const rawRef = clip(raw.referenceCode, 64).toUpperCase();
+  const reference = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(rawRef) ? rawRef : '';
   const url = manageUrl(code, opts.publicOrigin);
   const where = address ? business + ' · ' + address : business;
   const hoursLine = changeLine(raw.cancelHours);
@@ -181,9 +171,9 @@ export function renderCitaEmail(input, options) {
 
   const item = (label, value, last) => {
     if (!value) return '';
-    return '<tr><td style="padding:12px 0;' + (last ? '' : 'border-bottom:1px solid #EAE7E1;') + '">'
-      + '<p style="margin:0 0 2px;font-family:' + FONT + ';font-size:12px;line-height:1.4;color:#8A8478;">' + label + '</p>'
-      + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.45;font-weight:500;color:#162A22;">' + value + '</p>'
+    return '<tr><td style="padding:12px 0;' + (last ? '' : 'border-bottom:1px solid ' + BORDER + ';') + '">'
+      + '<p style="margin:0 0 2px;font-family:' + FONT + ';font-size:12px;line-height:1.4;color:' + MUTED + ';">' + label + '</p>'
+      + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.45;font-weight:500;color:' + INK + ';">' + value + '</p>'
       + '</td></tr>';
   };
   const serviceLine = [esc(service), esc(duration), esc(price)].filter(Boolean).join(' · ');
@@ -200,64 +190,45 @@ export function renderCitaEmail(input, options) {
   ].join('');
 
   const actions = url
-    ? '<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;"><tr>'
-      + '<td align="center" bgcolor="#1B4332" style="background:#1B4332;border-radius:10px;">'
-      + '<a href="' + esc(url) + '" style="display:inline-block;padding:13px 24px;font-family:' + FONT + ';font-size:15px;line-height:1.2;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">Cambiar horario o cancelar</a>'
-      + '</td></tr></table>'
-      + '<p style="margin:14px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:#6E7470;">' + esc(hoursLine) + '</p>'
-    : '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.45;color:#6E7470;">Pide al negocio una liga personal para cambiar el horario o cancelar.</p>';
+    ? button(url, 'Cambiar horario o cancelar', false)
+      + '<p style="margin:14px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:' + MUTED + ';">' + esc(hoursLine) + '</p>'
+    : '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.45;color:' + MUTED + ';">Pide al negocio una liga personal para cambiar el horario o cancelar.</p>';
   const fallback = url
-    ? '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#6E7470;">Si el botón no abre, copia este enlace en tu teléfono:</p>'
-      + '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#5A6B63;word-break:normal;overflow-wrap:normal;"><a href="' + esc(url) + '" style="color:#5A6B63;text-decoration:underline;text-decoration-color:#D5D1C9;">' + esc(url).replace(/([/:?#=&])/g, '$1<wbr>') + '</a></p>'
-    : '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:#6E7470;">Este correo no pide contraseña.</p>';
+    ? '<p style="margin:0 0 8px;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:' + MUTED + ';">Si el botón no abre, copia esta liga en tu teléfono:</p>'
+      + copyLink(url)
+    : '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.55;color:' + MUTED + ';">Este correo no pide contraseña.</p>';
 
-  const html = '<!doctype html><html lang="es-MX"><head><meta charset="utf-8">'
-    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<meta name="color-scheme" content="light only">'
-    + '<meta name="supported-color-schemes" content="light only">'
-    + '<title>' + esc(subject) + '</title>'
-    + '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">'
-    + '<style>:root{color-scheme:light only}@media only screen and (max-width:480px){.shell{width:100%!important}.px{padding-left:24px!important;padding-right:24px!important}}a{color:#5A6B63}</style>'
-    + (opts.extraHead || '')
-    + '</head><body style="margin:0;padding:0;background:#F9F9F7;-webkit-text-size-adjust:100%;">'
-    + '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F9F9F7;">' + esc(preheader) + '</div>'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;margin:0;padding:0;">'
-    + '<tr><td align="center" style="padding:28px 14px 20px;">'
-    + '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="width:100%;max-width:520px;background:#FFFFFF;border:1px solid #EAE7E1;border-radius:16px;">'
-    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:30px 32px 22px;background:#FFFFFF;border-radius:16px 16px 0 0;">'
-    + img(asset(base, 'logo-temporu-email.png'), 'Temporu', 132, 41)
-    + '</td></tr>'
-    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:0 32px;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div></td></tr>'
-    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:28px 32px 0;background:#FFFFFF;">'
-    + img(asset(base, 'mascota-avisos-email.png'), giro.heroAlt, 100, 102)
-    + '</td></tr>'
-    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 32px 0;background:#FFFFFF;">'
-    + '<p style="margin:0 0 8px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Cita confirmada</p>'
-    + '<h1 style="margin:0;font-family:' + FONT + ';font-size:23px;line-height:1.28;font-weight:600;letter-spacing:-0.02em;color:#162A22;">' + esc(subject) + '</h1>'
-    + '</td></tr>'
-    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:12px 36px 0;background:#FFFFFF;">'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:#33413B;">Hola' + (hello ? ', ' + esc(hello) : '') + '. ' + esc(lead) + ' Esto fue lo que elegiste.</p>'
-    + '</td></tr>'
-    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:24px 32px 0;background:#FFFFFF;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FCFCFA" style="background:#FCFCFA;border:1px solid #EAE7E1;border-radius:12px;">'
-    + '<tr><td style="padding:6px 18px 4px;">'
+  const inner = headerBlock({
+    logoSrc: asset(base, 'logo-temporu-email.png'),
+    mascotSrc: asset(base, 'mascota-avisos-email.png'),
+    mascotAlt: giro.heroAlt,
+    kicker: 'Cita confirmada',
+    title: subject,
+    lead: 'Hola' + (hello ? ', ' + esc(hello) : '') + '. ' + esc(lead) + ' Esto fue lo que elegiste.',
+  })
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;border:1px solid ' + BORDER + ';border-radius:14px;">'
+    + '<tr><td style="padding:6px 16px 4px;">'
     + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + rows + '</table>'
     + '</td></tr>'
-    + '<tr><td align="center" style="padding:4px 18px 18px;">'
-    + '<div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;margin:0 0 14px;">&nbsp;</div>'
+    + '<tr><td align="center" style="padding:4px 16px 18px;">'
+    + '<div style="height:1px;line-height:1px;font-size:0;background:' + BORDER + ';margin:0 0 14px;">&nbsp;</div>'
     + '<p style="margin:0 0 4px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Referencia de cita</p>'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:20px;line-height:1.3;font-weight:600;letter-spacing:0.16em;color:#1B4332;">' + esc(reference||'—') + '</p>'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:22px;line-height:1.3;font-weight:600;letter-spacing:0.16em;color:' + FOREST + ';">' + esc(reference || '—') + '</p>'
     + '</td></tr></table></td></tr>'
-    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:24px 32px 0;background:#FFFFFF;">' + actions + '</td></tr>'
-    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:26px 32px 0;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:#EAE7E1;">&nbsp;</div></td></tr>'
-    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:16px 32px 28px;background:#FFFFFF;border-radius:0 0 16px 16px;">' + fallback + '</td></tr>'
-    + '</table>'
-    + '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:520px;">'
-    + '<tr><td align="center" style="padding:22px 16px 8px;">'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:12px;line-height:1.5;letter-spacing:0.01em;color:#8A8F8B;">Temporu · Agenda para negocios</p>'
-    + '<p style="margin:3px 0 0;font-family:' + FONT + ';font-size:12px;line-height:1.5;color:#8A8F8B;"><a href="mailto:hola@temporu.com" style="color:#8A8F8B;text-decoration:none;">hola@temporu.com</a></p>'
-    + '</td></tr></table>'
-    + '</td></tr></table></body></html>';
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">' + actions + '</td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:' + BORDER + ';">&nbsp;</div></td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:16px 28px 18px;background:#FFFFFF;">' + fallback + '</td></tr>'
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:0 28px 28px;background:#FFFFFF;border-radius:0 0 18px 18px;">'
+    + noteBox('Este correo no pide contraseña. Si necesitas ayuda, escríbele al negocio.')
+    + '</td></tr>';
+
+  const html = wrapEmail({
+    subject,
+    preheader,
+    inner,
+    extraHead: opts.extraHead || '',
+  });
 
   const text = [
     subject,
@@ -278,7 +249,7 @@ export function renderCitaEmail(input, options) {
     businessPhone ? 'WhatsApp del negocio: ' + businessPhone : null,
     '',
     'Referencia de cita',
-    reference||'—',
+    reference || '—',
     '',
     'Cambiar horario o cancelar',
     url,

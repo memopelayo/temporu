@@ -1,6 +1,6 @@
 // Isolated Supabase Auth client for the client's own phone.
 // Never use or replace the master or owner session.
-import { boundAuthOrigin } from './auth-origin.js';
+import { boundAuthOrigin } from './auth-origin.js?v=d44bbc3149';
 
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
 const SETUP_TYPES = new Set(['signup', 'invite', 'recovery', 'email']);

@@ -7,11 +7,11 @@
 import {
   authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
-} from './map.js?v=20261227c';
-import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js';
-import { normalizeBookingOrigin } from '../booking-origin.js';
-import { createTeamAccess } from '../team/connection.js';
-import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js';
+} from './map.js?v=e97f2cf2c3';
+import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=e9ac4a870d';
+import { normalizeBookingOrigin } from '../booking-origin.js?v=beee3d9696';
+import { createTeamAccess } from '../team/connection.js?v=0551e5a989';
+import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js?v=0e4ed20c92';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
 const ACTIVE_KEY = 'agenda-citas-v1:supabase-active';

@@ -1,7 +1,7 @@
 /** Pedazos de HTML que comparten el alta y los ajustes. */
 
-import { ic } from './icons.js';
-import { esc, timeOptions } from './util.js';
+import { ic } from './icons.js?v=9435651878';
+import { esc, timeOptions } from './util.js?v=4eeeb7f0e3';
 
 function sel(id, value) {
   return '<div class="inp"><select id="' + id + '">' + timeOptions(value, 7 * 60, 22 * 60, 30) + '</select></div>';

@@ -1,7 +1,7 @@
-import { supabaseConfig } from './config.js';
-import { createLocalAdapter } from './local.js';
-import { classifyKey, supabaseUrlOk } from './map.js?v=20261227c';
-import { createSupabaseAdapter } from './supabase.js?v=20261227d';
+import { supabaseConfig } from './config.js?v=aca6cf2e39';
+import { createLocalAdapter } from './local.js?v=e5c2b4384d';
+import { classifyKey, supabaseUrlOk } from './map.js?v=e97f2cf2c3';
+import { createSupabaseAdapter } from './supabase.js?v=f852a347c6';
 
 const SECRET_MSG = 'La configuración trae una llave secreta. Quítala: la app nunca usa la llave service_role ni la contraseña de la base.';
 const BAD_MSG = 'Supabase está a medias en la configuración. La app no se conectó.';

@@ -1,7 +1,7 @@
 // Capacity in staff-minutes, based on the current schedule, not historical attendance.
-import {addDays} from './util.js';
-import {activeStaff,daySchedule} from './availability.js';
-import {hhmmToMin} from './data/map.js';
+import {addDays} from './util.js?v=4eeeb7f0e3';
+import {activeStaff,daySchedule} from './availability.js?v=1e4c457e45';
+import {hhmmToMin} from './data/map.js?v=e97f2cf2c3';
 const minutes=x=>hhmmToMin(x)??NaN;
 const totals=()=>({availableMinutes:0,reservedMinutes:0,freeMinutes:0});
 function add(target,source){for(const key of Object.keys(totals()))target[key]+=source[key];}

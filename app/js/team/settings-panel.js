@@ -1,10 +1,10 @@
-import {esc,initials} from '../util.js';
-import {getGiro} from '../giros/index.js';
-import {colorPickerHtml,syncColorPicker} from '../bits.js';
-import {parseMapsLink} from '../place.js';
-import {chooseMembership,effectivePermissions} from './access.js';
-import {knownLogoPath,prepareLogo} from './brand-media.js';
-import {mountBusinessMedia} from './business-media.js';
+import {esc,initials} from '../util.js?v=4eeeb7f0e3';
+import {getGiro} from '../giros/index.js?v=3251423e05';
+import {colorPickerHtml,syncColorPicker} from '../bits.js?v=36e1dcddff';
+import {parseMapsLink} from '../place.js?v=e7912d51dc';
+import {chooseMembership,effectivePermissions} from './access.js?v=561b849608';
+import {knownLogoPath,prepareLogo} from './brand-media.js?v=7adf3f81ea';
+import {mountBusinessMedia} from './business-media.js?v=0e4ed20c92';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hex=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
 const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));

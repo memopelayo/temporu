@@ -1,6 +1,6 @@
 /** Textos listos para wa.me. Un toque abre WhatsApp con el mensaje escrito. */
 
-import { addDays, firstName, longDate, t12, todayISO } from './util.js';
+import { addDays, firstName, longDate, t12, todayISO } from './util.js?v=4eeeb7f0e3';
 
 export function whenPhrase(dateISO, today) {
   today = today || todayISO();

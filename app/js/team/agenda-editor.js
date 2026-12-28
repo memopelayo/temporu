@@ -1,6 +1,6 @@
-import { esc, hhmm, t12 } from '../util.js';
-import { getGiro } from '../giros/index.js';
-import { mayBook, mayReschedule } from './access.js';
+import { esc, hhmm, t12 } from '../util.js?v=4eeeb7f0e3';
+import { getGiro } from '../giros/index.js?v=3251423e05';
+import { mayBook, mayReschedule } from './access.js?v=561b849608';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fmt = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function cityClock(now=new Date()) {
