@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
 
   let mail;
   try {
-    mail = renderResumenEmail(loaded.payload, { assetBase: runtime.origin + '/app/assets/brand' });
+    mail = renderResumenEmail(loaded.payload, { assetBase: 'https://temporu.com/app/assets/brand' });
   } catch (_err) {
     return json({ ok: false, sent: false, message: 'No se pudo armar el correo.' }, 500);
   }

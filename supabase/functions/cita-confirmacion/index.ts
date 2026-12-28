@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
 
   let mail;
   try {
-    mail = renderCitaEmail(loaded.payload, { publicOrigin: runtime.origin, assetBase: runtime.origin + '/app/assets/brand' });
+    mail = renderCitaEmail(loaded.payload, { publicOrigin: runtime.origin, assetBase: 'https://temporu.com/app/assets/brand' });
   } catch (_err) {
     return json({ ok: true, sent: false, reason: 'not_configured' });
   }
