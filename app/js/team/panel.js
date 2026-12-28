@@ -15,7 +15,7 @@ import { createTourHost } from '../tour.js?v=ad0a648bba';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=9285d9c289';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=61406ca076';
 
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';

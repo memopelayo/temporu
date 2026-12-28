@@ -18,3 +18,16 @@ test('bell, unread count, real event labels and escaped text',()=>{
  assert.match(html,/&lt;img/);
  assert.match(notificationPanel({unread:0,items:[]}),/Todavía no hay/);
 });
+
+test('announcement presentation is ready without emitting synthetic notifications',()=>{
+ const row={id,kind:'announcement',is_read:false,title:'Novedad <script>',body:'Mensaje de Temporu\nNueva línea',event_at:'2026-12-28T10:30:00Z'};
+ const payload=normalizeNotifications({unread:1,items:[row,null,{...row,body:null}]});
+ assert.equal(payload.items.length,1);
+ const html=notificationPanel(payload);
+ assert.match(html,/kind-announcement/);
+ assert.match(html,/Novedad &lt;script&gt;/);
+ assert.match(html,/Mensaje de Temporu/);
+ assert.doesNotMatch(html,/<script>/);
+ assert.match(notificationButton(1),/has-unread/);
+ assert.doesNotMatch(notificationButton(0),/has-unread/);
+});

@@ -31,7 +31,7 @@ import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=9285d9c289';
+import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=61406ca076';
 
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
