@@ -31,7 +31,7 @@ function setup({rpc=async()=>({data:[],error:null}),invoke=async()=>({data:{sent
   };
   return {data:createSupabaseAdapter({url:'https://fixture.supabase.co',anonKey:'sb_publishable_fixture_only'}),calls,count:()=>count};
 }
-const input={slug:'ficticio',serviceId:id,staffId:id,date:'2030-01-01',start:600,name:'Fixture',whatsapp:'0000000000'};
+const input={slug:'ficticio',serviceId:id,staffId:id,date:'2030-01-01',start:600,name:'Fixture',whatsapp:'0000000000',email:'fixture@example.invalid'};
 test('same actual adapter shares one client between Auth, Team, and public booking',async()=>{
   const s=setup({rpc:async(name)=>({data:name==='team_my_businesses'?[member]:name==='public_book'?{code:'FICTICIO'}:[],error:null})});
   assert.equal((await s.data.session()).user.id,id);
@@ -40,13 +40,14 @@ test('same actual adapter shares one client between Auth, Team, and public booki
   assert.equal((await s.data.bookPublic(input)).code,'FICTICIO');
   assert.equal(s.count(),1);
   assert.deepEqual(s.calls.map(x=>x.name),['team_my_businesses','team_my_invites','public_book']);
-  assert(!('p_email' in s.calls[2].args));
+  assert.equal(s.calls[2].args.p_email,'fixture@example.invalid');
 });
-test('public booking preserves optional email normalization and fallback',async()=>{
-  const s=setup({rpc:async(name,args)=>('p_email'in args?{data:null,error:{code:'PGRST202',message:'schema cache'}}:{data:{code:'FIXTURE'},error:null})});
-  assert.equal((await s.data.bookPublic({...input,email:' Fixture@Example.Invalid '})).emailDropped,true);
-  assert.equal(s.calls.length,2); assert.equal(s.calls[0].args.p_email,'fixture@example.invalid');
-  assert(!('p_email'in s.calls[1].args));
+test('public booking never drops a required email, even if server is outdated',async()=>{
+  const s=setup({rpc:async()=>({data:null,error:{code:'PGRST202',message:'schema cache'}})});
+  await assert.rejects(s.data.bookPublic({...input,email:' Fixture@Example.Invalid '}));
+  assert.equal(s.calls.length,1); assert.equal(s.calls[0].args.p_email,'fixture@example.invalid');
+  await assert.rejects(s.data.bookPublic({...input,email:''}),/correo electrónico/);
+  assert.equal(s.calls.length,1);
 });
 test('public booking with ordinary error does not retry',async()=>{
   const s=setup({rpc:async()=>({data:null,error:{message:'Horario no disponible',code:'P0001'}})});
