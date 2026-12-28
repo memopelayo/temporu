@@ -38,8 +38,9 @@ Deno.serve(async (req) => {
   delete body.email;
   delete body.to;
 
-  const code = String(body.code || '').trim().toUpperCase();
-  if (!CODE.test(code)) return json({ ok: true, sent: false, reason: 'not_found' });
+  let code = String(body.code || '').trim().toUpperCase();
+  const byId = !code && /^[0-9a-f-]{36}$/i.test(String(body.appointment||'')) && /^[0-9a-f-]{36}$/i.test(String(body.business||''));
+  if (!CODE.test(code) && !byId) return json({ ok: true, sent: false, reason: 'not_found' });
 
   const url = Deno.env.get('SUPABASE_URL') || '';
   const runtime = requestRuntime(url, req.headers.get('origin'), Deno.env.get('PRO_QA_ORIGIN'));
@@ -49,10 +50,25 @@ Deno.serve(async (req) => {
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
+  if (byId) {
+    const authorization = req.headers.get('authorization') || '';
+    const anon = Deno.env.get('SUPABASE_ANON_KEY') || '';
+    if (!anon || !authorization.startsWith('Bearer ')) return json({ok:false,sent:false,reason:'forbidden'},403);
+    const userClient = createClient(url, anon, {global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
+    const user = await userClient.auth.getUser();
+    if (user.error || !user.data.user) return json({ok:false,sent:false,reason:'forbidden'},403);
+    const check = await userClient.rpc('appointment_mail_access',{p_bid:body.business,p_appt:body.appointment});
+    if (check.error || check.data !== true) return json({ok:false,sent:false,reason:'forbidden'},403);
+    const target = await admin.from('appointments').select('code').eq('id',body.appointment).eq('business_id',body.business).maybeSingle();
+    if (target.error || !target.data) return json({ok:false,sent:false,reason:'not_found'});
+    code = target.data.code;
+  }
   const loaded = await loadCita(admin, code);
   if (loaded.missing) return json({ ok: true, sent: false, reason: 'not_found' });
   if (loaded.error) return json({ ok: true, sent: false, reason: 'not_configured' });
 
+  if (Deno.env.get('CITA_EMAIL_ENABLED') !== 'true' || !Deno.env.get('BREVO_API_KEY') || !Deno.env.get('BREVO_SENDER_EMAIL')) return json({ok:true,sent:false,reason:'not_configured'});
+  if (!deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA')))) return json({ok:true,sent:false,reason:'qa_delivery_disabled'});
   const env = {
     CITA_EMAIL_ENABLED: deliveryAllowed(runtime, Deno.env.get('CITA_EMAIL_ENABLED'), loaded.row.email, combinedQaAllowlist(Deno.env.get('QA_EMAIL_ALLOWLIST'), Deno.env.get('QA_EMAIL_ALLOWLIST_EXTRA'))) ? 'true' : 'false',
     BREVO_API_KEY: Deno.env.get('BREVO_API_KEY') || '',

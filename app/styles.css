@@ -1093,3 +1093,11 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .abs-danger-fill {background:#994A39!important;border-color:#994A39!important;color:#fff!important}
 .abs-shell .abs-title>div {min-width:0}
 .abs-shell {overflow-wrap:anywhere}
+
+/* Shared booking interaction states; preserve contrast and reduced-motion preferences. */
+.btn.primary:not(:disabled):active{filter:brightness(.82)}
+.btn.primary:disabled:not(.is-pending){background:#e5e5e1!important;color:#777d77!important;opacity:1}
+.btn.primary.is-pending{background:#263a31!important;color:#fff!important;opacity:1;cursor:wait}
+.inp.is-invalid{border-color:#b55745!important;box-shadow:0 0 0 1px #b55745}
+.booking-field-error{margin:6px 0 0;font-size:13px;color:#a34836}
+.booking-success{background:#e2c78d;color:#40351e;border-radius:16px;padding:14px 18px;font-weight:750;display:flex;align-items:center;gap:10px;margin-bottom:12px}

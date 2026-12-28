@@ -1,3 +1,4 @@
+import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=07ecf308db';
 import {openAbsenceManager} from '../absence-management.js?v=8c830fdecc';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=8b6f4949b2';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
@@ -11,7 +12,7 @@ import { mountAvailabilityManager, mayViewAvailability } from './availability-pa
 import { mountServiceManager, mayViewServices } from './services-panel.js?v=5ac0022cf6';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=123912c5ac';
 import { mountClientManager } from './clients-panel.js?v=941401f0b2';
-import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=2cfe0db02c';
+import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=4f057cc94f';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
@@ -58,6 +59,7 @@ export function mountMembershipPicker(data,route,invites) {
   }
   root.addEventListener('click',async e=>{
     const t=e.target.closest('button');if(!t||busy)return;
+    if(t.hasAttribute('data-team-created-close')){created=null;note='';await refresh();return;}
     if(t.hasAttribute('data-team-quit')){await signOut(data);return;}
     const m=route.list.find(x=>x.id===t.dataset.teamOpen&&!x.suspended);
     if(m){routeTo(m.slug);return;}
@@ -123,7 +125,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   let initialPanel=proParams.has('proLocal')?({equipo:'data-team-manage-staff',bloqueos:'data-team-manage-availability',servicios:'data-team-manage-services'}[proParams.get('proPanel')]||null):null;
   function openInitialPanel(){if(!initialPanel)return;const panel=initialPanel;initialPanel=null;root.querySelector('['+panel+']')?.click();}
   let renderEpoch=0;
-  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false;
+  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false,created=null;
   const notifications=createAgendaNotifications({data,bid:member.id,root,global:proContext?.role==='general_manager',canRead:()=>Boolean(agenda&&!disposed&&perms.has('agenda.view'))});
   const tour=createTourHost({
     getContext:()=>({
@@ -152,7 +154,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   }
   function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;clientPage=null;clientCursors=[];
     root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
-  function render(){renderEpoch++;if(helpMode){showHelp();return;}if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy,unread:notifications.unread,absenceAvailable:typeof data.absenceList==='function'});if(tour.isActive())tour.refresh();}
+  function render(){renderEpoch++;if(helpMode){showHelp();return;}if(created){root.innerHTML=frame('<div class="booking-success">'+ic('check',22)+' Cita generada</div><h1 class="h1">'+esc(created.name)+'</h1><p class="sub">'+esc(member.name)+' · '+esc(created.date)+' · '+esc(t12(hhmm(created.start)))+'</p><p class="note" id="team-created-mail" role="status">'+esc(created.mail)+'</p><button type="button" class="btn primary" data-team-created-close>Cerrar</button>');return;}if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy,unread:notifications.unread,absenceAvailable:typeof data.absenceList==='function'});updateEditorValidity();if(tour.isActive())tour.refresh();}
   async function readAccess(id) {
     const access=chooseMembership(await data.team.businesses(),member.id);
     if(id!==request||disposed)return null;
@@ -169,7 +171,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
     return id!==request||disposed?null:{a,p};
   }
   async function refresh() {
-    if(disposed||busy)return;
+    if(disposed||busy||created)return;
     const id=++request,wanted=date;
     clear('Cargando agenda…');
     try {
@@ -204,6 +206,27 @@ export function mountAdmin(data,member,userId,proContext=null) {
       const input=root.querySelector('#'+selector);if(input)editor[key]=input.value;
     }
   }
+  function updateEditorValidity(){
+    if(!editor||!agenda||clientPage||busy)return;
+    captureEditor();
+    const form={name:root.querySelector('#team-ed-name'),phone:root.querySelector('#team-ed-phone'),email:root.querySelector('#team-ed-email')};
+    if(editor.kind==='book'){
+      const errors=contactErrors(editor.name,editor.phone,editor.email,{optional:editor.source==='sincita',existingName:!!editor.clientId,existingPhone:!!editor.clientHasPhone});
+      for(const k of Object.keys(form))fieldFeedback(form[k],errors[k]);
+    }
+    const btn=root.querySelector('[data-team-editor-save]');
+    if(btn){try{if(editor.uncertain)throw Error('uncertain');validateEditor(editor,agenda,perms);btn.disabled=false;}catch{btn.disabled=true;}}
+  }
+  function showTeamCreated(saved,payload,draft){
+    created={name:draft.clientLabel||draft.name||'Cliente sin cita',date:payload.date,start:payload.startMin,mail:payload.email?'Enviando confirmación por correo…':'No se registró correo.'};
+    editor=null;render();
+    if(payload.email&&data.sendCitaConfirmacion){
+      const target=created;
+      Promise.resolve(data.sendCitaConfirmacion({business:member.id,appointment:saved.id})).then(result=>{
+        if(created===target){created.mail=mailStatus(result);const status=root.querySelector('#team-created-mail');if(status)status.textContent=created.mail;}
+      }).catch(()=>{if(created===target){created.mail=mailStatus(null);render();}});
+    }else if(payload.email){created.mail=mailStatus(null);render();}
+  }
   async function loadEditorDay(wanted){
     if(!editor||busy)return;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(wanted)||wanted<cityClock().date){note='Selecciona una fecha vigente.';render();return;}
@@ -232,19 +255,34 @@ export function mountAdmin(data,member,userId,proContext=null) {
     finally{busy=false;}
   }
   async function saveEditor(){
-    if(busy||!editor||!agenda)return;
+    if(busy||!editor||!agenda||editor.uncertain)return;
     captureEditor();let payload;
     try{payload=validateEditor(editor,agenda,perms);}catch(err){note=err.message;render();return;}
-    const kind=editor.kind,target=editor.date;busy=true;++request;clear('Guardando…');
+    const kind=editor.kind,target=editor.date,draft={...editor};busy=true;const id=++request;
+    const finish=pendingButton(root.querySelector('[data-team-editor-save]'),kind==='book'?'Generando cita…':'Guardando cambio…');
     try{
       const saved=kind==='book'?await data.team.book(payload):await data.team.reschedule(payload);
-      validateSavedAppointment(saved,payload,kind);if(kind!=='book'&&data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:member.id,appointment:saved.id||payload.id});
-      date=target;note=kind==='book'?'Cita registrada.':'Horario actualizado.';
+      validateSavedAppointment(saved,payload,kind);
+      date=target;
+      if(kind==='book'){showTeamCreated(saved,payload,draft);return;}
+      if(data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:member.id,appointment:saved.id||payload.id});
+      note='Horario actualizado.';busy=false;await refresh();
     }catch(err){
-      // Do not repeat an uncertain mutation. Check both days if a move was attempted.
-      date=target;note=mutationFeedback(err,kind);
-    }finally{busy=false;if(!disposed)await refresh();}
+      date=target;
+      try{
+        const read=await readDay(target,id);
+        if(!read)throw Error('access');
+        agenda=read.a;perms=read.p;
+        if(kind==='book'){
+          const saved=agenda.appointments.find(x=>x.id===payload.requestId);
+          if(saved){validateSavedAppointment(saved,payload,kind);showTeamCreated(saved,payload,draft);return;}
+        }
+        editor={...draft,uncertain:true};note=mutationFeedback(err,kind);
+      }catch{editor={...draft,uncertain:true};note='No pudimos verificar si se guardó. Vuelve a la agenda antes de repetir.';finish();const btn=root.querySelector('[data-team-editor-save]');if(btn)btn.disabled=true;return;}
+      render();
+    }finally{busy=false;finish();if(!created)updateEditorValidity();}
   }
+
   root.addEventListener('click',async e=>{
     const t=e.target.closest('button');if(!t||busy||disposed||clientMode)return;
     if(t.hasAttribute('data-team-quit')){disposed=true;++request;clear('Cerrando sesión…');await signOut(data);return;}
@@ -316,11 +354,12 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if(t.dataset.teamConfirm&&mayCancel(perms,agenda,agenda.appointments.find(a=>a.id===t.dataset.teamConfirm))){confirmId=t.dataset.teamConfirm;render();return;}
     if(t.dataset.teamCancel)await cancel(t.dataset.teamCancel);
   });
+  root.addEventListener('input',()=>updateEditorValidity());
   root.addEventListener('change',e=>{
     if(!editor||busy||disposed)return;
     if(e.target.id==='team-ed-date'){loadEditorDay(e.target.value);return;}
     if(['team-ed-service','team-ed-staff'].includes(e.target.id)){captureEditor();editor.startMin='';note='';render();}
-    else if(e.target.id==='team-ed-start')captureEditor();
+    else if(e.target.id==='team-ed-start')updateEditorValidity();
   });
   // Refresh in place only on the actual agenda. Keep an editor, cancellation
   // confirmation, help, or management panel intact; recheck server permissions.

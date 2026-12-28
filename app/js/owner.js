@@ -1,3 +1,4 @@
+import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=07ecf308db';
 import {openAbsenceManager} from './absence-management.js?v=8c830fdecc';
 import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
@@ -8,7 +9,7 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=a3345108e0';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=cccc607dba';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -85,9 +86,13 @@ async function persist(options) {
         state = fresh;
         giro = getGiro(state.business.giroId);
         applyTheme(giro, state.business.brandColor);
-        ui = freshUi();
-        render();
-        toast(esc(message + ' Se actualizó la agenda; revisa antes de repetir.'));
+        if (options?.recoverDraft) {
+          const made=options.createdCode&&state.appointments.find(a=>a.code===options.createdCode);
+          if(made)return true;
+          ui.screen=options.recoverScreen;ui.draft=options.recoverDraft;ui.walk=options.recoverWalk||ui.walk;
+          reloadRequired=!/campos no permitidos|horario|agenda cambió|correo|WhatsApp|nombre|no disponible|permiso/i.test(message);
+          render();showErr(reloadRequired?'No pudimos comprobar el resultado. Recarga la agenda antes de repetir.':'No se pudo generar la cita. Revisa el horario y los datos antes de volver a intentar.');
+        } else {ui = freshUi();render();toast(esc(message + ' Se actualizó la agenda; revisa antes de repetir.'));}
       } catch (reloadErr) {
         reloadRequired = true;
         toast(esc(message + ' Recarga la página antes de volver a guardar.'));
@@ -178,6 +183,7 @@ function showErr(msg) {
 }
 
 function go(screen, extra) {
+  if(screen!=='detail')ui.created=false;
   if (extra) Object.assign(ui, extra);
   ui.screen = screen;
   render();
@@ -293,6 +299,38 @@ function readForm() {
   d.notes = document.getElementById('c-notes').value;
 }
 
+function updateBookingForm(show=false){
+  const form=ui?.screen==='form',walk=ui?.screen==='sincita';
+  if(!form&&!walk)return;
+  const prefix=form?'c-':'wi-',n=document.getElementById(prefix+'name'),p=document.getElementById(prefix+'phone'),e=document.getElementById(prefix+'email');
+  if(!n||!p||!e)return;
+  const errs=contactErrors(n.value,p.value,e.value,{optional:walk||!!ui.draft?.id});
+  for(const [key,input] of [['name',n],['phone',p],['email',e]])fieldFeedback(input,errs[key],show);
+  const button=document.querySelector(form?'[data-save-appt]':'[data-save-walk]');
+  if(button&&!saving)button.disabled=!!(reloadRequired||ro()||Object.values(errs).some(Boolean)||(form?(!ui.draft.start||!n.value.trim()):!nextWalkin(state,ui.walk.staffId,durationFor(state,ui.walk.serviceId,45))));
+}
+function updateClientSearch(){
+ const q=document.getElementById('c-search'),list=document.getElementById('c-results');if(!q||!list)return;
+ const term=q.value.trim().toLocaleLowerCase('es');
+ const found=term?(state.clients||[]).filter(c=>c.name.toLocaleLowerCase('es').includes(term)||(digits(term)&&digits(c.whatsapp).includes(digits(term)))).slice(0,8):[];
+ list.innerHTML=found.map(c=>'<button type="button" class="row" data-book-client="'+esc(c.id)+'"><span class="t"><b>'+esc(c.name)+'</b><small>'+esc(c.whatsapp||'')+'</small></span></button>').join('')+(term&&!found.length?'<p class="helper">No encontramos clientes. Puedes registrar uno nuevo.</p>':'');
+}
+function selectBookingClient(id){
+ readForm();const c=state.clients.find(x=>x.id===id);ui.draft.clientId=c?c.id:'';
+ if(c){ui.draft.clientName=c.name;ui.draft.whatsapp=c.whatsapp||'';ui.draft.clientEmail=(state.appointments||[]).filter(a=>a.clientId===c.id&&a.clientEmail).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.clientEmail||'';}
+ else{ui.draft.clientName='';ui.draft.whatsapp='';ui.draft.clientEmail='';}
+ render();
+}
+function showCreated(made){
+ if(!made)return;
+ ui.draft=made.id;ui.date=made.date;ui.screen='detail';ui.created=true;ui.mailResult=made.clientEmail?'Enviando confirmación por correo…':'No se registró correo.';
+ render();
+ if(made.clientEmail&&data.sendCitaConfirmacion){
+   const target=made.id;Promise.resolve(data.sendCitaConfirmacion(made.code)).then(result=>{
+     if(ui?.draft===target&&ui.created){ui.mailResult=mailStatus(result);const status=document.getElementById('booking-email-status');if(status)status.textContent=ui.mailResult;}
+   }).catch(()=>{if(ui?.draft===target&&ui.created){ui.mailResult=mailStatus(null);const status=document.getElementById('booking-email-status');if(status)status.textContent=ui.mailResult;}});
+ }else if(made.clientEmail){ui.mailResult=mailStatus(null);const status=document.getElementById('booking-email-status');if(status)status.textContent=ui.mailResult;}
+}
 function screenForm() {
   const d = ui.draft;
   const dur = durationFor(state, d.serviceId, d.durationMin || 45);
@@ -307,15 +345,14 @@ function screenForm() {
   const dayBtns = days.map((ds) => '<button type="button" class="day' + (d.date === ds ? ' on' : '') + '" data-pick-date="' + ds + '" data-testid="pick-date"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + Number(ds.slice(8)) + '</span></button>').join('');
   const slotData = listSlots(d);
   const slotBtns = slotData.map((s) => '<button type="button" class="slot' + (d.start === s.start && s.free ? ' on' : '') + '" data-pick-slot="' + s.start + '" data-testid="pick-slot" data-start="' + s.start + '" data-end="' + s.end + '"' + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>').join('');
-  const clients = (state.clients || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const opts = '<option value="">Escribir otro nombre</option>' + clients.map((c) => '<option value="' + c.id + '"' + (d.clientId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
+
   const action = '<div class="actionbar"><div class="sum"><span data-testid="appt-end" data-end="' + esc(end) + '" data-duration="' + dur + '">'
     + (end ? 'Termina a las ' + t12(end) : 'Elige una hora') + '</span><b>' + durTxt(dur) + '</b></div>'
-    + '<button type="button" class="btn primary" data-save-appt data-testid="save-appt" data-check-visible="1"' + (d.start && !ro() ? '' : ' disabled') + '>' + ic('check', 18) + 'Guardar</button></div>';
+    + '<button type="button" class="btn primary" data-save-appt data-testid="save-appt" data-check-visible="1" disabled>' + ic('check', 18) + (d.id?'Guardar cambio':'Generar cita') + '</button></div>';
   return shell('<div class="pad"><div class="eyebrow">' + (d.id ? 'Cambiar horario' : esc(v().newAppointment)) + '</div>'
     + '<h1 class="h1" style="font-size:28px;margin-top:6px">' + (d.id ? 'La salida se calcula sola' : 'Aparta el horario') + '</h1>'
     + '<p class="sub">La hora de fin sale de la duración del servicio. No se teclea a mano.</p>'
-    + '<div class="form"><div class="f"><label for="c-pick">' + esc(v().clientOne) + '</label><div class="inp"><select id="c-pick">' + opts + '</select></div></div>'
+    + '<div class="form"><div class="f"><label for="c-search">Buscar cliente</label><div class="inp"><input id="c-search" autocomplete="off" placeholder="Nombre o teléfono"></div><div id="c-results" class="list"></div><button type="button" class="btn outline sm" data-book-client="">Registrar nuevo cliente</button></div>'
     + '<div class="f2"><div class="f"><label for="c-name">Nombre</label><div class="inp"><input id="c-name" data-testid="appt-name" value="' + esc(d.clientName) + '" placeholder="Nombre"></div></div>'
     + '<div class="f"><label for="c-phone"><i>WhatsApp</i></label><div class="inp"><input id="c-phone" data-testid="appt-phone" inputmode="numeric" value="' + esc(d.whatsapp) + '" placeholder="10 dígitos"></div></div></div>'
     + '<div class="f"><label for="c-email">Correo electrónico</label><div class="inp"><input id="c-email" type="email" autocomplete="email" value="' + esc(d.clientEmail || '') + '" placeholder="nombre@correo.com"></div></div>'
@@ -349,7 +386,7 @@ function screenDetail() {
   if (!a) return screenAgenda();
   const manage = citaUrl(a.code);
   const confirmHref = a.whatsapp ? waHref(a.whatsapp, msgConfirm(state.business, a, a.serviceName, a.staffName, manage)) : '';
-  return shell('<div class="pad"><div class="eyebrow">Cita ' + esc(appointmentReference(a)||'') + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
+  return shell('<div class="pad">' + (ui.created?'<div class="booking-success">'+ic('check',22)+' Cita generada</div><p class="note" id="booking-email-status" role="status">'+esc(ui.mailResult)+'</p>':'') + '<div class="eyebrow">Cita ' + esc(appointmentReference(a)||'') + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
     + '<div class="ticket"><div class="hd"><b>' + esc(a.serviceName) + '</b><span class="price">' + money(a.price) + '</span></div><div class="dl">'
     + '<div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(a.date))) + '</span></div>'
     + '<div class="r"><span class="k">Hora</span><span class="v" data-testid="detail-end" data-start="' + a.start + '" data-end="' + a.end + '" data-duration="' + a.durationMin + '">' + t12(a.start) + ' a ' + t12(a.end) + '</span></div>'
@@ -362,7 +399,7 @@ function screenDetail() {
     + (confirmHref && a.status !== 'cancelada' ? '<a class="btn primary" data-tour="wa-confirm" data-testid="wa-confirm" href="' + esc(confirmHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Mandar confirmación</a>' : '')
     + (a.status !== 'cancelada' ? '<button type="button" class="btn outline" data-edit="' + a.id + '" data-testid="edit-appt"' + (ro() ? ' disabled' : '') + '>' + ic('arrows-clockwise', 18) + 'Cambiar horario</button>' : '')
     + (a.status !== 'cancelada' ? '<button type="button" class="btn danger" data-ask-cancel="' + a.id + '" data-testid="cancel-appt"' + (ro() ? ' disabled' : '') + '>' + ic('x-circle', 18) + esc(v().cancelAppointment) + '</button>' : '')
-    + '</div></div>', { sub: 'Detalle', tab: 'agenda' });
+    + (ui.created?'<button type="button" class="btn primary" data-close-created>Cerrar</button>':'') + '</div></div>', { sub: 'Detalle', tab: 'agenda' });
 }
 
 function screenWalk() {
@@ -693,6 +730,7 @@ function render() {
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
   document.getElementById('app').innerHTML = fn();
+  updateBookingForm();
   if(ui.screen==='proDashboard'&&data.proScope) {
     const root=document.getElementById('pro-dashboard-root'), id=state.business.id;
     data.proScope().then(scope=>{
@@ -723,6 +761,7 @@ function render() {
 }
 
 function openNew() {
+  ui.created=false;
   if (!writeOk()) return;
   const svc = activeServices(state)[0];
   const staff = activeStaff(state)[0];
@@ -736,6 +775,7 @@ function openNew() {
 }
 
 function openEdit(id) {
+  ui.created=false;
   if (!writeOk()) return;
   const a = state.appointments.find((x) => x.id === id);
   if (!a) return;
@@ -807,12 +847,14 @@ async function saveAppt() {
     createdCode = created.code;
     ui.draft = created.id;
   }
-  if (!await persist()) return;
+  const restore={recoverDraft:{...d},recoverScreen:'form',createdCode};
+  const finish=pendingButton(document.querySelector('[data-save-appt]'),d.id?'Guardando cambio…':'Generando cita…');
+  const ok=await persist(restore);finish();if(!ok){updateBookingForm();return;}
   if(d.id&&data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:state.business.id,appointment:d.id});
   if (createdCode) {
-    const made = state.appointments.find((a) => a.code === createdCode)
-      || state.appointments.find((a) => a.date === patch.date && a.start === patch.start && a.clientName === patch.clientName);
-    if (made) ui.draft = made.id;
+    const made = state.appointments.find((a) => a.code === createdCode);
+    if (made) {showCreated(made);return;}
+    toast('Revisa la agenda para confirmar la cita.');ui.screen='agenda';render();return;
   }
   ui.date = patch.date;
   ui.screen = 'detail';
@@ -840,9 +882,10 @@ async function saveWalk() {
     client = { id: uid('cli'), name: w.name.trim(), whatsapp: digits(w.phone), notes: 'Llegó sin cita.', freqWeeks: giro.returnWeeks, createdAt: new Date().toISOString() };
     state.clients.push(client);
   } else client.name = w.name.trim();
+  const createdCode=uniqueCode(state.appointments.map((a) => a.code));
   state.appointments.push({
     id: uid('cit'),
-    code: uniqueCode(state.appointments.map((a) => a.code)),
+    code: createdCode,
     ...(data.kind==='local'?{referenceCode:makeReferenceCode()}:{}),
     clientId: client.id,
     clientName: client.name,
@@ -862,7 +905,9 @@ async function saveWalk() {
     notes: 'Sin cita',
     createdAt: new Date().toISOString(),
   });
-  if (!await persist()) return;
+  const finish=pendingButton(document.querySelector('[data-save-walk]'),'Generando cita…');
+  const ok=await persist({recoverDraft:{},recoverWalk:{...w},recoverScreen:'sincita',createdCode});finish();if(!ok){updateBookingForm();return;}
+  const made=state.appointments.find(a=>a.code===createdCode);if(made){showCreated(made);return;}
   ui.date = spot.date;
   ui.mode = 'day';
   ui.screen = 'agenda';
@@ -982,6 +1027,8 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.dataset.pickStaff) { readForm(); ui.draft.staffId = t.dataset.pickStaff; ui.draft.start = ''; render(); return; }
   if (t.dataset.pickDate) { readForm(); ui.draft.date = t.dataset.pickDate; ui.draft.start = ''; render(); return; }
   if (t.dataset.pickSlot) { readForm(); ui.draft.start = t.dataset.pickSlot; render(); return; }
+  if(t.hasAttribute('data-book-client')){selectBookingClient(t.dataset.bookClient);return;}
+  if(t.hasAttribute('data-close-created')){ui.created=false;go('agenda');return;}
   if (t.hasAttribute('data-save-appt')) { saveAppt(); return; }
   if (t.dataset.edit) { openEdit(t.dataset.edit); return; }
   if (t.dataset.askCancel) {
@@ -1075,6 +1122,8 @@ document.getElementById('app').addEventListener('change', async (e) => {
 });
 
 document.getElementById('app').addEventListener('input', (e) => {
+  if(e.target.id==='c-search'){updateClientSearch();return;}
+  if(['c-name','c-phone','c-email','wi-name','wi-phone','wi-email'].includes(e.target.id))updateBookingForm();
   if (ui && e.target.id === 'cq') {
     ui.query = e.target.value;
     const pos = e.target.selectionStart;
@@ -1338,4 +1387,4 @@ function bindAgendaRefresh() {
   bindAgendaPolling(agendaRefresh);
 }
 
-main();
+main().catch(()=>showBlocked('No se pudo abrir Temporu. Recarga la página para volver a intentar.'));

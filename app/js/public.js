@@ -1,3 +1,4 @@
+import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=07ecf308db';
 import {mountAbsenceOffer} from './absence-management.js?v=8c830fdecc';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
@@ -34,17 +35,12 @@ let appointmentBusy = false;
 async function appointmentAction(button, task) {
   if (appointmentBusy) return;
   appointmentBusy = true;
-  const wasDisabled = button.disabled;
-  button.disabled = true;
-  button.setAttribute('aria-busy', 'true');
+  const finish=pendingButton(button,button.hasAttribute('data-confirm')?'Confirmando cita…':button.hasAttribute('data-cancel-yes')?'Cancelando cita…':'Guardando cambio…');
   try { await task(); }
   catch (err) { toast(esc(err.message || 'No se confirmó el cambio. Revisa antes de repetir.')); }
   finally {
     appointmentBusy = false;
-    if (button.isConnected) {
-      button.disabled = wasDisabled;
-      button.removeAttribute('aria-busy');
-    }
+    finish();updatePublicValidation();
   }
 }
 
@@ -60,7 +56,7 @@ function render(html) {
   document.getElementById('app').innerHTML = html;
   const scroll = document.querySelector('#app .scroll');
   if (scroll && !scroll.querySelector('.confirm-foot')) scroll.insertAdjacentHTML('beforeend', sealHtml());
-  mountPlaceView();
+  mountPlaceView();updatePublicValidation();
 }
 
 function missing(msg) {
@@ -231,6 +227,14 @@ function renderHorario() {
     + '<button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1"' + (ok ? '' : ' disabled') + '>Continuar ' + ic('arrow-right', 18) + '</button></div>';
 }
 
+function updatePublicValidation(){
+ const name=document.getElementById('c-name'),phone=document.getElementById('c-phone'),email=document.getElementById('c-email'),button=document.querySelector('[data-confirm]');
+ if(!name||!phone||!email||!button)return;
+ const err=contactErrors(name.value,phone.value,email.value);
+ fieldFeedback(name,err.name);fieldFeedback(phone,err.phone);fieldFeedback(email,err.email);
+ if(!appointmentBusy)button.disabled=Object.values(err).some(Boolean);
+}
+document.getElementById('app').addEventListener('input',updatePublicValidation);
 function renderDatos() {
   const dur = durationFor(state, book.serviceId, 45);
   const end = addMinutes(book.start, dur);
@@ -238,7 +242,7 @@ function renderDatos() {
   const s = state.services.find((x) => x.id === book.serviceId);
   return head(3) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 3 de 3</div>'
     + '<h1 class="h1" style="margin-top:8px">¿A nombre de quién?</h1>'
-    + '<p class="sub">Tu nombre, tu <i>WhatsApp</i> y, si quieres, tu correo. No hay que crear cuenta ni bajar ninguna <i>app</i>.</p>'
+    + '<p class="sub">Tu nombre, tu <i>WhatsApp</i> y tu correo. No hay que crear cuenta ni bajar ninguna <i>app</i>.</p>'
     + '<div class="ticket"><div class="hd"><b>' + esc(s ? s.name : '') + '</b><span class="price">' + money(s ? s.price : 0) + '</span></div>'
     + '<div class="dl"><div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(book.date))) + '</span></div>'
     + '<div class="r"><span class="k">Hora</span><span class="v">' + t12(book.start) + ' a ' + t12(end) + '</span></div>'
@@ -253,7 +257,7 @@ function renderDatos() {
     + '<p class="err" id="err" hidden></p>'
     + '<p class="note">' + ic('lock-simple', 16) + '<span>El negocio podrá contactarte en tu WhatsApp. No se envían recordatorios automáticos por WhatsApp.</span></p>'
     + '</div></div>'
-    + '<div class="actionbar"><button type="button" class="btn primary" data-confirm data-testid="confirm-booking" data-check-visible="1">' + ic('check', 18) + 'Confirmar cita</button></div>';
+    + '<div class="actionbar"><button type="button" class="btn primary" data-confirm data-testid="confirm-booking" data-check-visible="1" disabled>' + ic('check', 18) + 'Confirmar cita</button></div>';
 }
 
 function renderDone(appt) {
@@ -325,7 +329,7 @@ function emailNote() {
       + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu referencia y tu liga.</span></p>';
   }
   const reason = book.mail && book.mail.reason;
-  if (reason === 'not_configured') {
+  if (reason === 'not_configured' || reason === 'qa_delivery_disabled') {
     return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
       + '<span>Guardamos <b>' + esc(book.email) + '</b>. El envío de correo está desactivado en este momento. Guarda tu referencia y tu liga.</span></p>';
   }

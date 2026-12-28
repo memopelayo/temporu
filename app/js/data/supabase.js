@@ -199,7 +199,7 @@ export function createSupabaseAdapter(config) {
   async function sendCitaConfirmacion(code) {
     const client = await ensure();
     const { data, error } = await client.functions.invoke('cita-confirmacion', {
-      body: { code: String(code || '').trim().toUpperCase() },
+      body: typeof code==='object'&&code!==null?{business:code.business,appointment:code.appointment}:{ code: String(code || '').trim().toUpperCase() },
     });
     const parsed = await readFunction(data, error);
     if (error && functionMissing(error, parsed)) return { sent: false, reason: 'unavailable' };
