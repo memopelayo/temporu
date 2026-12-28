@@ -270,3 +270,35 @@ body.pro-role-owner .brandbar .pw-brand-wordmark { clip-path:inset(0 0 0 34%);fi
 .pro-workspace .pw-nav .pw-alert-badge { position:absolute;top:1px;left:calc(50% + 10px);background:#B85F4D;color:#fff;font-size:10px;border-radius:99px;min-width:17px;line-height:17px;padding:0 4px;text-align:center;z-index:1; }
 @media(min-width:600px){ .pro-workspace .pa-dim-main {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 18px;} .pro-workspace .pa-dim-values {grid-template-columns:repeat(auto-fit,minmax(100px,1fr));} .pro-workspace .pa-dim-values strong {font-size:18px;} .pro-workspace .pa-context {font-size:12px;} .pro-workspace .pw-alert-filters {grid-template-columns:repeat(3,minmax(0,1fr));} }
 @media(min-width:900px){.pro-workspace .pw-nav .pw-alert-badge {top:12px;left:auto;right:6px;}}
+
+/* Scoped drill-down navigation and compact, interactive rankings. */
+.pro-workspace.pw-branch-view.pw-owner { --pw-detail-bg:#E5E3DF; }
+.pro-workspace.pw-branch-view.pw-manager { --pw-detail-bg:#DFE9F2; }
+.pro-workspace.pw-branch-view { background:var(--pw-detail-bg); }
+.pro-workspace .pa-navigation { display:flex;align-items:flex-start;gap:9px;min-width:0; }
+.pro-workspace .pa-back { display:flex;align-items:center;justify-content:center;gap:3px;min-height:40px;padding:4px 8px;border:1px solid var(--pw-line);border-radius:10px;background:#fff;color:var(--pw-ink);font-size:12px;flex:none; }
+.pro-workspace .pa-breadcrumb { display:flex;align-items:center;flex-wrap:wrap;gap:3px 5px;min-width:0;min-height:40px;color:var(--muted);font-size:12px;line-height:1.35; }
+.pro-workspace .pa-breadcrumb .ic { flex:none; }
+.pro-workspace .pa-crumb { color:var(--pw-ink);text-decoration:underline;text-underline-offset:3px;text-align:left;min-height:30px;padding:3px 0;overflow-wrap:anywhere; }
+.pro-workspace .pa-breadcrumb [aria-current] { font-weight:700;color:var(--pw-ink);overflow-wrap:anywhere; }
+.pro-workspace .pa-detail-heading { display:flex;gap:11px;align-items:center;min-width:0;padding:12px 14px;background:#fff;border-radius:12px;border-left:4px solid var(--pw-accent); }
+.pro-workspace .pa-detail-heading>.ic { color:var(--pw-ink);flex:none; }
+.pro-workspace .pa-detail-heading>div { min-width:0;display:grid;gap:4px; }
+.pro-workspace .pa-detail-heading h2 { font-size:clamp(19px,5vw,25px);line-height:1.15;overflow-wrap:anywhere; }
+.pro-workspace .pa-detail-heading .sub { font-size:12px;line-height:1.4; }
+.pro-workspace.pw-branch-view .pw-primary,.pro-workspace.pw-detail-view .pw-primary { background:#fff;color:var(--pw-ink);border:1px solid var(--pw-line);border-left:4px solid var(--pw-accent);padding:14px;min-height:88px; }
+.pro-workspace.pw-branch-view .pw-primary .pw-metric-label,.pro-workspace.pw-detail-view .pw-primary .pw-metric-label,.pro-workspace.pw-branch-view .pw-primary .pw-context,.pro-workspace.pw-detail-view .pw-primary .pw-context { color:var(--muted); }
+.pro-workspace.pw-branch-view .pw-primary .pw-number,.pro-workspace.pw-detail-view .pw-primary .pw-number { font-size:clamp(27px,7vw,36px); }
+.pro-workspace.pw-branch-view .pw-primary .pw-positive { color:#286146; }
+.pro-workspace.pw-branch-view .pw-primary .pw-negative { color:#A7483B; }
+.pro-workspace .pa-ranking,.pro-workspace .pa-dim-list:not([hidden]) { display:grid;gap:7px; }
+.pro-workspace .pa-dim-list:not([hidden]) { padding-bottom:10px; }
+.pro-workspace .pa-entity-card { padding:11px 12px;border:1px solid var(--pw-line);border-radius:12px;background:#fff; }
+.pro-workspace .pa-dim-section .pa-entity-card { background:var(--pw-soft);border-color:transparent; }
+.pro-workspace .pa-service-card { border-left:3px solid var(--pw-accent); }
+.pro-workspace .pa-entity-card .pa-dim-identity strong { font-size:14px;line-height:1.25; }
+.pro-workspace .pa-entity-card .pa-context { font-size:11px; }
+.pro-workspace .pa-entity-card .pa-share .pw-meter { height:5px; }
+.pro-workspace .pa-entity-card:focus-visible,.pro-workspace .pa-back:focus-visible,.pro-workspace .pa-crumb:focus-visible { outline:2px solid var(--pw-ink);outline-offset:2px; }
+@media(min-width:600px){.pro-workspace .pa-ranking {grid-template-columns:repeat(2,minmax(0,1fr));}.pro-workspace .pa-breadcrumb {font-size:13px;}}
+.pro-workspace .pa-branch-rank { grid-template-columns:minmax(65px,1fr) minmax(36px,1fr) auto 14px;text-align:left;width:100%;min-height:40px; }

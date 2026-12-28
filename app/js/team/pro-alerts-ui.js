@@ -1,4 +1,5 @@
 import {ic} from '../icons.js';
+import {renderDetailNav,renderDetailContext} from './pro-analysis-ui.js?v=20261227pro4';
 const states={resolve:'Resuelta',dismiss:'Descartada',reopen:'Reabierta',snooze:'Pospuesta',assign:'Asignada al gerente',unassign:'Asignación retirada'};
 const categories={value_drop:['Rendimiento','trend-down'],demand_drop:['Demanda','chart-bar'],cancel_rate:['Cancelaciones','calendar-x'],capacity:['Capacidad','clock']};
 const date=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'});
@@ -11,8 +12,8 @@ export function alertPendingCount(list){return list.filter(isPending).length;}
 function stateText(a){if(a.status==='resolved')return 'Resuelta';if(a.status==='dismissed')return 'Descartada';if(isSnoozed(a))return 'Pospuesta';if(!a.is_current&&!a.assigned)return 'Ya no se detecta';return a.assigned?'Asignada':'Pendiente';}
 function select(label,options,selected,onChange){const s=el('select');s.setAttribute('aria-label',label);for(const [value,text] of options){const o=el('option',text);o.value=value;s.append(o);}s.value=selected;s.onchange=()=>onChange(s.value);return s;}
 function metric(label,value,cls=''){const b=el('div',null,'hcard pw-alert-stat '+cls);b.append(el('span',label,'sub'),el('strong',String(value)));return b;}
-export function mountProAlertCenter(parent,{alerts,scope,owner,data,brand,onUpdate,onDetail}){
- let rows=alerts,tab='pending',local='',priority='',category='',selected=null,busy=false;
+export function mountProAlertCenter(parent,{alerts,scope,owner,data,brand,onUpdate,onDetail,view={}}){
+ let rows=alerts,tab=view.tab||'pending',local=view.local||'',priority=view.priority||'',category=view.category||'',selected=view.selected||null,busy=false;
  const root=el('section',null,'pw-alert-center');parent.append(root);
  const status=el('p',null,'pw-date');status.setAttribute('role','status');
  function filtered(){return rows.filter(a=>(tab==='pending'?isPending(a):tab==='snoozed'?isSnoozed(a):!isPending(a)&&!isSnoozed(a))&&(!local||a.local_id===local)&&(!priority||a.priority===priority)&&(!category||a.rule===category));}
@@ -25,8 +26,8 @@ export function mountProAlertCenter(parent,{alerts,scope,owner,data,brand,onUpda
  function card(a){const b=el('button',null,'hcard pw-alert-card');b.type='button';b.onclick=()=>{selected=a.id;render();};const top=el('div',null,'pw-alert-top'),tag=el('span',a.priority==='high'?'Prioridad alta':'Atención','pw-priority'+(a.priority==='high'?' high':''));top.append(tag,el('span',stateText(a),'pw-date'));b.append(top);
   const line=el('div',null,'pw-alert-card-line'),text=el('div');text.append(el('strong',a.title),el('p',a.local_name,'sub'),el('p',a.detail,'pw-alert-description'));line.append(glyph(categories[a.rule]?.[1]||'warning-circle',22),text,glyph('caret-right',16));b.append(line);return b;}
  function detail(a){
-  root.append(action('Volver a alertas',()=>{selected=null;render();},'btn ghost','caret-left'));
-  const info=el('div',null,'hcard pw-alert-detail');info.append(el('span',a.priority==='high'?'Prioridad alta':'Atención','pw-priority'+(a.priority==='high'?' high':'')),el('h2',a.title),el('p',a.local_name+' · '+stateText(a),'sub'),el('p',a.detail,'pw-alert-description'),el('p','Detectada '+date.format(new Date(a.first_seen)),'pw-date'),action('Ver datos de origen',()=>onDetail(a),'btn primary','chart-bar'));root.append(info);
+  const back=()=>{selected=null;render();};renderDetailNav(root,[{label:'Alertas',action:back},{label:a.title}],back);renderDetailContext(root,a.title,a.local_name+' · '+stateText(a),categories[a.rule]?.[1]||'warning-circle');
+  const info=el('div',null,'hcard pw-alert-detail');info.append(el('span',a.priority==='high'?'Prioridad alta':'Atención','pw-priority'+(a.priority==='high'?' high':'')),el('p',a.detail,'pw-alert-description'),el('p','Detectada '+date.format(new Date(a.first_seen)),'pw-date'),action('Ver datos de origen',()=>onDetail(a),'btn primary','chart-bar'));root.append(info);
   const controls=el('div',null,'hcard pw-alert-controls');
   if(a.status==='pending'){
    controls.append(action('Marcar como resuelta',()=>mutate(a,'resolve'),'btn outline','check-circle'),action('Descartar alerta',()=>mutate(a,'dismiss'),'btn outline','x-circle'));
@@ -46,7 +47,7 @@ export function mountProAlertCenter(parent,{alerts,scope,owner,data,brand,onUpda
   if(a.history?.length){const history=el('div',null,'hcard pw-alert-history');history.append(el('h3','Historial'));for(const h of a.history){const line=el('div',null,'pw-history-row');line.append(el('strong',states[h.action]||h.action),el('span',(h.actor_role==='owner'?'Dueño':'Gerente general')+' · '+date.format(new Date(h.at)),'pw-date'));history.append(line);}root.append(history);}
  }
  function render(){
-  if(!root.isConnected)return;root.replaceChildren(status);const item=rows.find(x=>x.id===selected);
+  if(!root.isConnected)return;Object.assign(view,{tab,local,priority,category,selected});root.replaceChildren(status);const item=rows.find(x=>x.id===selected);
   if(item){detail(item);return;}
   const head=el('div',null,'pw-section-title');head.append(el('h2','Centro de alertas'),el('p','Situaciones que requieren una decisión o seguimiento.','sub'));root.append(head);
   const summary=el('div',null,'pw-alert-summary');summary.append(metric('Alta prioridad',rows.filter(a=>isPending(a)&&a.priority==='high').length,'high'),metric('Pendientes',alertPendingCount(rows)),metric('Resueltas',rows.filter(a=>a.status==='resolved').length));root.append(summary);

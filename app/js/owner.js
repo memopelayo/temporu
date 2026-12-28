@@ -11,7 +11,7 @@ import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro3';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro4';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js';
 import { mountProLocations } from './team/pro-locations.js';
 import { mountCommercialOwner } from './team/pro-commercial.js';

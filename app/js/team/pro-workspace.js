@@ -1,9 +1,9 @@
-import {applyProUI} from './pro-ui.js?v=20261227pro3';
+import {applyProUI} from './pro-ui.js?v=20261227pro4';
 import {mountProAccess} from './pro-access.js';
 import {mountProLocations} from './pro-locations.js?v=20261227pro3';
 import {ic,ICONS} from '../icons.js';
-import {renderDimensionCards,renderMetricDetail,renderEntityDetail,renderInsights} from './pro-analysis-ui.js?v=20261227pro3';
-import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=20261227pro3';
+import {renderDimensionCards,renderMetricDetail,renderEntityDetail,renderInsights,renderDetailNav,renderDetailContext,metricTitle} from './pro-analysis-ui.js?v=20261227pro4';
+import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=20261227pro4';
 
 // Pro uses the existing Temporu shell, buttons, type and icon masks. New glyphs
 // are distinct outlines for the two global roles, not changes to Solo/Team.
@@ -74,7 +74,8 @@ export function mountProWorkspace(root,data,inputScope){
  const tabs=owner?ownerTabs:managerTabs;
  const requested=new URL(location.href).searchParams.get('proTab');
  let tab=tabs.some(x=>x[0]===requested)?requested:owner?'statistics':'locations';
- let local=null,period=owner?'month':'week',custom=range(period),subpage=null,seq=0,lastReport=null,lastQuery='',reuseReport=false,alertRows=null,alertRequest=null,alertsLoadedAt=0;
+ let local=null,period=owner?'month':'week',custom=range(period),subpage=null,seq=0,lastReport=null,lastQuery='',reuseReport=false,alertRows=null,alertRequest=null,alertsLoadedAt=0,parents=[],restore=null;
+ const alertView={};
  const shell=node('div',null,'pro-workspace '+(owner?'pw-owner':'pw-manager'));
  applyProUI(shell);document.body.classList.remove('pro-role-owner','pro-role-manager');document.body.classList.add('pro-global',owner?'pro-role-owner':'pro-role-manager');
  const brandbar=document.querySelector('.brandbar');
@@ -88,7 +89,28 @@ export function mountProWorkspace(root,data,inputScope){
  function updateBadge(list){const b=navItems.get('alerts');b.querySelector('.pw-alert-badge')?.remove();const count=alertPendingCount(list);if(count){const badge=node('span',count>99?'99+':String(count),'pw-alert-badge');badge.setAttribute('aria-label',count+' alertas pendientes');b.append(badge);}}
  function loadAlerts(fresh=false){if(alertRequest)return alertRequest;if(!fresh&&alertRows)return Promise.resolve(alertRows);alertRequest=data.proAlertList(brand).then(list=>{alertRows=list;alertsLoadedAt=Date.now();if(shell.isConnected)updateBadge(list);return list;}).finally(()=>{alertRequest=null;});return alertRequest;}
  if(allowed('statistics')&&data.proAlertList)loadAlerts().catch(()=>{});
- function navigate(next,detail=null){reuseReport=tab==='statistics'&&next==='statistics';tab=next;subpage=detail;const u=new URL(location.href);u.searchParams.set('proTab',next);history.replaceState(null,'',u.pathname+u.search+u.hash);window.scrollTo(0,0);render();}
+ function snapshot(){return {tab,local,period,custom:[...custom],subpage,scroll:window.scrollY||0,pageScroll:page.scrollTop,open:[...pad.querySelectorAll('.pa-dim-toggle[aria-expanded="true"]')].map(b=>b.dataset.dimension)};}
+ function titleOf(state){const d=state.subpage;if(state.tab==='statistics'){
+  if(d?.metric)return metricTitle(d.metric);if(d?.kind)return d.label||(d.kind==='staff'?'Profesional':'Servicio');if(d==='reports')return 'Reportes y descargas';
+  return state.local?scope.find(x=>x.local_id===state.local)?.local_name||'Sucursal':'Estadísticas';
+ }return ({account:'Mi cuenta',access:'Administradores y permisos',configure:'Configurar sucursales',personnel:'Personal'})[d]||tabs.find(x=>x[0]===state.tab)?.[1]||'Temporu Pro';}
+ function move(next,detail=null,{drill=false,branch=local,newPeriod=period}={}){
+  const previous=snapshot();let trail=drill?[...parents,previous]:[];
+  if(next!=='statistics'&&detail&&previous.tab!==next)trail.push({...previous,tab:next,subpage:null,scroll:0,pageScroll:0,open:[]});
+  // A branch selected by a filter also has an explicit all-branches parent.
+  if(next==='statistics'&&branch&&!trail.some(x=>x.tab==='statistics'&&!x.local&&!x.subpage))trail.push({...previous,tab:'statistics',local:null,period:newPeriod,subpage:null,scroll:0,pageScroll:0,open:[]});
+  if(next==='statistics'&&detail&&!trail.some(x=>x.tab==='statistics'&&x.local===branch&&!x.subpage))trail.push({...previous,tab:'statistics',local:branch,period:newPeriod,subpage:null,scroll:0,pageScroll:0,open:[]});
+  // Avoid cyclic paths between professional and service details.
+  const repeat=trail.findIndex(x=>x.tab===next&&x.local===branch&&x.period===newPeriod&&detail?.kind&&x.subpage?.kind===detail.kind&&x.subpage?.key===detail.key);
+  if(repeat>=0){goBack(repeat,trail);return;}
+  parents=trail;reuseReport=tab==='statistics'&&next==='statistics';tab=next;local=branch;period=newPeriod;subpage=detail;restore=null;refresh();
+ }
+ function refresh(){const u=new URL(location.href);u.searchParams.set('proTab',tab);history.replaceState(null,'',u.pathname+u.search+u.hash);window.scrollTo(0,0);page.scrollTop=0;render();}
+ function navigate(next,detail=null){move(next,detail,{drill:detail!==null});}
+ function goBack(index,trail=parents){const target=trail[index];if(!target)return;reuseReport=tab==='statistics'&&target.tab==='statistics';parents=trail.slice(0,index);({tab,local,period,custom,subpage}=target);restore=target;refresh();}
+ function restorePosition(){if(!restore)return;const target=restore;restore=null;for(const b of pad.querySelectorAll('.pa-dim-toggle'))if(target.open.includes(b.dataset.dimension)&&b.getAttribute('aria-expanded')==='false')b.click();requestAnimationFrame(()=>{if(tab===target.tab&&local===target.local&&subpage===target.subpage){window.scrollTo(0,target.scroll);page.scrollTop=target.pageScroll;}});}
+ function breadcrumbs(){if(!parents.length)return;const crumbs=[...parents.map((x,i)=>({label:titleOf(x),action:()=>goBack(i)})),{label:titleOf(snapshot())}];renderDetailNav(pad,crumbs,()=>goBack(parents.length-1));}
+ function resetFilters(){parents=local?[{...snapshot(),local:null,subpage:null,scroll:0,pageScroll:0,open:[]}]:[];subpage=null;restore=null;reuseReport=false;render();}
  function updateNav(){for(const [id,b] of navItems){b.classList.toggle('on',id===tab);if(id===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
  function query(kind){const dates=kind==='locations'||kind==='alerts'&&!owner?range('today'):kind==='alerts'?range('month'):period==='custom'?custom:range(period);return {p_brand:brand,p_local:kind==='locations'||kind==='alerts'||kind==='team'?null:local,p_from:dates[0],p_to:dates[1],p_export:false};}
  function account(){rowHeading(pad,'Mi cuenta');pad.append(action('Cerrar sesión',async()=>{try{await data.signOut();location.reload();}catch(e){empty(pad,e.message||'No se pudo cerrar sesión.');}},'btn outline','arrow-square-out'));}
@@ -105,9 +127,9 @@ export function mountProWorkspace(root,data,inputScope){
  function scopeList(parent,kind){for(const r of scope){const card=node('div',null,'hcard pw-branch-card');card.append(node('h3',r.local_name||'Sucursal'));branchActions(card,r,kind);if(card.childNodes.length>1||kind==='all')parent.append(card);}}
  function detailMenu(items){const card=node('div',null,'hcard pw-list');for(const item of items)card.append(listRow(...item));pad.append(card);}
  function company(){if(subpage==='account'){account();return;}
-  if(subpage==='access'){pad.append(action('Volver a Mi empresa',()=>navigate('company'),'btn ghost','caret-left'));rowHeading(pad,'Administradores y permisos');const box=node('section');pad.append(box);mountProAccess(box,data,brand);return;}
-  if(subpage==='configure'){pad.append(action('Volver a Mi empresa',()=>navigate('company'),'btn ghost','caret-left'));const box=node('section');pad.append(box);mountProLocations(box,data,member.local_id);return;}
-  if(subpage==='personnel'){pad.append(action('Volver a Mi empresa',()=>navigate('company'),'btn ghost','caret-left'));rowHeading(pad,'Personal por sucursal');scopeList(pad,'team');return;}
+  if(subpage==='access'){rowHeading(pad,'Administradores y permisos');const box=node('section');pad.append(box);mountProAccess(box,data,brand);return;}
+  if(subpage==='configure'){const box=node('section');pad.append(box);mountProLocations(box,data,member.local_id);return;}
+  if(subpage==='personnel'){rowHeading(pad,'Personal por sucursal');scopeList(pad,'team');return;}
   detailMenu([['Administradores y permisos','Gerente general y administradores de sucursal','lock',()=>navigate('company','access')],['Personal','Profesionales de cada sucursal','users-three',()=>navigate('company','personnel')],['Configurar sucursales','Altas, ligas públicas y capacidad contratada','pro-building',()=>navigate('company','configure')],['Mi cuenta','Sesión y acceso','user',()=>navigate('company','account')]]);
  }
  function management(){if(subpage==='account'){account();return;}rowHeading(pad,'Gestión por sucursal');if(!allowed('staff')&&!allowed('catalog'))empty(pad,'No tienes permisos para gestionar horarios o servicios.');else scopeList(pad,'management');detailMenu([['Mi cuenta','Sesión y acceso','user',()=>navigate('management','account')]]);}
@@ -115,12 +137,12 @@ export function mountProWorkspace(root,data,inputScope){
   const filters=node('div',null,'pw-filters');
   const branch=node('select');branch.setAttribute('aria-label','Sucursal');const all=node('option','Todas las sucursales');all.value='';branch.append(all);
   for(const r of scope){const opt=node('option',r.local_name||'Sucursal');opt.value=r.local_id;branch.append(opt);}branch.value=local||'';
-  branch.onchange=()=>{local=branch.value||null;subpage=null;reuseReport=false;render();};
+  branch.onchange=()=>{local=branch.value||null;resetFilters();};
   const select=node('select');select.setAttribute('aria-label','Periodo');
-  for(const [id,name] of [['today','Hoy'],['week','Últimos 7 días'],['month','Este mes'],['quarter','Últimos 90 días'],['year','Este año'],['custom','Personalizado']]){const opt=node('option',name);opt.value=id;select.append(opt);}select.value=period;select.onchange=()=>{period=select.value;subpage=null;reuseReport=false;render();};filters.append(branch,select);pad.append(filters);
-  if(period==='custom'){const fields=node('div',null,'pro-dates');const a=node('input'),b=node('input');a.type=b.type='date';a.value=custom[0];b.value=custom[1];a.setAttribute('aria-label','Desde');b.setAttribute('aria-label','Hasta');fields.append(a,b,action('Aplicar',()=>{custom=[a.value,b.value];subpage=null;reuseReport=false;render();}));pad.append(fields);}
+  for(const [id,name] of [['today','Hoy'],['week','Últimos 7 días'],['month','Este mes'],['quarter','Últimos 90 días'],['year','Este año'],['custom','Personalizado']]){const opt=node('option',name);opt.value=id;select.append(opt);}select.value=period;select.onchange=()=>{period=select.value;resetFilters();};filters.append(branch,select);pad.append(filters);
+  if(period==='custom'){const fields=node('div',null,'pro-dates');const a=node('input'),b=node('input');a.type=b.type='date';a.value=custom[0];b.value=custom[1];a.setAttribute('aria-label','Desde');b.setAttribute('aria-label','Hasta');fields.append(a,b,action('Aplicar',()=>{custom=[a.value,b.value];resetFilters();}));pad.append(fields);}
  }
- function showBranch(r){reuseReport=false;local=r.id;if(tab!=='statistics')period=owner?'month':'today';navigate('statistics');}
+ function showBranch(r){move('statistics',null,{drill:true,branch:r.id,newPeriod:tab==='statistics'?period:owner?'month':'today'});}
  function comparisons(parent,report,operational=false){
   const rows=report.locations;const finance=owner&&report.finance;const key=finance?'value':'confirmed';const total=sum(rows,key);
   rowHeading(parent,operational?'Ocupación por sucursal':'Desempeño por sucursal',operational?'Capacidad reservada hoy':finance?'Participación en el valor total':'Participación en citas confirmadas');
@@ -134,7 +156,7 @@ export function mountProWorkspace(root,data,inputScope){
    card.append(b);
   }parent.append(card);
  }
- function tappable(card,kind){const b=node('button',null,card.className+' pw-metric-link');b.type='button';b.append(...card.childNodes);b.querySelector('.pw-metric-label')?.append(icon('caret-right',16));b.onclick=()=>{if(tab==='locations'){local=null;period='today';}navigate('statistics',{metric:kind});};return b;}
+ function tappable(card,kind){const b=node('button',null,card.className+' pw-metric-link');b.type='button';b.append(...card.childNodes);b.querySelector('.pw-metric-label')?.append(icon('caret-right',16));b.onclick=()=>{move('statistics',{metric:kind},{drill:true,branch:tab==='locations'?null:local,newPeriod:tab==='locations'?'today':period});};return b;}
  function stats(report,q){
   const rows=report.locations;const confirmed=sum(rows,'confirmed'),cancelled=sum(rows,'cancelled'),value=sum(rows,'value'),finance=owner&&report.finance;const prior=sum(rows,finance?'previous_value':'previous_count');const variation=change(finance?value:confirmed,prior);
   const metrics=node('div',null,'pw-metrics');
@@ -166,16 +188,16 @@ export function mountProWorkspace(root,data,inputScope){
    const oc=occupancy([r]);if(oc!==null&&oc>=100){count++;const card=node('div',null,'hcard pw-alert');card.append(icon('clock'),node('div',r.name+' · Capacidad reservada al '+percent(oc),'pw-alert-text'),action('Ver detalle',()=>showBranch(r),'btn ghost sm','caret-right'));pad.append(card);}}
   if(!count)empty(pad,'No hay alertas de rendimiento disponibles para este periodo.');
  }
- function team(report){rowHeading(pad,'Equipo por sucursal');if(report)pad.append(metric('Profesionales activos',number.format(sum(report.locations,'professionals')),null,'users-three'));if(allowed('staff')&&!report)scopeList(pad,'team');else if(!report&&!allowed('staff'))empty(pad,'No tienes permisos para consultar el equipo.');if(report){for(const r of report.locations){const card=node('div',null,'hcard pw-branch-card');card.append(node('h3',r.name),node('p',number.format(n(r.professionals))+' profesionales activos','sub'));branchActions(card,scope.find(x=>x.local_id===r.id),'team');pad.append(card);}renderDimensionCards(pad,report,period,detail=>{local=null;navigate('statistics',detail);},['staff']);}}
+ function team(report){rowHeading(pad,'Equipo por sucursal');if(report)pad.append(metric('Profesionales activos',number.format(sum(report.locations,'professionals')),null,'users-three'));if(allowed('staff')&&!report)scopeList(pad,'team');else if(!report&&!allowed('staff'))empty(pad,'No tienes permisos para consultar el equipo.');if(report){for(const r of report.locations){const card=node('div',null,'hcard pw-branch-card');card.append(node('h3',r.name),node('p',number.format(n(r.professionals))+' profesionales activos','sub'));branchActions(card,scope.find(x=>x.local_id===r.id),'team');pad.append(card);}renderDimensionCards(pad,report,period,detail=>move('statistics',detail,{drill:true,branch:null}),['staff']);}}
  async function render(){
-  const request=++seq;updateNav();heading.textContent=tab==='statistics'?(owner?'Resumen ejecutivo':'Rendimiento operativo'):tabs.find(x=>x[0]===tab)?.[1]||'Temporu Pro';pad.replaceChildren();
-  if(tab==='company'){company();return;}if(tab==='management'){management();return;}
-  if(tab==='statistics')filterBar();
+  const request=++seq;updateNav();heading.textContent=tab==='statistics'?(local?'Estadísticas de sucursal':subpage?'Estadísticas':owner?'Resumen ejecutivo':'Rendimiento operativo'):tabs.find(x=>x[0]===tab)?.[1]||'Temporu Pro';pad.replaceChildren();shell.classList.toggle('pw-branch-view',tab==='statistics'&&!!local);shell.classList.toggle('pw-detail-view',!!subpage);breadcrumbs();
+  if(tab==='company'){company();restorePosition();return;}if(tab==='management'){management();restorePosition();return;}
+  if(tab==='statistics'){filterBar();if(local&&!subpage)renderDetailContext(pad,scope.find(x=>x.local_id===local)?.local_name||'Sucursal','Detalle de sucursal · '+(owner?'Vista del dueño':'Vista del gerente general'),owner?'pro-building':'pro-network');}
   if(!allowed('statistics')){if(tab==='locations')locations(null);else if(tab==='team')team(null);else empty(pad,'No tienes autorización para consultar estadísticas.');return;}
   if(tab==='alerts'&&data.proAlertList){
     const status=node('p','Cargando alertas…','pw-date');status.setAttribute('role','status');pad.append(status);
     try{const list=await loadAlerts(alertRows!==null&&Date.now()-alertsLoadedAt>60000);if(request!==seq||!shell.isConnected)return;status.remove();
-      mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);},onDetail:a=>{local=a.local_id;period=a.rule==='capacity'?'today':'month';navigate('statistics',{metric:a.rule==='value_drop'?'value':a.rule==='cancel_rate'?'cancelled':a.rule==='capacity'?'occupancy':'confirmed'});}});
+      mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);},view:alertView,onDetail:a=>{move('statistics',{metric:a.rule==='value_drop'?'value':a.rule==='cancel_rate'?'cancelled':a.rule==='capacity'?'occupancy':'confirmed'},{drill:true,branch:a.local_id,newPeriod:a.rule==='capacity'?'today':'month'});}});restorePosition();
     }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudieron consultar alertas.';pad.append(action('Reintentar',render));}
     return;
   }
@@ -188,10 +210,11 @@ export function mountProWorkspace(root,data,inputScope){
    if(tab==='locations')locations(report);
    else if(tab==='alerts')alerts(report);
    else if(tab==='team')team(report);
-   else if(subpage==='reports'){pad.append(action('Volver al resumen',()=>navigate('statistics'),'btn ghost','caret-left'));rowHeading(pad,'Reportes y descargas');if(report.export)pad.append(action('Descargar reporte CSV',async()=>{const id=seq;try{const exported=await data.proDashboard({...q,p_export:true});if(id===seq&&shell.isConnected)download(exported);}catch(e){if(id===seq)empty(pad,e.message||'No se pudo descargar.');}},'btn primary','note-pencil'));else empty(pad,'No tienes autorización para exportar este reporte.');}
-   else if(subpage?.metric)renderMetricDetail(pad,report,period,subpage.metric,()=>navigate('statistics'));
-   else if(subpage?.kind)renderEntityDetail(pad,report,period,subpage,()=>navigate('statistics'));
+   else if(subpage==='reports'){renderDetailContext(pad,'Reportes y descargas','Exportación del ámbito y periodo seleccionados','note-pencil');if(report.export)pad.append(action('Descargar reporte CSV',async()=>{const id=seq;try{const exported=await data.proDashboard({...q,p_export:true});if(id===seq&&shell.isConnected)download(exported);}catch(e){if(id===seq)empty(pad,e.message||'No se pudo descargar.');}},'btn primary','note-pencil'));else empty(pad,'No tienes autorización para exportar este reporte.');}
+   else if(subpage?.metric)renderMetricDetail(pad,report,period,subpage.metric,detail=>navigate('statistics',detail),id=>move('statistics',null,{drill:true,branch:id}));
+   else if(subpage?.kind)renderEntityDetail(pad,report,period,subpage,detail=>navigate('statistics',detail));
    else stats(report,q);
+   restorePosition();
   }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudo cargar el resumen.';pad.append(action('Reintentar',render));}
  }
  render();
