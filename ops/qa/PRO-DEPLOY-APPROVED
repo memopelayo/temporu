@@ -1,1 +1,1 @@
-2026-12-28 — QA Pro: corrección visual del encabezado Alertas, filtros móviles y marca PRO a petición de Guillermo. Candidato 0c0aba85db436c3941e7f54f320dfd094dce7f19, CI 52247640949. Únicamente UI Pro, sin cambios de permisos ni base de datos.
+2026-12-28 — QA Pro: ajuste óptico de texto PRO (15 px, peso 800, 1.5 px abajo) solicitado por Guillermo, candidato d26eccb5fe04085e96143ce2a35cd386c0087f0c, CI 52295222683. Solo ajuste de marca y caché, sin cambios funcionales ni de producción.
