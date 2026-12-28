@@ -220,11 +220,39 @@
 @media(prefers-reduced-motion:reduce){.hero h1 .line > span{animation:none}}
 
 /* Acceso de clientes que ya tienen cuenta. */
-.menu a.menu-login{color:var(--forest);font-weight:600}
-.menu-drop a.menu-login{
-  margin-top:12px;
-  padding-top:20px;
-  border-top:1px solid var(--border);
+.menu a.menu-login{
   color:var(--forest);
   font-weight:600;
+  padding:7px 14px;
+  border:1px solid color-mix(in srgb, var(--forest) 38%, #E6E4DF);
+  border-radius:999px;
+  background:#F3F1EA;
+  line-height:1.2;
 }
+.menu a.menu-login::after{display:none}
+.menu-drop a.menu-login{
+  position:relative;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  margin-top:18px;
+  padding:14px 18px;
+  min-height:48px;
+  border:1px solid #1B4332;
+  border-radius:999px;
+  background:#F3F1EA;
+  color:#1B4332;
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:-0.01em;
+}
+.menu-drop a.menu-login::before{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  top:-14px;
+  height:1px;
+  background:var(--border);
+}
+.menu-drop a.menu-login span:last-child{display:none}

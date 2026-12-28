@@ -1,18 +1,21 @@
 /**
  * Piezas comunes de los correos transaccionales de Temporu.
  * Tablas y estilos en línea, para que se vean bien en el teléfono.
+ * Los íconos son PNG de línea delgada: Gmail iOS elimina el SVG en línea.
  */
 
 export const FONT = '\'Plus Jakarta Sans\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif';
 export const BG = '#F9F9F7';
 export const CARD = '#FFFFFF';
-export const BORDER = '#E6E4DD';
+export const TINT = '#F5F3EC';
+export const BORDER = '#E5E2D9';
 export const FOREST = '#1B4332';
 export const INK = '#162A22';
 export const BODY = '#33413B';
 export const MUTED = '#6E7470';
 export const BRASS = '#B08948';
 export const CORAL = '#E07A5F';
+export const SHADOW = '0 10px 24px rgba(27,67,50,0.06)';
 
 export function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({
@@ -29,6 +32,11 @@ export function img(src, alt, width, height) {
     + '" bgcolor="#FFFFFF" style="width:' + width + 'px;height:auto;display:block;border:0;margin:0 auto;background:#FFFFFF;">';
 }
 
+export function icon(base, name, alt) {
+  return '<img src="' + esc(asset(base, 'mail-ico-' + name + '.png')) + '" alt="' + esc(alt || '')
+    + '" width="16" height="16" style="width:16px;height:16px;display:inline-block;border:0;vertical-align:middle;">';
+}
+
 export function prettyUrl(url) {
   return String(url || '').replace(/^https:\/\//, '');
 }
@@ -40,7 +48,7 @@ export function wrapUrl(url) {
 export function button(href, label, outline) {
   const cell = outline
     ? '<td align="center" bgcolor="#FFFFFF" style="background:#FFFFFF;border:1.5px solid #1B4332;border-radius:12px;">'
-    : '<td align="center" bgcolor="#1B4332" style="background:#1B4332;border-radius:12px;">';
+    : '<td align="center" bgcolor="#1B4332" style="background:#1B4332;background-image:linear-gradient(180deg,#1F4E3B 0%,#163829 100%);border-radius:12px;">';
   const color = outline ? '#1B4332' : '#FFFFFF';
   return '<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;"><tr>'
     + cell
@@ -56,17 +64,17 @@ export function eyebrow(label) {
     + BRASS + ';">' + esc(label) + '</p>';
 }
 
-export function sectionLabel(label) {
+export function sectionLabel(label, iconHtml) {
   return '<p style="margin:0 0 8px;font-family:' + FONT
     + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:'
-    + BRASS + ';">' + esc(label) + '</p>';
+    + BRASS + ';">' + (iconHtml ? iconHtml + '&nbsp;&nbsp;' : '') + esc(label) + '</p>';
 }
 
 export function copyLink(url) {
   if (!url) return '';
   return '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:14px 0 0;">'
-    + '<tr><td align="center" bgcolor="#F9F9F7" style="background:#F9F9F7;border:1px solid ' + BORDER
-    + ';border-radius:10px;padding:10px 12px;">'
+    + '<tr><td align="center" bgcolor="#FFFFFF" style="background:#FFFFFF;border:1px solid ' + BORDER
+    + ';border-radius:999px;padding:10px 14px;">'
     + '<p style="margin:0;font-family:' + FONT
     + ';font-size:13px;line-height:1.5;color:' + FOREST
     + ';word-break:normal;overflow-wrap:break-word;-webkit-user-select:all;user-select:all;">'
@@ -74,16 +82,33 @@ export function copyLink(url) {
     + '</p></td></tr></table>';
 }
 
-export function noteBox(text) {
-  return '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;border-radius:12px;">'
+export function noteBox(text, iconHtml) {
+  return '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="' + TINT
+    + '" style="background:' + TINT + ';border:1px solid ' + BORDER + ';border-radius:14px;">'
     + '<tr><td style="padding:16px 18px;">'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.6;color:' + BODY + ';">' + text + '</p>'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:14px;line-height:1.6;color:' + BODY + ';">'
+    + (iconHtml ? iconHtml + '&nbsp;&nbsp;' : '') + text + '</p>'
     + '</td></tr></table>';
 }
 
-export function rule() {
-  return '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
-    + '<div style="height:1px;line-height:1px;font-size:0;background:' + BORDER + ';">&nbsp;</div></td></tr>';
+export function fadeRule(base) {
+  return '<img src="' + esc(asset(base, 'mail-divider.png')) + '" alt="" width="280" height="2" '
+    + 'style="width:100%;max-width:280px;height:2px;display:block;border:0;margin:0 auto;'
+    + 'background:linear-gradient(90deg,rgba(212,175,106,0) 0%,rgba(212,175,106,0.55) 50%,rgba(212,175,106,0) 100%);">';
+}
+
+export function rule(base) {
+  return '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
+    + fadeRule(base) + '</td></tr>';
+}
+
+export function tintCard(inner, featured) {
+  const bg = featured
+    ? 'background:#F6F4ED;background-image:linear-gradient(180deg,#F6F4ED 0%,#FFFFFF 100%);'
+    : 'background:' + TINT + ';';
+  return '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="' + (featured ? '#F6F4ED' : TINT)
+    + '" style="' + bg + 'border:1px solid ' + BORDER + ';border-radius:16px;box-shadow:' + SHADOW + ';">'
+    + '<tr><td style="padding:18px 16px 16px;">' + inner + '</td></tr></table>';
 }
 
 export function footer() {
@@ -108,18 +133,20 @@ export function wrapEmail({ subject, preheader, inner, extraHead }) {
     + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="' + BG + '" style="background:' + BG + ';margin:0;padding:0;">'
     + '<tr><td align="center" style="padding:24px 12px 20px;">'
     + '<table role="presentation" class="shell" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="' + CARD
-    + '" style="width:100%;max-width:520px;background:' + CARD + ';border:1px solid ' + BORDER + ';border-radius:18px;">'
+    + '" style="width:100%;max-width:520px;background:' + CARD + ';border:1px solid ' + BORDER
+    + ';border-radius:18px;box-shadow:' + SHADOW + ';">'
     + inner
     + '</table>'
     + footer()
     + '</td></tr></table></body></html>';
 }
 
-export function headerBlock({ logoSrc, mascotSrc, mascotAlt, kicker, title, lead }) {
+export function headerBlock({ logoSrc, mascotSrc, mascotAlt, kicker, title, lead, base }) {
   return '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:28px 28px 16px;background:#FFFFFF;border-radius:18px 18px 0 0;">'
     + img(logoSrc, 'Temporu', 124, 38)
     + '</td></tr>'
-    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:0 28px;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:' + BORDER + ';">&nbsp;</div></td></tr>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:0 28px;background:#FFFFFF;">'
+    + fadeRule(base) + '</td></tr>'
     + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
     + img(mascotSrc, mascotAlt, 88, 90)
     + '</td></tr>'
@@ -133,4 +160,15 @@ export function headerBlock({ logoSrc, mascotSrc, mascotAlt, kicker, title, lead
         + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.6;color:' + BODY + ';">' + lead + '</p>'
         + '</td></tr>'
       : '');
+}
+
+export function detailRow(iconHtml, label, value, last) {
+  if (!value) return '';
+  return '<tr><td style="padding:13px 0;' + (last ? '' : 'border-bottom:1px solid ' + BORDER + ';') + '">'
+    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>'
+    + '<td width="22" valign="top" style="padding:2px 8px 0 0;">' + iconHtml + '</td>'
+    + '<td valign="top">'
+    + '<p style="margin:0 0 2px;font-family:' + FONT + ';font-size:12px;line-height:1.4;color:' + MUTED + ';">' + label + '</p>'
+    + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.45;font-weight:500;color:' + INK + ';">' + value + '</p>'
+    + '</td></tr></table></td></tr>';
 }

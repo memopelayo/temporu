@@ -6,8 +6,8 @@
  */
 
 import {
-  BORDER, FONT, FOREST, INK, MUTED,
-  asset, button, copyLink, esc, headerBlock, noteBox, wrapEmail,
+  BORDER, FONT, FOREST, MUTED,
+  asset, button, copyLink, detailRow, esc, headerBlock, icon, noteBox, tintCard, wrapEmail,
 } from './correo-layout.mjs';
 
 const GIROS = {
@@ -169,24 +169,17 @@ export function renderCitaEmail(input, options) {
   const preheader = (dateLabel ? dateLabel + ', ' + start + '. ' : '') + (reference ? 'Tu referencia es ' + reference + '.' : 'Aquí están los datos de tu cita.');
   const lead = 'Ya quedó apartada tu cita en ' + giro.place + '.';
 
-  const item = (label, value, last) => {
-    if (!value) return '';
-    return '<tr><td style="padding:12px 0;' + (last ? '' : 'border-bottom:1px solid ' + BORDER + ';') + '">'
-      + '<p style="margin:0 0 2px;font-family:' + FONT + ';font-size:12px;line-height:1.4;color:' + MUTED + ';">' + label + '</p>'
-      + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.45;font-weight:500;color:' + INK + ';">' + value + '</p>'
-      + '</td></tr>';
-  };
   const serviceLine = [esc(service), esc(duration), esc(price)].filter(Boolean).join(' · ');
   const rows = [
-    item('Fecha', esc(dateLabel)),
-    item('Hora', esc(when)),
-    item('Servicio', serviceLine),
-    item(esc(cap(giro.staffOne)), esc(staff)),
-    item('Dirección', esc(where)),
-    item('A nombre de', esc(client)),
-    item('Tu <i>WhatsApp</i>', esc(phone)),
-    item('Tu correo', esc(email)),
-    item('<i>WhatsApp</i> del negocio', esc(businessPhone), true),
+    detailRow(icon(base, 'calendar', ''), 'Fecha', esc(dateLabel)),
+    detailRow(icon(base, 'clock', ''), 'Hora', esc(when)),
+    detailRow(icon(base, 'service', ''), 'Servicio', serviceLine),
+    detailRow(icon(base, 'people', ''), esc(cap(giro.staffOne)), esc(staff)),
+    detailRow(icon(base, 'pin', ''), 'Dirección', esc(where)),
+    detailRow(icon(base, 'people', ''), 'A nombre de', esc(client)),
+    detailRow(icon(base, 'link', ''), 'Tu <i>WhatsApp</i>', esc(phone)),
+    detailRow(icon(base, 'link', ''), 'Tu correo', esc(email)),
+    detailRow(icon(base, 'link', ''), '<i>WhatsApp</i> del negocio', esc(businessPhone), true),
   ].join('');
 
   const actions = url
@@ -205,22 +198,25 @@ export function renderCitaEmail(input, options) {
     kicker: 'Cita confirmada',
     title: subject,
     lead: 'Hola' + (hello ? ', ' + esc(hello) : '') + '. ' + esc(lead) + ' Esto fue lo que elegiste.',
+    base,
   })
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;border:1px solid ' + BORDER + ';border-radius:14px;">'
-    + '<tr><td style="padding:6px 16px 4px;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + rows + '</table>'
+    + tintCard(
+      '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + rows + '</table>'
+      + '<div style="padding:8px 0 4px;text-align:center;">'
+      + '<p style="margin:10px 0 4px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Referencia de cita</p>'
+      + '<p style="margin:0;font-family:' + FONT + ';font-size:22px;line-height:1.3;font-weight:600;letter-spacing:0.16em;color:' + FOREST + ';">' + esc(reference || '—') + '</p>'
+      + '</div>',
+      true,
+    )
     + '</td></tr>'
-    + '<tr><td align="center" style="padding:4px 16px 18px;">'
-    + '<div style="height:1px;line-height:1px;font-size:0;background:' + BORDER + ';margin:0 0 14px;">&nbsp;</div>'
-    + '<p style="margin:0 0 4px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#B08948;">Referencia de cita</p>'
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:22px;line-height:1.3;font-weight:600;letter-spacing:0.16em;color:' + FOREST + ';">' + esc(reference || '—') + '</p>'
-    + '</td></tr></table></td></tr>'
     + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">' + actions + '</td></tr>'
-    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;"><div style="height:1px;line-height:1px;font-size:0;background:' + BORDER + ';">&nbsp;</div></td></tr>'
+    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
+    + '<img src="' + esc(asset(base, 'mail-divider.png')) + '" alt="" width="280" height="2" style="width:100%;max-width:280px;height:2px;display:block;border:0;margin:0 auto;">'
+    + '</td></tr>'
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:16px 28px 18px;background:#FFFFFF;">' + fallback + '</td></tr>'
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:0 28px 28px;background:#FFFFFF;border-radius:0 0 18px 18px;">'
-    + noteBox('Este correo no pide contraseña. Si necesitas ayuda, escríbele al negocio.')
+    + noteBox('Este correo no pide contraseña. Si necesitas ayuda, escríbele al negocio.', icon(base, 'shield', ''))
     + '</td></tr>';
 
   const html = wrapEmail({

@@ -5,7 +5,7 @@
 
 import {
   FONT, MUTED,
-  asset, button, copyLink, esc, headerBlock, noteBox, wrapEmail,
+  asset, button, copyLink, esc, headerBlock, icon, noteBox, tintCard, wrapEmail,
 } from './correo-layout.mjs';
 
 const SECRET_KEYS = ['password', 'pass', 'contrasena', 'contraseña', 'clave'];
@@ -57,12 +57,20 @@ export function renderInviteMail(input, options) {
     kicker: 'Invitación',
     title: 'Te invitaron a administrar',
     lead,
+    base,
   })
-    + '<tr><td class="px" align="center" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
-    + (link ? button(link, 'Abrir Temporu', false) + copyLink(link) : '')
+    + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
+    + tintCard(
+      (link
+        ? '<p style="margin:0 0 16px;font-family:' + FONT + ';font-size:11px;line-height:1.4;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#B08948;text-align:center;">'
+          + icon(base, 'shield', '') + '&nbsp;&nbsp;Tu acceso</p>'
+          + button(link, 'Abrir Temporu', false) + copyLink(link)
+        : ''),
+      true,
+    )
     + '</td></tr>'
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 28px;background:#FFFFFF;border-radius:0 0 18px 18px;">'
-    + noteBox('Si no esperabas esta invitación, ignora el correo. Temporu nunca te pide tu contraseña por correo ni por mensaje.')
+    + noteBox('Si no esperabas esta invitación, ignora el correo. Temporu nunca te pide tu contraseña por correo ni por mensaje.', icon(base, 'shield', ''))
     + '<p style="margin:14px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:' + MUTED + ';text-align:center;">Entra con el mismo correo al que llegó esta invitación.</p>'
     + '</td></tr>';
 

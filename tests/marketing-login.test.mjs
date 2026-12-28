@@ -23,5 +23,7 @@ test('commercial menus end with a separated Iniciar sesión link to the agenda',
   }
   const css = readFileSync(resolve(root, 'assets/marketing-v1.css'), 'utf8');
   assert.match(css, /\.menu-drop a\.menu-login/);
-  assert.match(css, /margin-top:12px/);
+  assert.match(css, /border-radius:999px/);
+  assert.match(css, /#F3F1EA/);
+  assert.match(css, /#1B4332/);
 });

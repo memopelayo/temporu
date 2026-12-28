@@ -6,8 +6,8 @@
 
 import {
   BODY, BORDER, FONT, FOREST, INK, MUTED,
-  asset, button, copyLink, esc, headerBlock, noteBox, prettyUrl,
-  rule, sectionLabel, wrapEmail,
+  asset, button, copyLink, esc, headerBlock, icon, noteBox, prettyUrl,
+  rule, sectionLabel, tintCard, wrapEmail,
 } from './correo-layout.mjs';
 
 const GIROS = {
@@ -188,16 +188,17 @@ function assertClean(html, text, secrets) {
   }
 }
 
-function accessCard({ kicker, copy, href, cta, outline }) {
+function accessCard({ kicker, copy, href, cta, outline, iconHtml }) {
   if (!href) return '';
   return '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid ' + BORDER + ';border-radius:14px;">'
-    + '<tr><td style="padding:18px 16px 16px;">'
-    + sectionLabel(kicker)
-    + '<p style="margin:0 0 16px;font-family:' + FONT + ';font-size:14px;line-height:1.55;color:' + BODY + ';">' + copy + '</p>'
-    + button(href, cta, outline)
-    + copyLink(href)
-    + '</td></tr></table></td></tr>';
+    + tintCard(
+      sectionLabel(kicker, iconHtml)
+      + '<p style="margin:0 0 16px;font-family:' + FONT + ';font-size:14px;line-height:1.55;color:' + BODY + ';">' + copy + '</p>'
+      + button(href, cta, outline)
+      + copyLink(href),
+      true,
+    )
+    + '</td></tr>';
 }
 
 export function renderResumenEmail(input, options) {
@@ -246,20 +247,23 @@ export function renderResumenEmail(input, options) {
     kicker: giro.label,
     title: subject,
     lead: 'Hola. ' + esc(lead) + ' Desde aquí abres tu panel y compartes la liga con tus clientes.',
+    base,
   })
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 0;background:#FFFFFF;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7" style="background:#F9F9F7;border:1px solid ' + BORDER + ';border-radius:14px;"><tr><td style="padding:16px 16px 14px;">'
-    + sectionLabel('Tu cuenta')
-    + '<p style="margin:0;font-family:' + FONT + ';font-size:16px;line-height:1.4;font-weight:600;color:' + FOREST + ';">' + esc(email) + '</p>'
-    + (plan ? '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:14px;line-height:1.5;color:' + BODY + ';">Plan: ' + esc(plan) + '</p>' : '')
-    + '<p style="margin:8px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:' + MUTED + ';">La contraseña no va en este correo. Si aún no la creaste, abre el otro correo de Temporu y elígela en tu teléfono.</p>'
-    + '</td></tr></table></td></tr>'
+    + tintCard(
+      sectionLabel('Tu cuenta', icon(base, 'shield', ''))
+      + '<p style="margin:0;font-family:' + FONT + ';font-size:16px;line-height:1.4;font-weight:600;color:' + FOREST + ';">' + esc(email) + '</p>'
+      + (plan ? '<p style="margin:6px 0 0;font-family:' + FONT + ';font-size:14px;line-height:1.5;color:' + BODY + ';">Plan: ' + esc(plan) + '</p>' : '')
+      + '<p style="margin:8px 0 0;font-family:' + FONT + ';font-size:13px;line-height:1.55;color:' + MUTED + ';">La contraseña no va en este correo. Si aún no la creaste, abre el otro correo de Temporu y elígela en tu teléfono.</p>',
+    )
+    + '</td></tr>'
     + accessCard({
       kicker: 'Tu panel de administración',
       copy: 'Entra con tu correo y la contraseña que creaste en tu teléfono.',
       href: ownerUrl,
       cta: 'Abrir mi agenda',
       outline: false,
+      iconHtml: icon(base, 'calendar', ''),
     })
     + accessCard({
       kicker: 'Liga para compartir con tus clientes',
@@ -267,30 +271,34 @@ export function renderResumenEmail(input, options) {
       href: bookUrl,
       cta: 'Abrir liga de reservas',
       outline: true,
+      iconHtml: icon(base, 'link', ''),
     })
-    + rule()
+    + rule(base)
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:22px 28px 4px;background:#FFFFFF;">'
-    + sectionLabel('Resumen del negocio')
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">'
-    + (plan
-      ? '<tr><td style="padding:0 0 14px;"><p style="margin:0 0 4px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">Plan</p>'
-        + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;font-weight:600;color:' + INK + ';">' + esc(plan) + '</p></td></tr>'
-      : '')
-    + (address
-      ? '<tr><td style="padding:0 0 14px;"><p style="margin:0 0 4px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">Dirección</p>'
-        + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.5;color:' + BODY + ';">Tu dirección quedó como ' + esc(address) + '.</p></td></tr>'
-      : '')
-    + '<tr><td style="padding:0 0 14px;"><p style="margin:0 0 8px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">Horario</p>'
-    + hoursTable(raw.hours) + '</td></tr>'
-    + '<tr><td style="padding:0 0 14px;"><p style="margin:0 0 4px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">Equipo</p>'
-    + staffChips + '</td></tr>'
-    + (shown.length
-      ? '<tr><td style="padding:4px 0 8px;"><p style="margin:0 0 6px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">Servicios</p>'
-        + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + serviceRows + '</table>' + more + '</td></tr>'
-      : '')
-    + '</table></td></tr>'
+    + tintCard(
+      sectionLabel('Resumen del negocio')
+      + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">'
+      + (plan
+        ? '<tr><td style="padding:0 0 14px;border-bottom:1px solid ' + BORDER + ';"><p style="margin:0 0 4px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">Plan</p>'
+          + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;font-weight:600;color:' + INK + ';">' + esc(plan) + '</p></td></tr>'
+        : '')
+      + (address
+        ? '<tr><td style="padding:14px 0;border-bottom:1px solid ' + BORDER + ';"><p style="margin:0 0 4px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">' + icon(base, 'pin', '') + '&nbsp;&nbsp;Dirección</p>'
+          + '<p style="margin:0;font-family:' + FONT + ';font-size:15px;line-height:1.5;color:' + BODY + ';">Tu dirección quedó como ' + esc(address) + '.</p></td></tr>'
+        : '')
+      + '<tr><td style="padding:14px 0;border-bottom:1px solid ' + BORDER + ';"><p style="margin:0 0 8px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">' + icon(base, 'clock', '') + '&nbsp;&nbsp;Horario</p>'
+      + hoursTable(raw.hours) + '</td></tr>'
+      + '<tr><td style="padding:14px 0;' + (shown.length ? 'border-bottom:1px solid ' + BORDER + ';' : '') + '"><p style="margin:0 0 4px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">' + icon(base, 'people', '') + '&nbsp;&nbsp;Equipo</p>'
+      + staffChips + '</td></tr>'
+      + (shown.length
+        ? '<tr><td style="padding:14px 0 4px;"><p style="margin:0 0 6px;font-family:' + FONT + ';font-size:12px;color:' + MUTED + ';">' + icon(base, 'service', '') + '&nbsp;&nbsp;Servicios</p>'
+          + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + serviceRows + '</table>' + more + '</td></tr>'
+        : '')
+      + '</table>',
+    )
+    + '</td></tr>'
     + '<tr><td class="px" bgcolor="#FFFFFF" style="padding:18px 28px 28px;background:#FFFFFF;border-radius:0 0 18px 18px;">'
-    + noteBox('Todo esto lo puedes editar después desde tu agenda: el nombre, el horario, los servicios, el equipo, el color y el logo. Por seguridad, nunca incluimos tu contraseña.')
+    + noteBox('Todo esto lo puedes editar después desde tu agenda: el nombre, el horario, los servicios, el equipo, el color y el logo. Por seguridad, nunca incluimos tu contraseña.', icon(base, 'shield', ''))
     + '</td></tr>';
 
   const html = wrapEmail({
