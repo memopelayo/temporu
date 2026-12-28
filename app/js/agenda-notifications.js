@@ -2,36 +2,55 @@ import {esc,longDate,hhmm,t12} from './util.js?v=4eeeb7f0e3';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {ic} from './icons.js?v=9435651878';
 
-const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada'};
+const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu'};
+const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function normalizeNotifications(value) {
   if(!value||!Number.isSafeInteger(Number(value.unread))||Number(value.unread)<0||!Array.isArray(value.items))throw Error('No se pudo consultar notificaciones');
-  const items=value.items.filter(row=>uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean');
+  const items=value.items.filter(row=>row&&uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean'&&(row.kind!=='announcement'||(typeof row.title==='string'&&typeof row.body==='string')));
   return {unread:Number(value.unread),items};
 }
 export function notificationButton(unread=0) {
   const count=Number(unread)||0;
-  return '<button type="button" class="agenda-notifications" data-notifications-open aria-label="Notificaciones'+(count?', '+count+' sin leer':'')+'" title="Notificaciones">'
-    +'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>'
+  return '<button type="button" class="agenda-notifications'+(count?' has-unread':'')+'" data-notifications-open aria-label="Notificaciones'+(count?', '+count+' sin leer':'')+'" title="Notificaciones">'
+    +'<svg class="agenda-notification-bell" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>'
     +'<span class="agenda-notification-count"'+(count?'':' hidden')+'>'+(count>99?'99+':count||'')+'</span></button>';
 }
 function time(min){return Number.isInteger(min)&&min>=0&&min<1440?t12(hhmm(min)):'';}
+function eventDate(value){
+  if(typeof value!=='string')return '';
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime()))return '';
+  return new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(date);
+}
+function notificationRow(row){
+  const announcement=row.kind==='announcement';
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(row.appointment_date||'')?longDate(row.appointment_date):'';
+  const timestamp=[date,time(row.start_min)].filter(Boolean).join(' · ');
+  const detail=[row.client_name,row.service_name].filter(Boolean).join(' · ');
+  const published=eventDate(row.event_at);
+  return '<article class="agenda-notification-row kind-'+row.kind+(row.is_read?'':' unread')+'">'
+    +'<span class="agenda-notification-icon" aria-hidden="true">'+ic(kindIcons[row.kind],20)+'</span><div class="agenda-notification-content">'
+    +(announcement?'<span class="agenda-notification-source">Temporu</span>':'')
+    +'<b>'+esc(announcement?row.title:kinds[row.kind])+'</b>'
+    +(announcement?'<p class="agenda-notification-body">'+esc(row.body)+'</p>':(detail?'<p>'+esc(detail)+'</p>':''))
+    +(!announcement&&timestamp?'<small>'+esc(timestamp)+'</small>':'')
+    +(published?'<time class="agenda-notification-date">'+esc(published)+'</time>':'')
+    +'</div><i class="agenda-notification-dot" aria-hidden="true"></i></article>';
+}
 export function notificationPanel(feed,{loading=false,error='',busy=false,available=true}={}) {
   const items=feed?.items||[];
   const unread=feed?.unread||0;
-  return '<section data-notifications-panel aria-label="Notificaciones"><div class="hd-row"><h3>Notificaciones</h3><button type="button" class="agenda-notification-close" data-notifications-close aria-label="Cerrar notificaciones">'+ic('x',20)+'</button></div>'
+  return '<section data-notifications-panel aria-label="Notificaciones" class="agenda-notification-panel"><div class="agenda-notification-heading"><div><h3>Notificaciones</h3>'
+    +(available&&!loading&&!error?'<p class="agenda-notification-summary" aria-live="polite">'+unread+' sin leer</p>':'')
+    +'</div><button type="button" class="agenda-notification-close" data-notifications-close aria-label="Cerrar notificaciones">'+ic('x',20)+'</button></div>'
     +(!available?'<p class="sub">Las notificaciones están disponibles en la agenda en línea.</p>':'')
     +(error?'<p class="err" role="status">'+esc(error)+'</p><button type="button" class="btn outline sm" data-notifications-retry>Reintentar</button>':'')
     +(loading&&!items.length?'<p class="sub" role="status">Consultando notificaciones…</p>':'')
-    +(available&&!loading&&!error&&!items.length?'<p class="sub">Todavía no hay notificaciones nuevas.</p>':'')
-    +(items.length?'<p class="sub">'+unread+' sin leer</p><div class="agenda-notification-list">'+items.map(row=>{
-      const date=/^\d{4}-\d{2}-\d{2}$/.test(row.appointment_date||'')?longDate(row.appointment_date):'';
-      const timestamp=[date,time(row.start_min)].filter(Boolean).join(' · ');
-      const detail=[row.client_name,row.service_name].filter(Boolean).join(' · ');
-      return '<div class="agenda-notification-row'+(row.is_read?'':' unread')+'"><i class="agenda-notification-dot" aria-hidden="true"></i><div><b>'+kinds[row.kind]+'</b>'+(detail?'<p>'+esc(detail)+'</p>':'')+(timestamp?'<small>'+esc(timestamp)+'</small>':'')+'</div></div>';
-    }).join('')+'</div>':'')
-    +(items.some(r=>!r.is_read)?'<button type="button" class="btn outline sm" data-notifications-ack'+(busy?' disabled':'')+'>Marcar visibles como leídas</button>':'')+'</section>';
+    +(available&&!loading&&!error&&!items.length?'<div class="agenda-notification-empty"><span>'+ic('bell',26)+'</span><b>Todavía no hay notificaciones</b><p>Aquí verás la actividad de tu agenda y los comunicados de Temporu.</p></div>':'')
+    +(items.length?'<div class="agenda-notification-list">'+items.map(notificationRow).join('')+'</div>':'')
+    +(items.some(r=>!r.is_read)?'<button type="button" class="btn outline sm agenda-notification-ack" data-notifications-ack'+(busy?' disabled':'')+'>'+ic('checks',18)+'Marcar visibles como leídas</button>':'')+'</section>';
 }
 export function createAgendaNotifications({data,bid,root,canRead=()=>true}){
   let feed={unread:0,items:[]},request=0,loading=false,busy=false,error='';
@@ -41,6 +60,11 @@ export function createAgendaNotifications({data,bid,root,canRead=()=>true}){
     root.querySelectorAll('[data-notifications-open]').forEach(button=>{
       const count=feed.unread,span=button.querySelector('.agenda-notification-count');
       button.setAttribute('aria-label','Notificaciones'+(count?', '+count+' sin leer':''));
+      const previous=Number(button.dataset.noticeCount||0);
+      if(count>previous&&button.classList.contains('has-unread')){
+        button.classList.remove('has-unread');void button.offsetWidth;
+      }
+      button.classList.toggle('has-unread',count>0);button.dataset.noticeCount=String(count);
       span.hidden=!count;span.textContent=count>99?'99+':count||'';
     });
   }
