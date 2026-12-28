@@ -4,14 +4,14 @@ import {
 } from './availability.js';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js';
 import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js?v=20261227c';
+import { createData } from './data/index.js?v=20261227pro3';
 import { chooseMembership, memberships } from './team/access.js';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261227pro3';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js';
 import { roleAvatar } from './team/role-avatar.js';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro2';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261227pro3';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js';
 import { mountProLocations } from './team/pro-locations.js';
 import { mountCommercialOwner } from './team/pro-commercial.js';
@@ -157,7 +157,7 @@ function shell(inner, opts) {
   const sub = opts.sub
     ? '<div class="topbar"><button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button><div class="who"><b>' + esc(opts.sub) + '</b><small>' + esc(state.business.name) + '</small></div></div>'
     : topbar();
-  const proBack=data.kind==='supabase'&&qs('proBranch')==='1'&&qs('proReturn')?'<div class="pad" style="padding-bottom:0"><a class="btn outline sm" href="/app/?pro='+encodeURIComponent(qs('proReturn'))+'&amp;proTab=locations">'+ic('arrow-left',18)+' Volver a Temporu Pro</a></div>':'';
+  const proBack=data.kind==='supabase'&&qs('proBranch')==='1'&&qs('proReturn')?'<div class="pro-local-context pro-local-owner"><a href="/app/?pro='+encodeURIComponent(qs('proReturn'))+'&amp;proTab=locations">'+ic('arrow-left',20)+'<span><b>Volver a Temporu Pro</b><small>Gestionando '+esc(state.business.name)+' · Dueño</small></span>'+ic('storefront',23)+'</a></div>':'';
   return banner() + '<div class="scroll ' + pad + '" data-screen="' + esc(ui.screen) + '">' + proBack + sub + inner + '</div>'
     + (opts.action || '') + (opts.action ? '' : nav(opts.tab || 'agenda'));
 }

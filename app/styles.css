@@ -942,3 +942,16 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 @media (min-width: 720px) {
   .tour-card { left: auto; right: 24px; width: 380px; }
 }
+
+/* Context bar for a global Pro role operating a local branch; all local
+   appointment, client and catalogue components keep the normal theme. */
+.pro-local-context { background:#292D32;color:#fff;position:relative; }
+.pro-local-context.pro-local-manager { background:#2C4E70; }
+.pro-local-context a { display:flex;align-items:center;gap:12px;min-height:62px;padding:10px 18px;text-decoration:none;color:#fff; }
+.pro-local-context a span:not(.ic) { flex:1;min-width:0;display:grid;gap:3px; }
+.pro-local-context a b { font-size:14px;font-weight:700; }
+.pro-local-context a small { font-size:12px;color:#D6D9DD;overflow-wrap:anywhere; }
+.pro-local-context a .ic { color:#C8AE7A; }
+.pro-local-manager a .ic { color:#B7D4EA; }
+.pro-local-context:after { content:'';display:block;height:3px;background:linear-gradient(90deg,#292D32,#C8AE7A,#292D32); }
+.pro-local-manager:after { background:linear-gradient(90deg,#2C4E70,#B7D4EA,#2C4E70); }

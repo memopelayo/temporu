@@ -104,9 +104,15 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
     +'</div>'
     +financeButtons(perms)+(mayViewSettings(perms)?'<button type="button" class="btn outline" data-tour="admin-brand" data-team-manage-settings>Perfil y marca</button>':'')+(mayViewAvailability(perms)?'<button type="button" class="btn outline" data-tour="admin-hours" data-team-manage-availability>Horarios y bloqueos</button>':'')+(mayViewServices(perms)?'<button type="button" class="btn outline" data-tour="admin-services" data-team-manage-services>'+(perms.has('prices.manage')?'Servicios y precios':'Servicios')+'</button>':'')+(mayViewStaff(perms)?'<button type="button" class="btn outline" data-tour="admin-staff" data-team-manage-staff>Gestionar '+esc(giro.vocab.staffMany.toLowerCase())+'</button>':'')+(perms.has('clients.manage')?'<button type="button" class="btn outline" data-team-manage-clients>Gestionar clientes</button>':'')+'<button type="button" class="btn outline" data-team-help>Ayuda</button><button type="button" class="btn outline" data-team-refresh>Actualizar agenda</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit+'</div></div>';
 }
-export function mountAdmin(data,member,userId) {
+export function mountAdmin(data,member,userId,proContext=null) {
   const root=app();
   const proParams=new URL(location.href).searchParams;
+  if(proContext?.role==='general_manager'){
+    const banner=document.createElement('div');banner.className='pro-local-context pro-local-manager';
+    const a=document.createElement('a');a.href='/app/?pro='+encodeURIComponent(proContext.brand)+'&proTab=locations';
+    a.innerHTML=ic('arrow-left',20)+'<span><b>Volver a Temporu Pro</b><small>Gestionando '+esc(proContext.localName||member.name)+' · Gerente general</small></span>'+ic('storefront',23);
+    banner.append(a);root.before(banner);
+  }
   let initialPanel=proParams.has('proLocal')?({equipo:'data-team-manage-staff',bloqueos:'data-team-manage-availability',servicios:'data-team-manage-services'}[proParams.get('proPanel')]||null):null;
   function openInitialPanel(){if(!initialPanel)return;const panel=initialPanel;initialPanel=null;root.querySelector('['+panel+']')?.click();}
   let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false;

@@ -1,0 +1,12 @@
+# Pro — revisión de Guillermo: diseño, análisis y centro de alertas
+
+QA exclusivamente. Conserva el diseño Bosque & Coral local y los permisos existentes. Dueño: Grafito #292D32, fondo gris #D9D9D9, iconos gold #C8AE7A, adaptación del símbolo mediante capas CSS sobre el original, nombre blanco, sin cambiar proporciones. Gerente: azul acero. Barra «Volver a Temporu Pro · Gestionando [sucursal]» por rol; enlace Gestionar sucursal.
+
+Estadísticas: tarjetas interactivas de profesionales y servicios, periodo explícito, importe reservado (no cobrado), detalle por profesional/servicio, comparativas, gráficos de citas/valor/canceladas por fecha/día/hora y sucursal. Filtro preservado; servicios homónimos se agrupan explícitamente por nombre entre sucursales. Hallazgos deterministas antes de acciones locales: muestran solo datos con muestra suficiente, máximo ocho; menor demanda no equivale a menor ocupación sin capacidad histórica.
+
+Supabase: pro_analytics amplía el reporte con agregaciones por fecha, hora y par profesional/servicio, sin datos personales de clientes. Reutiliza pro_dashboard como puerta de permisos y ámbito. Importes excluidos si no hay permiso financiero. Migración aditiva aplicada solo a Temporu-Test: 20261228014736_pro_detailed_analytics_and_alerts.sql. No modifica citas, cuentas, planes, reservas ni políticas existentes.
+
+Alertas: reglas iniciales para descenso de valor/demanda, tasa de cancelación y capacidad. Umbrales explícitos (15% caída valor, 20% caída demanda, muestra anterior >=10; cancelaciones >=10%, >=3 de >=10 citas; capacidad >=90%). Detección al entrar a Pro y actualizar centro; clave única por marca/sucursal/regla/periodo; estados, asignación al gerente autorizado, posponer 1/3/7 días, resolver, descartar, reabrir, historial y contador. Sin push, correo, cron, metas, ERP ni notificaciones externas. Estado guardado en esquema privado RLS sin acceso directo; RPC auth/ámbito/permisos verificados. Histórico visible hasta 90 días; no se eliminan datos históricos.
+Avisos oficiales y suscripción anual/panel maestro quedan fuera, para la etapa separada aprobada.
+
+Validación SQL QA en transacción revertida con perfiles demo: agregados coincidentes, alcance, exclusión de importes/alertas sin permiso financiero, ACL y acción/historial si se obtuvo alerta. Las tablas privadas no tienen políticas a propósito (sin grants directos); los RPC security definer son endpoints autenticados con control explícito por pro_scope. No hay datos ficticios persistentes.

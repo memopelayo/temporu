@@ -30,7 +30,7 @@ export async function mountProLocations(root, data, businessId) {
       const card = element('div',null,'hcard pro-card');
       card.append(element('h3',row.name), element('p',row.address||'Sin dirección','sub'));
       const local = row.slot === 1 ? 'principal' : row.slug.slice(primary.slug.length+1);
-      card.append(link('Abrir agenda','/app/?n='+encodeURIComponent(row.slug)+'&proBranch=1&proReturn='+encodeURIComponent(brand)),link('Ver liga pública','/negocios/'+primary.slug+'/'+local));
+      card.append(link('Gestionar sucursal','/app/?n='+encodeURIComponent(row.slug)+'&proBranch=1&proReturn='+encodeURIComponent(brand)),link('Ver liga pública','/negocios/'+primary.slug+'/'+local));
       grid.append(card);
     }
     if (rows.length >= primary.capacity) return;

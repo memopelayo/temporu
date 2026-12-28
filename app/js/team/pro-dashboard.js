@@ -1,7 +1,7 @@
-import {applyProUI} from './pro-ui.js?v=20261227pro2';
-import {mountAdmin} from './panel.js?v=20261227pro2';
+import {applyProUI} from './pro-ui.js?v=20261227pro3';
+import {mountAdmin} from './panel.js?v=20261227pro3';
 import {mountProAccess} from './pro-access.js';
-import {mountProWorkspace} from './pro-workspace.js?v=20261227pro2';
+import {mountProWorkspace} from './pro-workspace.js?v=20261227pro3';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
 const money=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const num=new Intl.NumberFormat('es-MX');
@@ -88,7 +88,7 @@ export function mountProEntry(root,data,scope,requested,userId){
         businesses:async()=> (await data.proMyLocations()).filter(x=>x.brand_id===target&&x.role_name!=='owner').map(asMember),
         permissions:(bid)=>data.proOperationPermissions(bid)
       }};
-      mountAdmin(adapter,member,userId);return;
+      mountAdmin(adapter,member,userId,row.role_name==='general_manager'?{brand:target,role:row.role_name,localName:row.local_name}:null);return;
     }
     if(rows.some(x=>['owner','general_manager'].includes(x.role_name))){mountProWorkspace(root,data,rows);return;}
     mountProDashboard(pad,data,rows);return;

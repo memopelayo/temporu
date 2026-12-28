@@ -30,7 +30,10 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
     const selected=rows.filter(r=>!args.p_local||r.id===args.p_local).map(r=>{const result={...r};if(!finance){delete result.value;delete result.previous_value;}if(label)result.name=label;return result;});
     return {from:args.p_from,to:args.p_to,today:args.p_to,finance,export:exporting,locations:selected,
      trend:selected.map(r=>({business_id:r.id,period_month:args.p_to.slice(0,7)+'-01',confirmed:r.confirmed,...(finance?{value:r.value}:{})})),
-     breakdown:selected.map(r=>({business_id:r.id,kind:'staff',label:'=2+2',confirmed:r.confirmed,...(finance?{value:r.value}:{})}))};
+     breakdown:selected.map(r=>({business_id:r.id,kind:'staff',label:'=2+2',confirmed:r.confirmed,...(finance?{value:r.value}:{})})),
+     analysis:{daily:selected.map(r=>({business_id:r.id,date:args.p_to,confirmed:r.confirmed,cancelled:r.cancelled,...(finance?{value:r.value,cancelled_value:100*r.cancelled}:{})})),
+      hourly:selected.map(r=>({business_id:r.id,hour_of_day:10,confirmed:r.confirmed,cancelled:r.cancelled,...(finance?{value:r.value}:{})})),
+      pairs:selected.map(r=>({business_id:r.id,staff_id:r.id,staff_label:'Profesional '+r.name,service_id:r.id,service_label:'Corte',confirmed:r.confirmed,cancelled:r.cancelled,previous_count:r.previous_count,previous_cancelled:0,...(finance?{value:r.value,previous_value:r.previous_value,cancelled_value:100*r.cancelled}:{})}))}};
    };
    window.mount=(role,perms,fin,exp)=>{
     window.calls=[];window.pending=[];window.hold=false;window.failNext=false;history.replaceState(null,'',location.pathname);root.className='app';
@@ -42,6 +45,11 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
      if(window.hold)return new Promise(resolve=>pending.push({args,resolve,fin,exp}));
      return makeReport(args,fin,exp);
     }};
+    data.proAnalytics=data.proDashboard;
+    let alert=[{id:'alert-1',local_id:'brand',local_name:'Principal',rule:'cancel_rate',priority:'high',title:'Cancelaciones frecuentes',detail:'Ejemplo de seguimiento',status:'pending',is_current:true,assigned:false,first_seen:new Date().toISOString(),last_seen:new Date().toISOString(),history:[]}];
+    data.proAlertList=async()=>alert;
+    data.proAlertAction=async({p_action})=>{alert=alert.map(a=>({...a,status:p_action==='resolve'?'resolved':a.status,history:[{action:p_action,actor_role:role,at:new Date().toISOString()}]}));};
+    data.proListAccess=async()=>[];
     mountProDashboard(root,data,scope);
    };
    window.invalid=()=>mountProEntry(root,{signOut:async()=>{}},[{brand_id:'brand',brand_name:'QA brand'}],'forbidden','qa-user');
@@ -65,6 +73,21 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.locator('.pw-primary').getByText('$350',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Sucursal').inputValue(),'local');
   assert.equal(await page.locator('.pw-compare-row').count(),0);
+  await page.locator('.pw-primary').click();
+  await page.getByRole('heading',{name:'Rendimiento económico',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Volver al resumen'}).click();
+  await page.locator('.pa-dim-toggle').filter({hasText:'Profesionales'}).click();
+  await page.locator('.pa-dim-row').filter({hasText:'Profesional Centro'}).click();
+  await page.getByRole('heading',{name:'Profesional Centro',exact:true}).waitFor();
+  assert.equal(await page.getByText('$350',{exact:true}).count()>0,true);
+  await page.getByRole('button',{name:'Volver al resumen'}).click();
+  await page.locator('.pa-dim-toggle').filter({hasText:'Servicios'}).click();
+  await page.locator('.pa-dim-row').filter({hasText:'Corte'}).click();
+  await page.getByRole('heading',{name:'Corte',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Volver al resumen'}).click();
+  await page.locator('.pw-metric-link').filter({hasText:'Cancelaciones'}).click();
+  await page.getByRole('heading',{name:'Cancelaciones',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Volver al resumen'}).click();
   await page.getByRole('button',{name:'Reportes y descargas'}).click();
   const downloadReady=page.waitForEvent('download');
   await page.getByRole('button',{name:'Descargar reporte CSV'}).click();
@@ -93,8 +116,14 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByRole('button',{name:/Administradores y permisos/}).waitFor();
   assert.equal(await page.locator('.pw-primary').count(),0);
   await page.getByRole('button',{name:'Sucursales',exact:true}).click();
-  await page.getByRole('link',{name:'Abrir agenda'}).first().waitFor();
-  assert.match(await page.getByRole('link',{name:'Abrir agenda'}).first().getAttribute('href'),/proBranch=1/);
+  await page.getByRole('link',{name:'Gestionar sucursal'}).first().waitFor();
+  assert.match(await page.getByRole('link',{name:'Gestionar sucursal'}).first().getAttribute('href'),/proBranch=1/);
+  await page.locator('[data-pro-nav=alerts]').click();
+  await page.getByRole('button',{name:/Cancelaciones frecuentes/}).click();
+  await page.getByRole('button',{name:'Marcar como resuelta'}).click();
+  await page.getByRole('button',{name:'Historial',exact:true}).click();
+  await page.getByRole('button',{name:/Cancelaciones frecuentes/}).click();
+  await page.getByText('Resuelta',{exact:true}).first().waitFor();
   // Manager sees operations first, and cannot grant itself finance or export.
   await page.setViewportSize({width:1280,height:900});
   await page.evaluate(()=>mount('general_manager',['appointments','statistics','staff'],false,false));
