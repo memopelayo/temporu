@@ -1,7 +1,7 @@
-import { supabaseConfig } from './data/config.js';
-import { createRecovery, parseRecovery } from './password-recovery.js';
-import { passwordRules, passwordRuleMessage, passRulesHtml, mountPassRules } from './auth.js';
-import { ic } from './icons.js';
+import { supabaseConfig } from './data/config.js?v=aca6cf2e39';
+import { createRecovery, parseRecovery } from './password-recovery.js?v=456a9f7d32';
+import { passwordRules, passwordRuleMessage, passRulesHtml, mountPassRules } from './auth.js?v=c3f9de5d18';
+import { ic } from './icons.js?v=9435651878';
 
 const root = document.getElementById('app');
 let info = parseRecovery(location.hash || location.search);

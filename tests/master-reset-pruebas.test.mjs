@@ -207,8 +207,8 @@ test('reset summary uses natural Mexican Spanish and the master panel stays gate
   assert.match(adminSrc, /Solo para pruebas. Se quitará antes de salir a producción comercial./);
   assert.match(adminSrc, /Borrar todos los negocios y cuentas de prueba/);
   assert.match(adminSrc, /resetConfirm === 'BORRAR'/);
-  assert.match(altaSrc, /admin\.js\?v=20261227d/);
-  assert.match(altaSrc, /styles\.css\?v=20261227d/);
+  assert.match(altaSrc, /admin\.js\?v=[a-f0-9]{10}/);
+  assert.match(altaSrc, /styles\.css\?v=[a-f0-9]{10}/);
 });
 
 test('repo migration restores service_role grants on every current public table', () => {

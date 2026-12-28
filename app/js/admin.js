@@ -4,23 +4,23 @@
  * Con Supabase, el master entra, registra al cliente en esta misma pantalla
  * y el negocio queda a nombre de esa cuenta, no de la master.
  */
-import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=20261227a';
-import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=20261227a';
-import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js';
-import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js';
-import { promptAuth, showBlocked } from './auth.js';
-import { createData } from './data/index.js?v=20261227d';
-import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js';
-import { mascotHtml } from './brand.js';
-import { GIROS, getGiro } from './giros/index.js';
-import { ic } from './icons.js';
-import { msgShareClient, msgShareOwner, waHref } from './messages.js';
-import { getPlan, planNameHtml, planPriceLine, PLANS, staffRoom } from './plans.js';
-import { clientBookUrl, ownerAgendaUrl } from './paths.js';
-import { esc, hoursFromGiro, initials, slugify, uid } from './util.js';
-import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js';
-import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js';
-import { readPermissionPicker } from './admin-permissions.js';
+import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=ab2f72d350';
+import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
+import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
+import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
+import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
+import { createData } from './data/index.js?v=e87d9c5048';
+import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
+import { mascotHtml } from './brand.js?v=2357325906';
+import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
+import { ic } from './icons.js?v=9435651878';
+import { msgShareClient, msgShareOwner, waHref } from './messages.js?v=5d6d731a5f';
+import { getPlan, planNameHtml, planPriceLine, PLANS, staffRoom } from './plans.js?v=1509bb6e36';
+import { clientBookUrl, ownerAgendaUrl } from './paths.js?v=e00f3d57f0';
+import { esc, hoursFromGiro, initials, slugify, uid } from './util.js?v=4eeeb7f0e3';
+import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js?v=7adf3f81ea';
+import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js?v=ab12d88fff';
+import { readPermissionPicker } from './admin-permissions.js?v=a4732b06b2';
 
 const data = createData();
 const STEPS = 6;

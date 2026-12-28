@@ -1,6 +1,6 @@
-import {createMfaAccess} from './mfa.js';
-import {logoUrl} from '../data/map.js';
-import {knownLogoPath,uploadSpec} from './brand-media.js';
+import {createMfaAccess} from './mfa.js?v=cf2e346f0d';
+import {logoUrl} from '../data/map.js?v=e97f2cf2c3';
+import {knownLogoPath,uploadSpec} from './brand-media.js?v=7adf3f81ea';
 // Pass the one existing lazy client factory. No new Supabase client/session.
 export function createTeamAccess(ensure,baseUrl=null) {
   async function rpc(name,args={}) {

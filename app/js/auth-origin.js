@@ -1,6 +1,6 @@
 // Bind isolated Auth pages to the live project config.
 // The production Supabase project stays only in data/config.js, which the QA build replaces.
-import { supabaseConfig } from './data/config.js';
+import { supabaseConfig } from './data/config.js?v=aca6cf2e39';
 
 const QA_URL = 'https://rtvtfhdwfemyjfqjpnrm.supabase.co';
 const QA_ORIGIN = 'https://temporu-booking-router-test.memopelayo.workers.dev';

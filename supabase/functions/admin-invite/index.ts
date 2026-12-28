@@ -12,6 +12,7 @@
 import { corsOk, json } from '../_shared/http.js';
 import { requireUser } from '../_shared/master.js';
 import { temporuRuntime, deliveryAllowed } from '../_shared/temporu-runtime.mjs';
+import { renderInviteMail } from '../_shared/invite-correo.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -86,32 +87,3 @@ Deno.serve(async (req) => {
 
   return json({ ok: true, sent: true, reason: '', link });
 });
-
-function esc(value: string) {
-  return String(value || '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c] as string));
-}
-
-function renderInviteMail(input: { businessName: string; adminName: string; link: string; assetBase: string }) {
-  const name = esc(input.businessName || 'tu negocio');
-  const who = esc(input.adminName || '');
-  const link = esc(input.link);
-  const subject = 'Te invitaron a administrar ' + (input.businessName || 'un negocio') + ' en Temporu';
-  const html = '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<title>' + esc(subject) + '</title></head>'
-    + '<body style="margin:0;padding:0;background:#F9F9F7;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F9F9F7"><tr><td align="center" style="padding:28px 14px;">'
-    + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="max-width:520px;background:#FFFFFF;border:1px solid #EAE7E1;border-radius:16px;">'
-    + '<tr><td align="center" style="padding:30px 32px 18px;"><img src="' + esc(input.assetBase) + '/logo-temporu-email.png" alt="Temporu" width="132" style="display:block;border:0;"></td></tr>'
-    + '<tr><td style="padding:0 32px;"><div style="height:1px;background:#D4AF6A;">&nbsp;</div></td></tr>'
-    + '<tr><td align="center" style="padding:28px 32px 0;"><img src="' + esc(input.assetBase) + '/mascota-cafe-email.png" alt="Mascota de Temporu" width="100" style="display:block;border:0;"></td></tr>'
-    + '<tr><td align="center" style="padding:22px 32px 0;"><h1 style="margin:0;font-family:\'Plus Jakarta Sans\',Helvetica,Arial,sans-serif;font-size:23px;color:#162A22;">Te invitaron a administrar</h1></td></tr>'
-    + '<tr><td align="center" style="padding:12px 36px 0;"><p style="margin:0;font-family:\'Plus Jakarta Sans\',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#33413B;">'
-    + (who ? who + ', t' : 'T') + 'e invitaron a administrar <b>' + name + '</b>. Entra con este correo, crea tu contraseña si hace falta y acepta la invitación.</p></td></tr>'
-    + '<tr><td align="center" style="padding:22px 32px 28px;"><a href="' + link + '" style="display:inline-block;padding:13px 24px;background:#1B4332;color:#FFFFFF;text-decoration:none;border-radius:10px;font-family:\'Plus Jakarta Sans\',Helvetica,Arial,sans-serif;font-weight:600;">Abrir Temporu</a>'
-    + '<p style="margin:14px 0 0;font-family:\'Plus Jakarta Sans\',Helvetica,Arial,sans-serif;font-size:12px;color:#5A6B63;word-break:break-all;">' + link + '</p></td></tr>'
-    + '</table></td></tr></table></body></html>';
-  const text = [subject, '', 'Entra con este correo y acepta la invitación:', input.link].join('\n');
-  return { subject, html, text };
-}

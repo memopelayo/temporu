@@ -1,9 +1,9 @@
 /** Entrada con correo y contraseña.
  *  No se ofrece crear cuenta aquí: el cliente se registra en el alta,
  *  con la sesión master todavía abierta. */
-import { mascotHtml } from './brand.js';
-import { ic } from './icons.js';
-import { esc } from './util.js';
+import { mascotHtml } from './brand.js?v=2357325906';
+import { ic } from './icons.js?v=9435651878';
+import { esc } from './util.js?v=4eeeb7f0e3';
 
 export function showBlocked(message) {
   const app = document.getElementById('app');

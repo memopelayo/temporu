@@ -6,8 +6,8 @@
  * El color del mapa es un filtro de CSS sobre esos mosaicos, según el giro.
  */
 
-import { getGiro } from './giros/index.js';
-import { ic } from './icons.js';
+import { getGiro } from './giros/index.js?v=3251423e05';
+import { ic } from './icons.js?v=9435651878';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';

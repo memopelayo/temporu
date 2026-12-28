@@ -1,7 +1,7 @@
-import {esc,money} from '../util.js';
-import {ic,ICONS} from '../icons.js';
-import {getGiro} from '../giros/index.js';
-import {chooseMembership,effectivePermissions} from './access.js';
+import {esc,money} from '../util.js?v=4eeeb7f0e3';
+import {ic,ICONS} from '../icons.js?v=9435651878';
+import {getGiro} from '../giros/index.js?v=3251423e05';
+import {chooseMembership,effectivePermissions} from './access.js?v=561b849608';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validPrice=v=>Number.isInteger(v)&&v>=0&&v<=2147483647;
 const validDuration=v=>Number.isInteger(v)&&v>=1&&v<=480;

@@ -1,8 +1,8 @@
-import {roleAvatar} from './role-avatar.js';
-import { esc } from '../util.js';
-import { chooseMembership } from './access.js';
-import { permissionLabels, permissionDescriptions, permissionPickerHtml, readPermissionPicker, DEFAULT_INVITE_PERMISSIONS, normalizePermissionList } from '../admin-permissions.js';
-import { copyText } from '../dom.js';
+import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
+import { esc } from '../util.js?v=4eeeb7f0e3';
+import { chooseMembership } from './access.js?v=561b849608';
+import { permissionLabels, permissionDescriptions, permissionPickerHtml, readPermissionPicker, DEFAULT_INVITE_PERMISSIONS, normalizePermissionList } from '../admin-permissions.js?v=a4732b06b2';
+import { copyText } from '../dom.js?v=dee1b89adc';
 
 export { permissionLabels };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

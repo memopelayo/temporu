@@ -1,5 +1,5 @@
 // Isolated Supabase Auth client: never use/replace the master or owner session.
-import { boundAuthOrigin } from './auth-origin.js';
+import { boundAuthOrigin } from './auth-origin.js?v=d44bbc3149';
 
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
 export function recoveryRedirect(config, origin) {

@@ -28,7 +28,7 @@ const samples = {
     ],
     planId: 'barberia',
     ownerUrl: 'https://temporu.com/app/?n=navaja-norte',
-    bookUrl: 'https://temporu.com/reservar.html?n=navaja-norte',
+    bookUrl: 'https://temporu.com/negocios/navaja-norte',
   },
   salon: {
     giroId: 'salon',
@@ -43,7 +43,7 @@ const samples = {
       { name: 'Color', durationMin: 120, price: 900 },
     ],
     ownerUrl: 'https://temporu.com/app/?n=salon-alba',
-    bookUrl: 'https://temporu.com/reservar.html?n=salon-alba',
+    bookUrl: 'https://temporu.com/negocios/salon-alba',
   },
   unas: {
     giroId: 'unas',
@@ -64,7 +64,7 @@ const samples = {
       { name: 'French', durationMin: 55, price: 240 },
     ],
     ownerUrl: 'https://temporu.com/app/?n=estudio-lila',
-    bookUrl: 'https://temporu.com/reservar.html?n=estudio-lila',
+    bookUrl: 'https://temporu.com/negocios/estudio-lila',
   },
 };
 
@@ -88,7 +88,19 @@ for (const [id, sample] of Object.entries(samples)) {
   expect(blob.includes('en tu teléfono'), id + ' no dice que la contraseña se crea en el teléfono');
   expect(mail.html.includes('viewport'), id + ' no está pensado para el teléfono');
   expect(mail.html.includes('#F9F9F7') && mail.html.includes('#1B4332') && mail.html.includes('#B08948') && !mail.html.includes('.webp'), id + ' no trae los colores');
+  expect(mail.html.includes('#E5E2D9'), id + ' no trae el borde cálido');
+  expect(mail.html.includes('mail-ico-calendar.png') && mail.html.includes('mail-ico-link.png') && !mail.html.includes('<svg'), id + ' no trae íconos PNG');
+  expect(mail.html.includes('mail-divider.png'), id + ' no trae el divisor fino');
+  expect(mail.html.includes('#E07A5F'), id + ' no trae el coral de marca');
   expect(mail.html.includes('Plus Jakarta Sans'), id + ' no trae la tipografía');
+  expect(mail.html.includes('-apple-system'), id + ' no trae el fallback de tipografía');
+  expect(mail.html.includes('Abrir mi agenda'), id + ' no trae el botón del panel');
+  expect(mail.html.includes('Abrir liga de reservas'), id + ' no trae el botón de la liga de clientes');
+  expect(mail.html.includes('Tu panel de administración'), id + ' no nombra el panel');
+  expect(mail.html.includes('Liga para compartir con tus clientes'), id + ' no nombra la liga para clientes');
+  expect(mail.html.replace(/<wbr>/g, '').includes('temporu.com/negocios/'), id + ' no muestra la liga limpia');
+  expect(!mail.html.includes('reservar.html?n='), id + ' todavía muestra la liga vieja');
+  expect(blob.includes('nunca incluimos tu contraseña') || blob.includes('La contraseña no va'), id + ' no reitera que no hay contraseña');
   if (id === 'barberia') {
     expect(blob.includes('barberos'), 'barbería no nombra barberos');
     expect(blob.includes('Beto') && blob.includes('Chucho'), 'barbería no lista al equipo');

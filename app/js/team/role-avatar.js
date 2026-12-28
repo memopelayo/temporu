@@ -1,4 +1,4 @@
-import {ic} from '../icons.js';
+import {ic} from '../icons.js?v=9435651878';
 // Approved fixed artwork; role is a display context, not an authorization check.
 const professionalIcons=Object.freeze({barberia:'scissors',salon:'hair-dryer',unas:'role-nails'});
 export function roleBadge(role,giro){

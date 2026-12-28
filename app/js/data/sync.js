@@ -4,11 +4,11 @@
  * para decidir qué datos existen en el servidor. Una cita nueva en línea
  * puede no estar en esa copia; no se debe tocar ni borrar por ello.
  */
-import { makeCode } from '../util.js';
+import { makeCode } from '../util.js?v=4eeeb7f0e3';
 import {
   appointmentToRow, blockToRow, businessPatch, clientToRow, isUuid,
   publicErrorMessage, serviceToRow, staffToRow,
-} from './map.js';
+} from './map.js?v=e97f2cf2c3';
 
 const TABLES = ['staff', 'services', 'clients', 'appointments', 'blocks'];
 const APPT_FIELDS = ['date', 'start_min', 'end_min', 'duration_min', 'staff_id', 'service_id', 'client_id', 'status'];
