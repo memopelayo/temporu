@@ -1,1 +1,1 @@
-2026-12-28 — QA: mejora visual de centro de notificaciones y campana animada, candidato ebd9000549910fabe3ad7f7d1abf7c525c92bfc7, CI 52245209355. Futuro tipo comunicado Temporu preparado en frontend sin emisión ni cambios de base. Despliegue solo Worker Pro QA.
+2026-12-28 — QA Pro: corrección visual del encabezado Alertas, filtros móviles y marca PRO a petición de Guillermo. Candidato 0c0aba85db436c3941e7f54f320dfd094dce7f19, CI 52247640949. Únicamente UI Pro, sin cambios de permisos ni base de datos.
