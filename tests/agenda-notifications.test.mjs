@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeNotifications,notificationButton,notificationPanel} from '../app/js/agenda-notifications.js';
+const id='00000000-0000-4000-8000-000000000001';
+test('notification payload accepts only known event types and valid IDs',()=>{
+ const result=normalizeNotifications({unread:2,items:[{id,kind:'new',is_read:false},{id,kind:'rescheduled',is_read:true},{id:'bad',kind:'new',is_read:false},{id,kind:'other',is_read:false}]});
+ assert.equal(result.unread,2);assert.equal(result.items.length,2);
+ assert.throws(()=>normalizeNotifications({unread:-1,items:[]}));
+ assert.throws(()=>normalizeNotifications({unread:1,items:null}));
+});
+test('bell, unread count, real event labels and escaped text',()=>{
+ assert.match(notificationButton(0),/agenda-notification-count" hidden/);
+ assert.match(notificationButton(120),/99\+/);
+ const html=notificationPanel({unread:1,items:[{id,kind:'cancelled',is_read:false,appointment_date:'2026-12-28',start_min:600,client_name:'<img onerror=alert(1)>',service_name:'Corte'}]});
+ assert.match(html,/Cita cancelada/);
+ assert.match(html,/Marcar visibles como leídas/);
+ assert.doesNotMatch(html,/<img onerror=/);
+ assert.match(html,/&lt;img/);
+ assert.match(notificationPanel({unread:0,items:[]}),/Todavía no hay/);
+});
