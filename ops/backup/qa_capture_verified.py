@@ -9,11 +9,47 @@ from pathlib import Path
 from runner import (QA_PROJECT, capture_meta, load_json, lock, sha_file, sha_ok,
                     uuid_ok, stage, private_dir)
 
-TABLES = {"businesses", "appointments", "auth_users", "auth_identities", "migrations"}
-FORMAT = "temporu-qa-source-v1"
-COPY_TABLES = {"public.businesses":"businesses","public.appointments":"appointments",
-               "auth.users":"auth_users","auth.identities":"auth_identities",
-               "supabase_migrations.schema_migrations":"migrations"}
+# V2 covers all inventoried operational, Pro, Team, Auth MFA and Storage metadata.
+FORMAT = "temporu-qa-source-v2"
+COPY_TABLES = {
+    "public.alta_clientes": "alta_clientes",
+    "public.appointments": "appointments",
+    "public.blocks": "blocks",
+    "public.business_members": "business_members",
+    "public.businesses": "businesses",
+    "public.clients": "clients",
+    "public.platform_masters": "platform_masters",
+    "public.services": "services",
+    "public.staff": "staff",
+    "temporu_pro.alert_events": "pro_alert_events",
+    "temporu_pro.alert_preferences": "pro_alert_preferences",
+    "temporu_pro.alerts": "pro_alerts",
+    "temporu_pro.assignments": "pro_assignments",
+    "temporu_pro.brands": "pro_brands",
+    "temporu_pro.commercial_events": "pro_commercial_events",
+    "temporu_pro.invitations": "pro_invitations",
+    "temporu_pro.invite_delivery": "pro_invite_delivery",
+    "temporu_pro.locations": "pro_locations",
+    "temporu_team_private.admin_permissions": "team_admin_permissions",
+    "temporu_team_private.audit_events": "team_audit_events",
+    "temporu_team_private.booking_aliases": "team_booking_aliases",
+    "temporu_team_private.invitations": "team_invitations",
+    "temporu_team_private.media_archive_proof": "team_media_archive_proof",
+    "temporu_team_private.media_attempts": "team_media_attempts",
+    "temporu_team_private.media_budget": "team_media_budget",
+    "temporu_team_private.media_month_budget": "team_media_month_budget",
+    "temporu_team_private.media_slots": "team_media_slots",
+    "temporu_team_private.onboarding_admin_drafts": "team_onboarding_admin_drafts",
+    "temporu_team_private.owner_professional_links": "team_owner_professional_links",
+    "temporu_team_private.permission_catalog": "team_permission_catalog",
+    "auth.users": "auth_users",
+    "auth.identities": "auth_identities",
+    "auth.mfa_factors": "auth_mfa_factors",
+    "storage.buckets": "storage_buckets",
+    "storage.objects": "storage_objects",
+    "supabase_migrations.schema_migrations": "migrations",
+}
+TABLES = frozenset(COPY_TABLES.values())
 COPY = re.compile(r'^COPY "?([a-z_][a-z_0-9]*)"?\."?([a-z_][a-z_0-9]*)"? \(.*\) FROM stdin;$')
 
 def verify_copy_counts(source, inventory):
@@ -28,6 +64,8 @@ def verify_copy_counts(source, inventory):
                     if line == r"\.":
                         if active in COPY_TABLES:
                             label = COPY_TABLES[active]
+                            if (label == "migrations") != (file == "history_data.sql"):
+                                raise ValueError("COPY table belongs to wrong export")
                             if label in observed:
                                 raise ValueError("Duplicate COPY table")
                             observed[label] = rows

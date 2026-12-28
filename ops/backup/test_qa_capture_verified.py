@@ -1,6 +1,6 @@
 import json, tempfile, unittest, uuid
 from pathlib import Path
-from qa_capture_verified import check_capture
+from qa_capture_verified import check_capture, COPY_TABLES, TABLES, FORMAT
 from runner import QA_PROJECT, sha_file
 
 def write(p,x):
@@ -20,7 +20,7 @@ class CaptureTests(unittest.TestCase):
             "business_id":self.b,"media_kind":"logo","sha256":h,"consistent":True,"captured_utc":"2026-12-27T00:00:00+00:00"})
         (self.source/"storage").mkdir();f=self.source/"storage"/"bucket";f.mkdir();f=f/"one.png";f.write_bytes(b"synthetic file")
         write(self.source/"storage_inventory.json",[{"file":"storage/bucket/one.png","sha256":sha_file(f)}])
-        self.inv={"format":"temporu-qa-source-v1","tables":{k:{"count":1,"sha256":"a"*64} for k in ("businesses","appointments","auth_users","auth_identities","migrations")},
+        self.inv={"format":FORMAT,"tables":{k:{"count":1,"sha256":"a"*64} for k in TABLES},
             "media":[{"version":self.v,"business_id":self.b,"media_kind":"logo","sha256":h,"bytes":img.stat().st_size,"confirmed":True}],
             "storage":[{"file":"storage/bucket/one.png"}],"vault_secret_count":0}
         for p in (self.before,self.after,self.source/"source_inventory_before.json",self.source/"source_inventory_after.json"):write(p,self.inv)
@@ -28,7 +28,7 @@ class CaptureTests(unittest.TestCase):
         write(self.source/"capture.json",self.meta)
         for f in ("roles.sql","schema.sql","history_schema.sql","code_revision.txt"):(self.source/f).write_text("synthetic")
         def copy(table): return "COPY "+table+" (id) FROM stdin;\n1\n\\.\n"
-        (self.source/"data.sql").write_text("".join(copy(t) for t in ("public.businesses","public.appointments","auth.users","auth.identities")))
+        (self.source/"data.sql").write_text("".join(copy(t) for t in COPY_TABLES if COPY_TABLES[t]!="migrations"))
         (self.source/"history_data.sql").write_text(copy("supabase_migrations.schema_migrations"))
     def check(self):return check_capture(self.source,self.media,self.before,self.after)
     def test_accept(self):self.assertEqual(self.check()[1],[self.v])
@@ -40,6 +40,8 @@ class CaptureTests(unittest.TestCase):
     def test_missing_auth_copy(self):(self.source/"data.sql").write_text("COPY public.businesses (id) FROM stdin;\n1\n\\.\n");self.assertRaises(ValueError,self.check)
     def test_lost_inventory(self):(self.source/"source_inventory_before.json").unlink();self.assertRaises(ValueError,self.check)
     def test_manifest_not_live(self):self.meta.pop("capture_class");write(self.source/"capture.json",self.meta);self.assertRaises(ValueError,self.check)
+    def test_missing_pro_preferences_copy(self):
+        p=self.source/"data.sql";p.write_text(p.read_text().replace("COPY temporu_pro.alert_preferences (id) FROM stdin;\n1\n\\.\n",""));self.assertRaises(ValueError,self.check)
     def test_copy_count(self):p=self.source/"data.sql";p.write_text(p.read_text().replace("\n1\n","\n1\n2\n",1));self.assertRaises(ValueError,self.check)
 
 if __name__=="__main__":unittest.main()
