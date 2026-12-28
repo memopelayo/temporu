@@ -1,5 +1,5 @@
-import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=07ecf308db';
-import {mountAbsenceOffer} from './absence-management.js?v=8c830fdecc';
+import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=9161bdb5a6';
+import {mountAbsenceOffer} from './absence-management.js?v=df27637a61';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
@@ -235,6 +235,7 @@ function updatePublicValidation(){
  if(!appointmentBusy)button.disabled=Object.values(err).some(Boolean);
 }
 document.getElementById('app').addEventListener('input',updatePublicValidation);
+document.getElementById('app').addEventListener('focusout',e=>{if(['c-name','c-phone','c-email'].includes(e.target.id)){e.target.dataset.touched='1';updatePublicValidation();}});
 function renderDatos() {
   const dur = durationFor(state, book.serviceId, 45);
   const end = addMinutes(book.start, dur);

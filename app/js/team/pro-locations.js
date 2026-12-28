@@ -1,3 +1,4 @@
+import {pendingButton} from '../booking-feedback.js?v=9161bdb5a6';
 import {applyProUI} from './pro-ui.js?v=ecd1a0a3a3';
 // Owner-only location management. All writes are validated in the database.
 function element(tag, text, className) {
@@ -56,12 +57,12 @@ export async function mountProLocations(root, data, businessId) {
     const submit=element('button','Crear sucursal','btn primary');submit.type='submit';
     form.append(status,submit);root.append(form);
     form.addEventListener('submit',async event=>{
-      event.preventDefault();submit.disabled=true;status.textContent='Creando sucursal…';
+      event.preventDefault();if(submit.disabled)return;const finish=pendingButton(submit,'Creando sucursal…');status.textContent='Creando sucursal…';
       const v=new FormData(form);
       try {
         await data.proCreateLocation({p_brand:brand,p_name:v.get('name'),p_slug:v.get('slug'),p_address:v.get('address'),p_whatsapp:v.get('whatsapp'),p_copy_from:v.get('copy')||null});
         if(root.isConnected) await mountProLocations(root,data,businessId);
-      } catch(err){status.textContent=err.message||'No se pudo crear la sucursal.';submit.disabled=false;}
+      } catch(err){status.textContent=err.message||'No se pudo crear la sucursal.';finish();}
     });
   } catch(err) {if(root.isConnected)root.textContent=err.message||'No se pudieron cargar las sucursales.';}
 }

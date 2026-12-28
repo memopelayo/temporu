@@ -1,7 +1,7 @@
 import {esc} from '../util.js?v=4eeeb7f0e3';
 import {getGiro} from '../giros/index.js?v=3251423e05';
 import {chooseMembership,effectivePermissions} from './access.js?v=561b849608';
-import {cityClock} from './agenda-editor.js?v=4f057cc94f';
+import {cityClock} from './agenda-editor.js?v=30ad8ede70';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],ORDER=[1,2,3,4,5,6,0];
 const KINDS={horas:'Unas horas',comida:'Comida diaria',dia:'Día libre'};

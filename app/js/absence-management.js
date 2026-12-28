@@ -2,7 +2,7 @@ import {esc,hhmm,t12,longDate,money} from './util.js?v=4eeeb7f0e3';
 import {ic} from './icons.js?v=9435651878';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {waHref} from './messages.js?v=5d6d731a5f';
-import {cityClock} from './team/agenda-editor.js?v=4f057cc94f';
+import {cityClock} from './team/agenda-editor.js?v=30ad8ede70';
 
 const text=(v)=>esc(String(v??''));
 const time=(m)=>t12(hhmm(Number(m)));
@@ -48,7 +48,7 @@ function itemCard(i){return card(i).replace(/<button[^>]+data-absence-action="it
 const realOptions=(offer)=>offer?.options||[];
 
 export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},initialCase=null}){
- let cases=[],caseId=null,itemId=null,view='list',busy=false,error='',draft=null,rows=[],selected=new Map(),offer=null,requestId=null,suggestions=[],paintedView='';
+ let activeAction='',cases=[],caseId=null,itemId=null,view='list',busy=false,error='',draft=null,rows=[],selected=new Map(),offer=null,requestId=null,suggestions=[],paintedView='';
  const current=()=>cases.find(c=>c.id===caseId),item=()=>current()?.items?.find(i=>i.id===itemId);
  const root=()=>document.querySelector('#sheetbg [data-absence-manager]');
  const connected=()=>Boolean(root());
@@ -119,7 +119,7 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
   const el=root();if(!el)return;
   const sheet=el.closest('.sheet');sheet?.classList.add('absence-sheet');
   const surface=view+':'+(itemId||'');if(paintedView!==surface){if(sheet)sheet.scrollTop=0;paintedView=surface;}
-  el.querySelectorAll('button').forEach(b=>{if(busy&&b.dataset.absenceAction!=='close')b.disabled=true;});
+  el.querySelectorAll('button').forEach(b=>{if(busy&&b.dataset.absenceAction!=='close'){b.disabled=true;if(activeAction===b.dataset.absenceAction){b.classList.add('is-pending');b.setAttribute('aria-busy','true');b.textContent=({'offer':'Enviando propuesta…','batch_send':'Enviando propuestas…','register':'Registrando ausencia…','manual_choose':'Confirmando cambio…','cancel_confirm':'Cancelando cita…','contact_finish':'Finalizando…','retry_mail':'Enviando correo…'})[activeAction]||'Procesando…';}}});
   el.addEventListener('change',change);el.addEventListener('click',click);
  }
  function val(id){return root()?.querySelector('#'+id)?.value;}
@@ -130,7 +130,7 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
   if(k!==undefined){const row=rows[Number(k)];if(!row)return;const key=candidateKey(row);if(e.target.checked&&selected.size<12)selected.set(key,row);else selected.delete(key);const scroll=root()?.querySelector('.abs-options')?.scrollTop||0;paint();if(root()?.querySelector('.abs-options'))root().querySelector('.abs-options').scrollTop=scroll;return;}
   if(e.target.id==='abs-period'){remember();paint();}
  }
- async function run(task){if(busy)return;busy=true;error='';paint();try{await task();}catch(e){error=e.message||'No se pudo completar.';}finally{busy=false;if(connected())paint();}}
+ async function run(task){if(busy)return;busy=true;error='';paint();try{await task();}catch(e){error=e.message||'No se pudo completar.';}finally{busy=false;activeAction='';if(connected())paint();}}
  async function refresh(){cases=await data.absenceList(bid);if(initialCase&&cases.some(c=>c.id===initialCase)){caseId=initialCase;view='case';initialCase=null;}}
  async function send(i){if(i?.has_email&&data.sendAppointmentUpdate)await data.sendAppointmentUpdate({business:bid,appointment:i.current.id});}
  async function find(){rows=await data.absenceCandidates(bid,itemId,draft.day);}
@@ -140,6 +140,7 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
   const a=b.dataset.absenceAction;
   if(a==='close'){closeSheet();onClose();return;}
   if(busy)return;
+  activeAction=a;
   if(a==='back'){offer=null;view=view==='create'||view==='case'?'list':['options','cancel','accept'].includes(view)?'item':'case';error='';paint();return;}
   if(a==='new'){const c=now();draft={staff:staff[0]?.id,period:'today',from:c.date,to:c.date,start:'09:00',end:'18:00',reason:'imprevisto',id:uuid()};view='create';paint();return;}
   if(a==='case'){caseId=b.dataset.id;view='case';paint();return;}
@@ -167,7 +168,7 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
 }
 
 export function mountAbsenceOffer(data,token,root){
- let offer=null,selection='',busy=false,error='';
+ let offer=null,selection='',busy=false,error='',activeAction='';
  const refresh=async()=>{if(data.absenceLatestToken)token=await data.absenceLatestToken(token)||token;offer=await data.absencePublicOffer(token);if(!offer)throw Error('No se encontró la propuesta. Comunícate con el negocio.');};
  const render=()=>{
   let body='';
@@ -178,12 +179,13 @@ export function mountAbsenceOffer(data,token,root){
   else {const ap=offer.appointment;body='<h1>Elige tu nueva cita</h1><p class="abs-muted">'+text(ap.business_name)+'</p><div class="abs-group"><small>Cita original</small><h3>'+text(ap.service_name)+'</h3><p>'+text(day(ap.date))+' · '+text(time(ap.start_min))+' · '+text(ap.staff_name)+' · '+text(money(ap.price))+'</p></div>'
    +(offer.options.some(x=>!x.available)?'<p class="abs-note">'+ic('info',18)+' La disponibilidad cambió. Selecciona una alternativa que siga libre.</p>':'')
    +'<div class="abs-options">'+offer.options.map(x=>'<label class="abs-option'+(!x.available?' unavailable':'')+'"><input type="radio" name="offer-choice" value="'+text(x.id)+'"'+(selection===x.id?' checked':'')+(!x.available?' disabled':'')+'><span><b>'+text(day(x.day))+' · '+text(time(x.start_min))+'</b><small>'+text(x.staff_name)+' · '+text(x.business_name)+' · '+text(money(x.price))+'</small>'+(!x.available?pill('Ya no disponible','wait'):'')+'</span></label>').join('')+'</div>'
-   +btn('Confirmar nueva cita','public_accept','primary',!selection||busy?'disabled':'')+btn('Ninguna opción me conviene','public_other','outline',busy?'disabled':'')+btn('Actualizar disponibilidad','public_refresh','ghost sm',busy?'disabled':'');}
+   +btn(busy&&activeAction==='public_accept'?'Confirmando nueva cita…':'Confirmar nueva cita','public_accept','primary',!selection||busy?'disabled':'')+btn('Ninguna opción me conviene','public_other','outline',busy?'disabled':'')+btn('Actualizar disponibilidad','public_refresh','ghost sm',busy?'disabled':'');}
   root.innerHTML='<div class="abs-public"><div class="abs-public-brand">temporu</div><main class="abs-public-main">'+body+(error?'<p class="abs-error" role="alert">'+text(error)+'</p>':'')+'</main></div>';
  };
  async function run(task){if(busy)return;busy=true;error='';render();try{await task();}catch(e){error=e.message||'No se pudo completar.';try{await refresh();selection='';}catch{}}finally{busy=false;render();}}
  root.addEventListener('change',e=>{if(e.target.name==='offer-choice'){selection=e.target.value;render();}});
  root.addEventListener('click',e=>{const b=e.target.closest('[data-absence-action]');if(!b||busy)return;const a=b.dataset.absenceAction;
+  activeAction=a;
   if(a==='public_accept'&&selection)void run(async()=>{offer=await data.absenceAccept(token,selection);if(data.sendAppointmentUpdate)await data.sendAppointmentUpdate({token});});
   if(a==='public_other')void run(async()=>{offer=await data.absenceRequestOther(token);});
   if(a==='public_refresh')void run(async()=>{await refresh();selection='';});

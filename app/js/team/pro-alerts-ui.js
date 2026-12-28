@@ -1,3 +1,4 @@
+import {runButtonAction} from '../booking-feedback.js?v=9161bdb5a6';
 import {ic} from '../icons.js?v=9435651878';
 import {renderDetailNav,renderDetailContext} from './pro-analysis-ui.js?v=ce239ef4e2';
 const states={resolve:'Resuelta',dismiss:'Descartada',reopen:'Reabierta',snooze:'Pospuesta',assign:'Asignada al gerente',unassign:'Asignación retirada'};
@@ -8,7 +9,7 @@ function tagFor(a){const kind=categories[a.rule]?.[2]||'problem';return el('span
 const date=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'});
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 function glyph(name,size=20){const e=el('span');e.innerHTML=ic(name,size);return e.firstElementChild;}
-function action(text,fn,cls='btn outline sm',name){const b=el('button',null,cls);b.type='button';b.onclick=fn;if(name)b.append(glyph(name,16));b.append(el('span',text));return b;}
+function action(text,fn,cls='btn outline sm',name){const b=el('button',null,cls);b.type='button';b.onclick=e=>runButtonAction(b,fn,e);if(name)b.append(glyph(name,16));b.append(el('span',text));return b;}
 function isSnoozed(a){return a.status==='pending'&&a.snoozed_until&&Date.parse(a.snoozed_until)>Date.now();}
 function isPending(a){return a.status==='pending'&&!isSnoozed(a)&&(a.is_current||a.assigned);}
 export function alertPendingCount(list){return list.filter(isPending).length;}

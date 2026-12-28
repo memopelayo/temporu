@@ -1,10 +1,11 @@
+import {runButtonAction} from '../booking-feedback.js?v=9161bdb5a6';
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=be61685800';
 import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=ecd1a0a3a3';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
-import {mountProLocations} from './pro-locations.js?v=6da6a02bdd';
+import {mountProLocations} from './pro-locations.js?v=c52fbcbdbf';
 import {ic,ICONS} from '../icons.js?v=9435651878';
 import {renderDimensionCards,renderMetricDetail,renderEntityDetail,renderInsights,renderDetailNav,renderDetailContext,metricTitle} from './pro-analysis-ui.js?v=ce239ef4e2';
-import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=b2c8fa970b';
+import {mountProAlertCenter,alertPendingCount} from './pro-alerts-ui.js?v=ed39e22cb3';
 
 // Pro uses the existing Temporu shell, buttons, type and icon masks. New glyphs
 // are distinct outlines for the two global roles, not changes to Solo/Team.
@@ -40,7 +41,7 @@ function range(period){const end=dateNow();return [{today:end,week:offset(end,-6
 function occupancy(rows){const available=rows.reduce((a,r)=>a+n(r.today_occupancy?.availableMinutes),0);const reserved=rows.reduce((a,r)=>a+n(r.today_occupancy?.reservedMinutes),0);return pct(reserved,available);}
 function node(tag,content,cls){const e=document.createElement(tag);if(content!==undefined&&content!==null)e.textContent=content;if(cls)e.className=cls;return e;}
 function icon(name,size=22){const span=node('span');span.innerHTML=ic(name,size);return span.firstElementChild;}
-function action(label,fn,cls='btn outline',glyph){const b=node('button',null,cls);b.type='button';if(glyph)b.append(icon(glyph,18));b.append(node('span',label));b.onclick=fn;return b;}
+function action(label,fn,cls='btn outline',glyph){const b=node('button',null,cls);b.type='button';if(glyph)b.append(icon(glyph,18));b.append(node('span',label));b.onclick=e=>runButtonAction(b,fn,e);return b;}
 function link(label,href,glyph){const a=node('a',null,'btn outline sm');a.href=href;if(glyph)a.append(icon(glyph,18));a.append(node('span',label));return a;}
 function metric(label,value,small,glyph,primary=false,tone=''){const card=node('div',null,'hcard pw-metric'+(primary?' pw-primary':''));
  const row=node('div',null,'pw-metric-label');if(glyph)row.append(icon(glyph,18));row.append(node('span',label));card.append(row,node('strong',value,'pw-number'));
@@ -48,7 +49,7 @@ function metric(label,value,small,glyph,primary=false,tone=''){const card=node('
 function rowHeading(parent,title,sub){const heading=node('div',null,'pw-section-title');heading.append(node('h2',title));if(sub)heading.append(node('p',sub,'sub'));parent.append(heading);}
 function meter(v,label){const track=node('div',null,'pw-meter');const val=Math.max(0,Math.min(100,n(v)));track.setAttribute('role','meter');track.setAttribute('aria-label',label);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(val));const fill=node('span');fill.style.width=val+'%';track.append(fill);return track;}
 function empty(parent,message){parent.append(node('p',message,'hcard sub pw-empty'));}
-function listRow(title,detail,glyph,fn){const b=node('button',null,'pw-list-row');b.type='button';b.onclick=fn;const label=node('div',null,'pw-list-label');label.append(node('strong',title),node('span',detail,'sub'));b.append(icon(glyph),label,icon('caret-right',17));return b;}
+function listRow(title,detail,glyph,fn){const b=node('button',null,'pw-list-row');b.type='button';b.onclick=e=>runButtonAction(b,fn,e);const label=node('div',null,'pw-list-label');label.append(node('strong',title),node('span',detail,'sub'));b.append(icon(glyph),label,icon('caret-right',17));return b;}
 const ownerTabs=[['locations','Sucursales','pro-building'],['statistics','Estadísticas','pro-pie'],['alerts','Alertas','pro-inbox'],['company','Mi empresa','pro-briefcase']];
 const managerTabs=[['locations','Sucursales','pro-network'],['statistics','Estadísticas','pro-operational'],['alerts','Alertas','pro-alert'],['team','Equipo','pro-team'],['management','Gestión','sliders-horizontal']];
 function scopedLink(brand,row,owner,screen){

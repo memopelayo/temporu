@@ -12,3 +12,6 @@ test('delivery status does not pretend a failed email was delivered',()=>{
  assert.match(mailStatus({sent:false,reason:'qa_delivery_disabled'}),/no enviado/i);
  assert.match(mailStatus({sent:true}),/enviada/);
 });
+test('reject email with multiple @ characters',()=>{
+ assert.ok(contactErrors('Nombre','1234567890','a@b@example.invalid').email);
+});

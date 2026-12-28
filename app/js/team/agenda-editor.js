@@ -50,7 +50,7 @@ export function validateEditor(editor,agenda,perms,now=cityClock()){
   if(!mayBook(perms,agenda)||!UUID.test(editor.requestId))throw new Error('No tienes permiso para crear citas.');
   if(!['local','sincita'].includes(editor.source)||editor.source==='sincita'&&editor.date!==now.date)throw new Error('Sin cita solo se registra para hoy.');
   const name=String(editor.name||'').trim(),phone=String(editor.phone||'').trim(),email=String(editor.email||'').trim().toLowerCase(),walk=editor.source==='sincita';
-  if((email||!walk)&&(email.length>320||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)))throw new Error('Ingresa un correo electrónico válido.');
+  if((email||!walk)&&(email.length>320||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw new Error('Ingresa un correo electrónico válido.');
   if(phone&&!/^\d{10}$/.test(phone))throw new Error('Revisa el WhatsApp de diez dígitos.');
   if(editor.clientId){
    if(!UUID.test(editor.clientId)||!walk&&!editor.clientHasPhone&&!phone)throw new Error('Ingresa un WhatsApp de diez dígitos.');
@@ -104,10 +104,11 @@ export function clientPageProjection(raw){
   return {id:c.id,name:c.name,hasPhone,last4:hasPhone?c.whatsapp.slice(-4):''};
  });
 }
-export function renderClientPicker(rows,message='',hasPrevious=false){
+export function renderClientPicker(rows,message='',hasPrevious=false,query='',searchEnabled=false){
  return '<div class="scroll"><div class="pad"><h1 class="h1">Elegir cliente</h1>'
+ +(searchEnabled?'<div class="booking-client-search"><div class="f"><label for="team-client-query">Nombre o WhatsApp</label><div class="inp"><input id="team-client-query" type="search" maxlength="80" autocomplete="off" placeholder="Buscar cliente" value="'+esc(query)+'"></div></div><button type="button" class="btn outline" data-team-clients-search>Buscar</button></div>':'')
  +(message?'<p class="sub">'+esc(message)+'</p>':'')
- +(rows.length?rows.map(c=>'<button class="row" type="button" data-team-client-id="'+esc(c.id)+'"><span class="t"><span class="n">'+esc(c.name)+'</span><span class="d">'+(c.last4?'WhatsApp · '+esc(c.last4):'Sin número')+'</span></span></button>').join(''):'<div class="empty">No hay clientes en esta página.</div>')
+ +(rows.length?rows.map(c=>'<button class="row" type="button" data-team-client-id="'+esc(c.id)+'"><span class="t"><span class="n">'+esc(c.name)+'</span><span class="d">'+(c.last4?'WhatsApp · '+esc(c.last4):'Sin número')+'</span></span></button>').join(''):'<div class="empty">No encontramos clientes con esa búsqueda.</div>')
  +(hasPrevious?'<button class="btn outline" data-team-clients-prev>Página anterior</button>':'')
  +(rows.length===50?'<button class="btn outline" data-team-clients-next>Siguiente página</button>':'')
  +'<button class="btn outline" data-team-clients-back>Volver</button></div></div>';

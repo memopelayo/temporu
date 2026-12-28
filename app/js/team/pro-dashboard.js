@@ -1,8 +1,8 @@
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=be61685800';
 import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=ecd1a0a3a3';
-import {mountAdmin} from './panel.js?v=cccc607dba';
+import {mountAdmin} from './panel.js?v=ca89bbebcf';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
-import {mountProWorkspace} from './pro-workspace.js?v=3d693c0ede';
+import {mountProWorkspace} from './pro-workspace.js?v=bc81f76e2e';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
 const money=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const num=new Intl.NumberFormat('es-MX');

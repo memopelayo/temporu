@@ -1,5 +1,7 @@
-import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=07ecf308db';
-import {openAbsenceManager} from '../absence-management.js?v=8c830fdecc';
+import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
+import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
+import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=9161bdb5a6';
+import {openAbsenceManager} from '../absence-management.js?v=df27637a61';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=8b6f4949b2';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
@@ -12,7 +14,7 @@ import { mountAvailabilityManager, mayViewAvailability } from './availability-pa
 import { mountServiceManager, mayViewServices } from './services-panel.js?v=5ac0022cf6';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=123912c5ac';
 import { mountClientManager } from './clients-panel.js?v=941401f0b2';
-import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=4f057cc94f';
+import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=30ad8ede70';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
@@ -59,7 +61,6 @@ export function mountMembershipPicker(data,route,invites) {
   }
   root.addEventListener('click',async e=>{
     const t=e.target.closest('button');if(!t||busy)return;
-    if(t.hasAttribute('data-team-created-close')){created=null;note='';await refresh();return;}
     if(t.hasAttribute('data-team-quit')){await signOut(data);return;}
     const m=route.list.find(x=>x.id===t.dataset.teamOpen&&!x.suspended);
     if(m){routeTo(m.slug);return;}
@@ -125,7 +126,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   let initialPanel=proParams.has('proLocal')?({equipo:'data-team-manage-staff',bloqueos:'data-team-manage-availability',servicios:'data-team-manage-services'}[proParams.get('proPanel')]||null):null;
   function openInitialPanel(){if(!initialPanel)return;const panel=initialPanel;initialPanel=null;root.querySelector('['+panel+']')?.click();}
   let renderEpoch=0;
-  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false,created=null;
+  let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientQuery='',clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false,created=null;
   const notifications=createAgendaNotifications({data,bid:member.id,root,global:proContext?.role==='general_manager',canRead:()=>Boolean(agenda&&!disposed&&perms.has('agenda.view'))});
   const tour=createTourHost({
     getContext:()=>({
@@ -154,7 +155,15 @@ export function mountAdmin(data,member,userId,proContext=null) {
   }
   function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;clientPage=null;clientCursors=[];
     root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
-  function render(){renderEpoch++;if(helpMode){showHelp();return;}if(created){root.innerHTML=frame('<div class="booking-success">'+ic('check',22)+' Cita generada</div><h1 class="h1">'+esc(created.name)+'</h1><p class="sub">'+esc(member.name)+' · '+esc(created.date)+' · '+esc(t12(hhmm(created.start)))+'</p><p class="note" id="team-created-mail" role="status">'+esc(created.mail)+'</p><button type="button" class="btn primary" data-team-created-close>Cerrar</button>');return;}if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy,unread:notifications.unread,absenceAvailable:typeof data.absenceList==='function'});updateEditorValidity();if(tour.isActive())tour.refresh();}
+  function render(){renderEpoch++;if(helpMode){showHelp();return;}
+    if(created){
+      const c=created,r=c.receipt,service=r?.service_name||c.service,staff=r?.staff_name||c.staff;
+      const detail=(label,value)=>value?'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>':'';
+      const link=r?.code&&/^\d{10}$/.test(r.whatsapp||'')?waHref(r.whatsapp,msgConfirm({name:r.business_name},{clientName:r.client_name,date:r.date,start:hhmm(r.start_min)},service,staff,clientCitaUrl(r.code))):null;
+      root.innerHTML=frame('<div class="booking-success">'+ic('check',22)+' Cita generada</div><h1 class="h1">'+esc(r?.client_name||c.name)+'</h1><dl class="booking-receipt">'+detail('Servicio',service)+detail('Profesional',staff)+detail('Fecha',longDate(c.date))+detail('Horario',clock(c.start)+(c.end?' a '+clock(c.end):''))+detail('Sucursal',r?.business_name||member.name)+detail('Dirección',r?.address)+detail('Referencia',r?.reference_code)+detail('Precio',typeof r?.price_mxn==='number'?'$'+r.price_mxn.toLocaleString('es-MX'):null)+'</dl><p class="note" id="team-created-mail" role="status">'+esc(c.mail)+'</p>'+(c.receiptError?'<p class="helper">La cita está guardada. No se pudieron cargar los datos para compartir.</p>':'')+(link?'<a class="btn outline" href="'+esc(link)+'" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+' Compartir por WhatsApp</a>':'')+'<button type="button" class="btn primary" data-team-created-close>Cerrar</button>');return;
+    }
+    if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1,clientQuery,typeof data.team.bookingClientSearch==='function'):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy,unread:notifications.unread,absenceAvailable:typeof data.absenceList==='function'});updateEditorValidity();if(tour.isActive())tour.refresh();}
+
   async function readAccess(id) {
     const access=chooseMembership(await data.team.businesses(),member.id);
     if(id!==request||disposed)return null;
@@ -218,8 +227,12 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if(btn){try{if(editor.uncertain)throw Error('uncertain');validateEditor(editor,agenda,perms);btn.disabled=false;}catch{btn.disabled=true;}}
   }
   function showTeamCreated(saved,payload,draft){
-    created={name:draft.clientLabel||draft.name||'Cliente sin cita',date:payload.date,start:payload.startMin,mail:payload.email?'Enviando confirmación por correo…':'No se registró correo.'};
+    created={name:draft.clientLabel||draft.name||'Cliente sin cita',date:payload.date,start:payload.startMin,end:saved.end_min,service:agenda?.services.find(x=>x.id===payload.serviceId)?.name,staff:agenda?.staff.find(x=>x.id===saved.staff_id)?.name,mail:payload.email?'Enviando confirmación por correo…':'No se registró correo.'};
     editor=null;render();
+    if(data.team.bookingReceipt){
+      const target=created;
+      Promise.resolve().then(()=>data.team.bookingReceipt(member.id,saved.id)).then(r=>{if(created===target&&r?.id===saved.id){target.receipt=r;render();}}).catch(()=>{if(created===target){target.receiptError=true;render();}});
+    }
     if(payload.email&&data.sendCitaConfirmacion){
       const target=created;
       Promise.resolve(data.sendCitaConfirmacion({business:member.id,appointment:saved.id})).then(result=>{
@@ -240,7 +253,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
     }catch{if(!disposed&&id===request)clear('No se pudo abrir la agenda o tu acceso cambió.');}
     finally{busy=false;}
   }
-  async function loadClients(cursors=[null]){
+  async function loadClients(cursors=[null],query=clientQuery){
     const after=cursors.at(-1);
     if(!editor||editor.kind!=='book'||busy||!mayBook(perms,agenda))return;
     captureEditor();const draft={...editor};const id=++request;
@@ -248,9 +261,9 @@ export function mountAdmin(data,member,userId,proContext=null) {
     try{
       const read=await readDay(draft.date,id);
       if(!read||!mayBook(read.p,read.a))throw Error('access');
-      const rows=clientPageProjection(await data.team.clients(member.id,after,50));
+      const rows=clientPageProjection(await (data.team.bookingClientSearch?data.team.bookingClientSearch(member.id,query,after,50):data.team.clients(member.id,after,50)));
       if(id!==request||disposed)return;
-      agenda=read.a;perms=read.p;editor=draft;clientPage=rows;clientCursors=cursors;note='';render();
+      agenda=read.a;perms=read.p;editor=draft;clientPage=rows;clientCursors=cursors;clientQuery=query;note='';render();
     }catch{if(id===request&&!disposed)clear('No se pudo consultar clientes o tu acceso cambió.');}
     finally{busy=false;}
   }
@@ -285,6 +298,8 @@ export function mountAdmin(data,member,userId,proContext=null) {
 
   root.addEventListener('click',async e=>{
     const t=e.target.closest('button');if(!t||busy||disposed||clientMode)return;
+    if(t.hasAttribute('data-team-created-close')&&created){created=null;note='';await refresh();return;}
+    if(created)return;
     if(t.hasAttribute('data-team-quit')){disposed=true;++request;clear('Cerrando sesión…');await signOut(data);return;}
     if(t.hasAttribute('data-team-select')){disposed=true;++request;clear('Cargando…');choosePage();return;}
     if(tour.handleHelpClick(e))return;
@@ -324,15 +339,24 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if(!agenda)return;
     if(editor){
       if(clientPage){
+        if(t.hasAttribute('data-team-clients-search')){await loadClients([null],String(root.querySelector('#team-client-query')?.value||'').trim());return;}
         if(t.hasAttribute('data-team-clients-back')){clientPage=null;clientCursors=[];render();return;}
         if(t.hasAttribute('data-team-clients-next')&&clientPage.length===50){await loadClients([...clientCursors,clientPage.at(-1).id]);return;}
         if(t.hasAttribute('data-team-clients-prev')&&clientCursors.length>1){await loadClients(clientCursors.slice(0,-1));return;}
         const c=clientPage.find(x=>x.id===t.dataset.teamClientId);
-        if(c){editor.clientId=c.id;editor.clientLabel=c.name;editor.clientHasPhone=c.hasPhone;editor.name='';editor.phone='';editor.email='';clientPage=null;clientCursors=[];note='';render();}
+        if(c){
+          if(data.team.bookingClientContact){
+            busy=true;const finish=pendingButton(t,'Consultando…');
+            try{const contact=await data.team.bookingClientContact(member.id,c.id);if(contact?.id!==c.id)throw Error('contact');editor.email=contact.email||'';editor.clientHasPhone=/^\d{10}$/.test(contact.whatsapp||'');}
+            catch{note='No se pudo consultar el contacto. Intenta de nuevo.';render();return;}
+            finally{busy=false;finish();}
+          }else{editor.email='';editor.clientHasPhone=c.hasPhone;}
+          editor.clientId=c.id;editor.clientLabel=c.name;editor.name='';editor.phone='';clientPage=null;clientCursors=[];note='';render();
+        }
         return;
       }
-      if(t.hasAttribute('data-team-clients')){await loadClients();return;}
-      if(t.hasAttribute('data-team-client-clear')){delete editor.clientId;delete editor.clientLabel;delete editor.clientHasPhone;note='';render();return;}
+      if(t.hasAttribute('data-team-clients')){await loadClients([null],'');return;}
+      if(t.hasAttribute('data-team-client-clear')){delete editor.clientId;delete editor.clientLabel;delete editor.clientHasPhone;editor.email='';editor.phone='';note='';render();return;}
       if(t.hasAttribute('data-team-editor-back')){note='';refresh();return;}
       if(t.hasAttribute('data-team-editor-save'))await saveEditor();
       return;
@@ -355,6 +379,9 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if(t.dataset.teamCancel)await cancel(t.dataset.teamCancel);
   });
   root.addEventListener('input',()=>updateEditorValidity());
+  root.addEventListener('focusout',e=>{if(/^team-ed-(name|phone|email)$/.test(e.target.id||'')){e.target.dataset.touched='1';updateEditorValidity();}});
+  root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='team-client-query'){e.preventDefault();if(!busy)void loadClients([null],e.target.value.trim());}});
+
   root.addEventListener('change',e=>{
     if(!editor||busy||disposed)return;
     if(e.target.id==='team-ed-date'){loadEditorDay(e.target.value);return;}
@@ -364,7 +391,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   // Refresh in place only on the actual agenda. Keep an editor, cancellation
   // confirmation, help, or management panel intact; recheck server permissions.
   const agendaRefresh=createAgendaRefresh({
-    context:()=>agenda&&!disposed&&!busy&&!clientMode&&!editor&&!clientPage&&!confirmId&&!helpMode
+    context:()=>agenda&&!disposed&&!busy&&!clientMode&&!created&&!editor&&!clientPage&&!confirmId&&!helpMode
       &&!tour.isActive()&&document.visibilityState==='visible'
       &&document.getElementById('sheetbg')?.hidden!==false
       ?member.id+':'+date+':'+request+':'+renderEpoch:null,

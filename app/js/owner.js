@@ -1,5 +1,5 @@
-import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=07ecf308db';
-import {openAbsenceManager} from './absence-management.js?v=8c830fdecc';
+import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=9161bdb5a6';
+import {openAbsenceManager} from './absence-management.js?v=df27637a61';
 import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
@@ -9,14 +9,14 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=cccc607dba';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=ca89bbebcf';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
 import { mountProEntry } from './team/pro-dashboard.js?v=c67aad68bd';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
-import { mountProLocations } from './team/pro-locations.js?v=6da6a02bdd';
+import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
 import { mountOwnerTeam } from './team/owner-panel.js?v=8b54a3a5dc';
 import {mountBusinessMedia} from './team/business-media.js?v=0e4ed20c92';
@@ -1121,6 +1121,7 @@ document.getElementById('app').addEventListener('change', async (e) => {
   }
 });
 
+document.getElementById('app').addEventListener('focusout', e=>{if(['c-name','c-phone','c-email','wi-name','wi-phone','wi-email'].includes(e.target.id)){e.target.dataset.touched='1';updateBookingForm();}});
 document.getElementById('app').addEventListener('input', (e) => {
   if(e.target.id==='c-search'){updateClientSearch();return;}
   if(['c-name','c-phone','c-email','wi-name','wi-phone','wi-email'].includes(e.target.id))updateBookingForm();

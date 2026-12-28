@@ -165,3 +165,9 @@ test('picker checks fresh permission, pages, selects exact ID, clears on revoke'
   assert(root.innerHTML.includes('acceso cambió'));assert.equal(reads.length,4);
  }finally{globalThis.document=oldDoc;}
 });
+test('booking search and receipt calls use exact scoped identifiers',async()=>{
+ const calls=[],c=createTeamAccess(async()=>({rpc:async(name,args)=>{calls.push([name,args]);return {data:{},error:null}}}));
+ await c.bookingClientSearch(bid,'Demo 07',id(6));await c.bookingClientContact(bid,id(9));await c.bookingReceipt(bid,id(8));
+ assert.deepEqual(calls,[['team_booking_client_search',{p_bid:bid,p_query:'Demo 07',p_after:id(6),p_limit:50}],['team_booking_client_contact',{p_bid:bid,p_client:id(9)}],['team_booking_receipt',{p_bid:bid,p_appointment:id(8)}]]);
+ assert.match(renderClientPicker([], '', false,'Demo 07',true),/value="Demo 07"/);
+});
