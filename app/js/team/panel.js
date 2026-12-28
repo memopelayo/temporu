@@ -1,4 +1,4 @@
-import {openAbsenceManager} from '../absence-management.js?v=09f2a845d4';
+import {openAbsenceManager} from '../absence-management.js?v=8c830fdecc';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=8b6f4949b2';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';

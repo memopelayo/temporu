@@ -29,3 +29,15 @@ test('absence notices are separate from regular appointments and escaped',()=>{
  const feed=normalizeNotifications({unread:3,items});assert.equal(feed.items.length,3);
  const html=notificationPanel(feed,{showAlert:true,global:true});assert.match(html,/Cliente aceptó el cambio/);assert.match(html,/Cliente solicita otra alternativa/);assert.match(html,/Carlos &lt;x&gt;/);
 });
+
+import {proposalWhatsApp,cancellationWhatsApp,absenceMailStatus} from '../app/js/absence-management.js';
+test('WhatsApp mirrors every offered option and links to live customer confirmation',()=>{
+ const i={client_name:'Demo',original:{service_name:'Corte',date:'2026-12-28',start_min:540},offer:{token,options:[{day:'2026-12-28',start_min:630,staff_name:'Luis',business_name:'Centro',price:450},{day:'2026-12-29',start_min:720,staff_name:'Carlos',business_name:'Norte',price:500}]}};
+ const msg=proposalWhatsApp(i,'https://temporu.com');
+ assert.match(msg,/Luis · Centro · \$450/);assert.match(msg,/Carlos · Norte · \$500/);
+ assert.match(msg,new RegExp('https://temporu.com/cita.html#ausencia='+token));assert.match(msg,/validan al confirmar/);
+ assert.match(cancellationWhatsApp(i),/cancelamos tu cita/);
+ assert.equal(absenceMailStatus({...i,has_email:false})[0],'Sin correo registrado');
+ assert.equal(absenceMailStatus({...i,has_email:true,mail_reason:'example'})[0],'Correo deshabilitado para cita de muestra');
+ assert.equal(absenceMailStatus({...i,has_email:true,mail:'sent'})[0],'Correo procesado');
+});

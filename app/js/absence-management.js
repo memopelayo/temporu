@@ -31,15 +31,24 @@ function status(i){return i.finished_at?pill('Finalizada','good'):pill(labels[i.
 function urgency(i){if(i.finished_at||resolved(i))return '';const u=absenceUrgency(i.original);return u==='urgent'?pill('Urgente','hot'):u==='attention'?pill('Requiere atención','wait'):'';}
 function stats(c){const total=caseCount(c),done=countDone(c),remaining=total-done;return '<div class="abs-stats"><div><small>Afectadas</small><strong>'+total+'</strong></div><div><small>Finalizadas</small><strong>'+done+'</strong></div><div><small>Pendientes</small><strong'+(remaining?' class="abs-warn"':'')+'>'+remaining+'</strong></div></div><div class="abs-progress" role="progressbar" aria-label="Casos finalizados" aria-valuenow="'+done+'" aria-valuemax="'+Math.max(total,1)+'"><i style="width:'+(total?done/total*100:100)+'%"></i></div>';}
 function summary(c){return '<div class="abs-group"><div class="abs-line"><div><b>'+text(c.staff_name)+'</b><small>'+text(day(c.start_date))+(c.end_date!==c.start_date?' – '+text(day(c.end_date)):'')+' · '+text(time(c.start_min))+' a '+text(time(c.end_min))+'</small></div>'+pill(active(c)?'Ausente':'Periodo terminado',active(c)?'wait':'good')+'</div>'+stats(c)+btn('Gestionar ausencia','case','outline','data-id="'+text(c.id)+'"')+'</div>';}
-function card(i){const a=i.original,n=i.current,mail={pending:'Correo pendiente',sending:'Enviando correo',sent:'Correo procesado',failed:'Correo no enviado',unknown:'Entrega sin confirmar'}[i.mail];
-return '<article class="abs-appointment"><div class="abs-line"><small>'+text(day(a.date))+' · '+text(time(a.start_min))+'</small>'+status(i)+'</div><h3>'+text(i.client_name)+'</h3><p>'+text(a.service_name)+' · '+text(money(a.price))+'</p>'+urgency(i)+(resolved(i)&&i.outcome!=='cancelled'?'<div class="abs-result">'+ic('check-circle',18)+' '+text(n.staff_name)+' · '+text(day(n.date))+' · '+text(time(n.start_min))+'</div>':'')+'<div class="abs-contact">'+(i.contacted_at?ic('checks',16)+' Contacto confirmado':ic('chat-circle-text',16)+' Contacto pendiente')+(i.has_email&&mail?' · '+text(mail):'')+'</div>'+btn(i.finished_at?'Consultar detalle':'Resolver cita','item',i.finished_at?'ghost':'outline','data-id="'+text(i.id)+'"')+'</article>';}
+function card(i){const a=i.original,n=i.current;
+return '<article class="abs-appointment"><div class="abs-line"><small>'+text(day(a.date))+' · '+text(time(a.start_min))+'</small>'+status(i)+'</div><h3>'+text(i.client_name)+'</h3><p>'+text(a.service_name)+' · '+text(money(a.price))+'</p>'+urgency(i)+(resolved(i)&&i.outcome!=='cancelled'?'<div class="abs-result">'+ic('check-circle',18)+' '+text(n.staff_name)+' · '+text(day(n.date))+' · '+text(time(n.start_min))+'</div>':'')+'<div class="abs-contact">'+(i.accepted?ic('checks',16)+' Aceptación registrada':i.outcome==='cancelled'?(i.contacted_at?ic('checks',16)+' Cliente avisado':ic('chat-circle-text',16)+' Falta avisar al cliente'):i.outcome==='proposal'?ic('chat-circle-text',16)+' Propuesta pendiente de aceptación':'')+'</div>'+btn(i.finished_at?'Consultar detalle':'Resolver cita','item',i.finished_at?'ghost':'outline','data-id="'+text(i.id)+'"')+'</article>';}
 const candidateKey=r=>[r.business_id,r.staff_id,r.service_id,r.day,r.start_min].join(':');
 function optionsHtml(rows,selected){return rows.map((r,k)=>'<label class="abs-option"><input type="checkbox" data-absence-choice="'+k+'" '+(selected.has(candidateKey(r))?'checked':'')+'><span><b>'+text(time(r.start_min))+' · '+text(r.staff_name)+'</b><small>'+text(r.business_name)+' · '+text(r.service_name)+' · '+text(money(r.price))+'</small>'+(r.rank===0?pill('Horario original','good'):r.rank===2?pill('Otra sucursal','wait'):'')+'</span></label>').join('');}
-const methodsHtml=(id='abs-method')=>field('Medio de contacto',select(id,methods));
+const methodsHtml=(id='abs-method')=>field('Medio de contacto',select(id,[['','Selecciona el medio'],...methods]));
+const optionLabel=x=>day(x.day)+' · '+time(x.start_min)+' · '+x.staff_name+' · '+x.business_name;
+export function proposalWhatsApp(i,site){const a=i.original;const opts=i.offer?.options||[];const url=new URL('/cita.html#ausencia='+encodeURIComponent(i.offer.token),site).href;return 'Hola, '+i.client_name+'. Por un imprevisto, necesitamos cambiar tu cita de '+a.service_name+' del '+day(a.date)+' a las '+time(a.start_min)+'.\n\n'+(opts.length?'Te proponemos:\n'+opts.map((x,k)=>(k+1)+'. '+optionLabel(x)+' · '+money(x.price)).join('\n')+'\n\n':'')+'Confirma la opción que prefieras aquí (los horarios se validan al confirmar):\n'+url+'\n\nTambién puedes respondernos por este medio. Disculpa las molestias.';}
+export function cancellationWhatsApp(i){const a=i.original;return 'Hola, '+i.client_name+'. Lamentamos informarte que, por un imprevisto del negocio, cancelamos tu cita de '+a.service_name+' del '+day(a.date)+' a las '+time(a.start_min)+'. Disculpa las molestias. Si deseas reagendar, contáctanos por aquí.';}
+export function absenceMailStatus(i){if(!i.has_email)return ['Sin correo registrado','wait'];if(i.mail_reason==='example')return ['Correo deshabilitado para cita de muestra','wait'];return ({pending:['Correo en cola','wait'],sending:['Correo en proceso','wait'],sent:['Correo procesado','good'],failed:['Correo no enviado','hot'],unknown:['Entrega sin confirmar','wait']})[i.mail]||['Correo no generado','wait'];}
+function mailLine(i){const [label,tone]=absenceMailStatus(i);return '<div class="abs-channel"><span>'+'Correo</span>'+pill(label,tone)+'</div>';}
+function waAction(i,body){return '<a class="btn primary abs-wa-send" href="'+text(waHref(i.whatsapp,body))+'" target="_blank" rel="noopener">'+ic('whatsapp-logo',19)+(i.whatsapp?' Enviar por WhatsApp':' Abrir WhatsApp y elegir contacto')+'</a>';}
+function channels(i,body){return '<section class="abs-delivery"><h3>Notificar al cliente</h3>'+mailLine(i)+'<div class="abs-channel"><span>'+ic('whatsapp-logo',19)+' WhatsApp</span>'+pill('Mensaje preparado','good')+'</div>'+waAction(i,body)+'<small>WhatsApp se abre con el mensaje escrito. Pulsa Enviar en WhatsApp.</small>'+(!i.whatsapp?'<small>Sin número registrado: elige el contacto correcto.</small>':'')+'</section>';}
+function optionSummary(rows){return rows.length?'<div class="abs-proposal-list">'+rows.map(x=>'<div><b>'+text(day(x.day))+' · '+text(time(x.start_min))+'</b><small>'+text(x.staff_name)+' · '+text(x.business_name)+' · '+text(money(x.price))+'</small></div>').join('')+'</div>':'';}
+function itemCard(i){return card(i).replace(/<button[^>]+data-absence-action="item"[^>]*>.*?<\/button>/,'');}
 const realOptions=(offer)=>offer?.options||[];
 
 export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},initialCase=null}){
- let cases=[],caseId=null,itemId=null,view='list',busy=false,error='',draft=null,rows=[],selected=new Map(),offer=null,requestId=null,suggestions=[];
+ let cases=[],caseId=null,itemId=null,view='list',busy=false,error='',draft=null,rows=[],selected=new Map(),offer=null,requestId=null,suggestions=[],paintedView='';
  const current=()=>cases.find(c=>c.id===caseId),item=()=>current()?.items?.find(i=>i.id===itemId);
  const root=()=>document.querySelector('#sheetbg [data-absence-manager]');
  const connected=()=>Boolean(root());
@@ -56,7 +65,7 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
     +'<p class="abs-note">'+ic('info',18)+' Las citas pendientes aparecerán en la gestión. El motivo no se comparte con el cliente.</p>'+btn('Registrar ausencia','register','primary');
   }
   if(view==='batch'&&c){
-   return title('Sugerencias de reasignación','Revisa las alternativas antes de ofrecerlas al cliente.',true)+suggestions.map(x=>'<div class="abs-appointment"><h3>'+text(x.name)+'</h3>'+(x.option?'<p>'+text(day(x.option.day))+' · '+text(time(x.option.start_min))+' · '+text(x.option.staff_name)+' · '+text(x.option.business_name)+'</p>':'<p>Sin alternativa en el mismo horario; revisa individualmente.</p>')+'</div>').join('')+btn('Enviar propuestas seleccionadas','batch_send','primary',suggestions.some(x=>x.option)?'':'disabled');
+   return title('Sugerencias de reasignación','Revisa las alternativas antes de ofrecerlas al cliente.',true)+suggestions.map(x=>'<div class="abs-appointment"><h3>'+text(x.name)+'</h3>'+(x.option?'<p>'+text(day(x.option.day))+' · '+text(time(x.option.start_min))+' · '+text(x.option.staff_name)+' · '+text(x.option.business_name)+'</p>':'<p>Sin alternativa en el mismo horario; revisa individualmente.</p>')+'</div>').join('')+btn('Preparar propuestas','batch_send','primary',suggestions.some(x=>x.option)?'':'disabled');
   }
   if(view==='case'&&c){
    return title(c.staff_name,'Gestión de ausencia · '+day(c.start_date),true)+stats(c)
@@ -70,37 +79,34 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
     +field('Consultar fecha',input('abs-day','date',draft.day,'min="'+now().date+'"'))
     +btn(ic('arrow-clockwise',18)+' Consultar disponibilidad','find','outline')
     +'<div class="abs-options">'+(rows.length?optionsHtml(rows,selected):'<div class="abs-empty">No hay horarios disponibles en esta fecha. Consulta otro día.</div>')+'</div>'
-    +'<div class="abs-sticky">'+text(selected.size)+' seleccionada(s) '+btn(i.has_email?'Enviar propuesta por correo':'Preparar propuesta','offer','primary',''+(selected.size?'':'disabled'))+'</div>';
+    +'<div class="abs-sticky">'+text(selected.size)+' seleccionada(s) '+btn('Enviar propuesta','offer','primary',''+(selected.size?'':'disabled'))+'</div>';
   }
+  if(view==='cancel'&&i){return title('Cancelar cita','Esta acción no se puede deshacer desde aquí.',true)+itemCard(i)+'<div class="abs-confirm-panel"><h3>¿Confirmas la cancelación?</h3><p>Se cancelará la cita y se preparará el aviso por correo y WhatsApp.</p></div>'+btn('Confirmar cancelación','cancel_confirm','primary abs-danger-fill')+btn('Volver sin cancelar','back','ghost');}
+  if(view==='accept'&&i){const valid=realOptions(offer).filter(x=>x.available);return title('Registrar aceptación','Solo si el cliente ya aceptó por otra vía.',true)+itemCard(i)+(busy&&!offer?'<p class="abs-muted">Consultando alternativas vigentes…</p>':valid.length?field('Alternativa aceptada',select('abs-option',[...(valid.length>1?[['','Selecciona la alternativa']]:[]),...valid.map(x=>[x.id,optionLabel(x)+' · '+money(x.price)])]))+field('¿Por dónde aceptó?',select('abs-manual-method',[['','Selecciona el medio'],...methods]))+btn('Confirmar aceptación y cambio','manual_choose','primary'):'<p class="abs-note">No hay alternativas disponibles. Regresa y propón otro horario.</p>')+btn('Volver','back','ghost');}
   if(view==='item'&&i){
-   const n=i.current,hasProposal=i.offer?.token&&i.outcome==='proposal',cancelled=i.outcome==='cancelled'||n.status==='cancelada';
+   const n=i.current,hasProposal=i.offer?.token&&i.outcome==='proposal',cancelled=i.outcome==='cancelled'||(resolved(i)&&n.status==='cancelada');
    let more='';
    if(!i.finished_at&&canWrite){
-    if(!resolved(i)){
-     more+=btn('Buscar alternativas','options','primary')+btn('Cancelar por ausencia','cancel','outline abs-danger');
-     if(hasProposal)more+=btn('El cliente aceptó una alternativa','manual_options','outline')+btn('Consultar propuesta vigente','reload_offer','ghost sm');
+    if(cancelled){
+     more+=channels(i,cancellationWhatsApp(i));
+     if(!i.contacted_at)more+='<section class="abs-follow"><h3>¿Ya avisaste al cliente?</h3>'+methodsHtml()+btn('Confirmar contacto y finalizar','contact_finish','primary')+'</section>';
+     else more+=btn('Finalizar incidencia','finish','primary');
+    }else if(resolved(i)){
+     more+=mailLine(i);
+     if(i.accepted&&i.contacted_at)more+=btn('Finalizar incidencia','finish','primary');
+     else if(!i.contacted_at)more+='<section class="abs-follow"><h3>¿Ya avisaste al cliente?</h3>'+methodsHtml()+btn('Confirmar contacto','contact','primary')+'</section>';
+    }else if(hasProposal){
+     more+=optionSummary(i.offer.options||[])+channels(i,proposalWhatsApp(i,location.origin))
+      +'<section class="abs-follow"><h3>Esperando respuesta</h3><p>Si acepta desde el enlace, el cambio queda registrado automáticamente.</p>'+btn('Registrar aceptación manual','manual_options','outline')+btn('Actualizar estado','refresh_item','ghost sm')+'</section>'
+      +'<div class="abs-secondary">'+btn('Proponer otras alternativas','options','ghost sm')+btn('Cancelar cita','cancel','ghost abs-danger sm')+'</div>';
+    }else{
+     more+=btn('Proponer alternativas','options','primary')+btn('Cancelar cita por ausencia','cancel','ghost abs-danger');
      if(n.status==='cancelada'||n.business_id!==i.original.business_id||n.staff_id!==i.original.staff_id||n.date!==i.original.date||n.start_min!==i.original.start_min)
       more+=btn('Registrar cambio realizado por otra vía','external','outline');
     }
-    if(offer&&hasProposal&&view==='item'){
-     const valid=realOptions(offer).filter(x=>x.available);
-     more+='<div class="abs-group"><h3>Confirmación manual</h3><p class="abs-muted">Utilízala únicamente si el cliente aceptó esta alternativa.</p>'
-      +field('Alternativa',select('abs-option',valid.map(x=>[x.id,day(x.day)+' · '+time(x.start_min)+' · '+x.staff_name+' · '+x.business_name])))
-      +methodsHtml('abs-manual-method')+'<label class="abs-check"><input id="abs-accepted" type="checkbox"> Confirmo la aceptación del cliente</label>'
-      +btn('Confirmar cambio','manual_choose','primary',valid.length?'':'disabled')+'</div>';
-    }
-    if(i.whatsapp){
-     const body=hasProposal?'Hola, '+i.client_name+'. Por un imprevisto debemos modificar tu cita. Consulta las alternativas vigentes en '+offerUrl(i.offer.token):
-      cancelled?'Hola, '+i.client_name+'. Por un imprevisto del negocio, tuvimos que cancelar tu cita. Lamentamos las molestias.':
-      'Hola, '+i.client_name+'. Te contactamos sobre tu cita de '+i.original.service_name+'. '+(resolved(i)?'Tu cita quedó para '+day(n.date)+' a las '+time(n.start_min)+' con '+n.staff_name+'.':'Necesitamos encontrar una alternativa al horario original.');
-     more+='<a class="btn outline abs-wa" href="'+text(waHref(i.whatsapp,body))+'" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+' Abrir WhatsApp</a>';
-    }
-    if(i.has_email&&['pending','failed'].includes(i.mail))more+=btn('Reintentar correo','retry_mail','outline');
-    if(!i.contacted_at)more+='<div class="abs-group"><h3>Confirmar contacto</h3>'+methodsHtml()+btn('Ya contacté al cliente','contact','outline')+'</div>';
-    if(i.contacted_at&&resolved(i)&&(cancelled||i.accepted))more+=btn('Finalizar incidencia','finish','primary');
-   }
-   return title(i.client_name,'Cita original · '+day(i.original.date)+' · '+time(i.original.start_min),true)+card(i).replace(/<button[^>]+data-absence-action="item"[^>]*>.*?<\/button>/,'')
-    +'<div class="abs-actions">'+more+'</div>';
+    if(i.has_email&&['pending','failed'].includes(i.mail))more+=btn('Reintentar correo','retry_mail','ghost sm');
+   }else if(resolved(i))more+=mailLine(i);
+   return title('Gestionar cita','',true)+itemCard(i)+'<div class="abs-actions">'+more+'</div>';
   }
   return title('Gestión de ausencias','Disponibilidad y seguimiento de citas.')+
    (canWrite?btn(ic('plus',18)+' Registrar ausencia','new','primary'):'')+
@@ -111,7 +117,8 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
    (error?'<p class="abs-error" role="alert">'+text(error)+'</p>':'')+(busy?'<p class="abs-loading" role="status">Consultando…</p>':'')+'</section>';
   const r=root(); if(r){r.outerHTML=html;}else if(view==='list')openSheet(html);else return;
   const el=root();if(!el)return;
-  el.closest('.sheet')?.classList.add('absence-sheet');
+  const sheet=el.closest('.sheet');sheet?.classList.add('absence-sheet');
+  const surface=view+':'+(itemId||'');if(paintedView!==surface){if(sheet)sheet.scrollTop=0;paintedView=surface;}
   el.querySelectorAll('button').forEach(b=>{if(busy&&b.dataset.absenceAction!=='close')b.disabled=true;});
   el.addEventListener('change',change);el.addEventListener('click',click);
  }
@@ -133,10 +140,10 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
   const a=b.dataset.absenceAction;
   if(a==='close'){closeSheet();onClose();return;}
   if(busy)return;
-  if(a==='back'){offer=null;view=view==='create'||view==='case'?'list':view==='options'?'item':'case';error='';paint();return;}
+  if(a==='back'){offer=null;view=view==='create'||view==='case'?'list':['options','cancel','accept'].includes(view)?'item':'case';error='';paint();return;}
   if(a==='new'){const c=now();draft={staff:staff[0]?.id,period:'today',from:c.date,to:c.date,start:'09:00',end:'18:00',reason:'imprevisto',id:uuid()};view='create';paint();return;}
   if(a==='case'){caseId=b.dataset.id;view='case';paint();return;}
-  if(a==='item'){itemId=b.dataset.id;offer=null;view='item';paint();return;}
+  if(a==='item'){itemId=b.dataset.id;offer=null;view='item';return run(refresh);}
   if(a==='register'){remember();const d={...draft};const c=now();const mins=s=>Number(s.split(':')[0])*60+Number(s.split(':')[1]);const currentMin=Number(c.minute??c.minutes??0);
    return run(async()=>{cases=await data.absenceRegister({p_bid:bid,p_staff:d.staff,p_from:d.period==='custom'?d.from:c.date,p_to:d.period==='custom'?d.to:c.date,p_start:d.period==='custom'?mins(d.start):d.period==='now'?Math.min(1439,currentMin):0,p_end:d.period==='custom'?mins(d.end):1440,p_reason:d.reason,p_id:d.id});caseId=d.id;view='case';});}
   if(a==='release'){if(!confirm('¿El profesional ya puede atender? Se liberará su disponibilidad; las citas modificadas no volverán al horario anterior.'))return;return run(async()=>{cases=await data.absenceRelease(bid,caseId);});}
@@ -145,10 +152,13 @@ export function openAbsenceManager({data,bid,staff,canWrite=true,onClose=()=>{},
   if(a==='options'){const original=item().original;draft={day:original.date>=now().date?original.date:now().date};requestId=uuid();selected=new Map();view='options';return run(find);}
   if(a==='find'){remember();return run(find);}
   if(a==='offer'){const picked=[...selected.values()];return run(async()=>{cases=await data.absenceOfferCreate(bid,itemId,picked,requestId);view='item';await send(item());await refresh();});}
-  if(a==='manual_options'||a==='reload_offer')return run(async()=>{offer=await data.absencePublicOffer(item().offer.token);if(offer?.status!=='open')throw Error('Esta propuesta ya no está vigente. Busca nuevas alternativas.');});
-  if(a==='manual_choose'){const op=val('abs-option'),method=val('abs-manual-method'),accepted=root()?.querySelector('#abs-accepted')?.checked;if(!accepted||!op){error='Confirma la alternativa y la aceptación del cliente.';paint();return;}return run(async()=>{await manual('choose',{p_option:op,p_method:method,p_accepted:true});offer=null;await send(item());await refresh();});}
-  if(a==='cancel'){if(!confirm('¿Cancelar esta cita por ausencia? Se conservará el historial y se generará un correo si tenemos la dirección.'))return;return run(async()=>{await manual('cancel');offer=null;await send(item());await refresh();});}
-  if(a==='contact'){const method=val('abs-method');return run(()=>manual('contact',{p_method:method}));}
+  if(a==='refresh_item')return run(refresh);
+  if(a==='manual_options'){view='accept';offer=null;return run(async()=>{offer=await data.absencePublicOffer(item().offer.token);if(offer?.status!=='open'){await refresh();view='item';throw Error('Esta propuesta ya no está vigente. Busca nuevas alternativas.');}});}
+  if(a==='manual_choose'){const op=val('abs-option'),method=val('abs-manual-method');if(!op||!method){error='Selecciona la alternativa y el medio de aceptación.';paint();return;}return run(async()=>{await manual('choose',{p_option:op,p_method:method,p_accepted:true});offer=null;view='item';await send(item());await refresh();});}
+  if(a==='cancel'){view='cancel';paint();return;}
+  if(a==='cancel_confirm')return run(async()=>{await manual('cancel');offer=null;view='item';await send(item());await refresh();});
+  if(a==='contact_finish'){const method=val('abs-method');if(!method){error='Selecciona cómo avisaste al cliente.';paint();return;}return run(async()=>{await manual('contact',{p_method:method});await manual('finish');});}
+  if(a==='contact'){const method=val('abs-method');if(!method){error='Selecciona cómo avisaste al cliente.';paint();return;}return run(()=>manual('contact',{p_method:method}));}
   if(a==='external'){if(!confirm('¿Confirmas que el cliente aceptó el cambio registrado fuera de esta gestión?'))return;return run(()=>manual('review_external',{p_accepted:true}));}
   if(a==='finish')return run(()=>manual('finish'));
   if(a==='retry_mail')return run(async()=>{await send(item());await refresh();});

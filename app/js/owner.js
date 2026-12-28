@@ -1,4 +1,4 @@
-import {openAbsenceManager} from './absence-management.js?v=09f2a845d4';
+import {openAbsenceManager} from './absence-management.js?v=8c830fdecc';
 import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {

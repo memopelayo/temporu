@@ -1,4 +1,4 @@
-import {mountAbsenceOffer} from './absence-management.js?v=09f2a845d4';
+import {mountAbsenceOffer} from './absence-management.js?v=8c830fdecc';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
