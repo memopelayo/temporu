@@ -32,6 +32,8 @@ export function createTeamAccess(ensure,baseUrl=null) {
     invites:()=>rpc('team_my_invites'),
     accept:id=>rpc('team_accept_invite',{p_id:id}),
     permissions:(bid,user)=>rpc('team_read_permissions',{p_bid:bid,p_admin:user}),
+    notificationFeed:bid=>rpc('agenda_notifications_feed',{p_bid:bid}),
+    notificationAck:(bid,ids)=>rpc('agenda_notifications_ack',{p_bid:bid,p_ids:ids}),
     agenda:(bid,date)=>rpc('team_admin_agenda',{p_bid:bid,p_from:date,p_to:date}),
     clients:(bid,after=null,limit=50)=>rpc('team_admin_clients',{p_bid:bid,p_after:after,p_limit:limit}),
     financeLines:({bid,from,to,after=null,limit=50})=>rpc('team_finance_lines',{p_bid:bid,p_from:from,p_to:to,p_after:after,p_limit:limit}),

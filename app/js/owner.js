@@ -6,7 +6,7 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=bc48126567';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=8e6357bbb2';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -35,6 +35,8 @@ import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=a649316c5b';
 
+import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=9285d9c289';
+
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
 function onlineStats(){return data.kind==='supabase';}
@@ -50,6 +52,7 @@ let saving = false;
 let reloadRequired = false;
 let mediaDispose=null;
 let agendaEpoch=0;
+let ownerNotifications=null;
 
 function v() { return giro.vocab; }
 function ro() { return isReadOnly(state.business, todayISO()); }
@@ -141,7 +144,7 @@ function logoMark(size) {
 }
 
 function topbar() {
-  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div>' + (ui.screen==='agenda'?refreshButton('data-agenda-refresh',agendaRefresh.busy):'') + '<button type="button" class="stats-account" data-go="cuenta" aria-label="Mi cuenta">' + roleAvatar('owner',null,36) + '</button></div>';
+  return '<div class="topbar">' + logoMark(40) + '<div class="who"><b>' + esc(state.business.name) + '</b><small>' + esc(giro.kicker) + '</small></div>' + (ui.screen==='agenda'?refreshButton('data-agenda-refresh',agendaRefresh.busy):'') + notificationButton(ownerNotifications?.unread||0) + '</div>';
 }
 
 function nav(active) {
@@ -391,7 +394,7 @@ function screenNegocio() {
   const s=onlineStats()?statsEntry()?.report:reportFor(state,{statsPeriod:'month'},todayISO());
   return shell('<div class="pad"><div class="stats-heading"><h1 class="h1" style="font-size:28px">Mi negocio</h1><button type="button" class="stats-account" data-go="ajustes" aria-label="Configuración">'+ic('sliders-horizontal',24)+'</button></div>'
     + '<div data-tour="month-stats"><p class="sub">Este mes · '+esc(state.business.name)+'</p>'+(s?statCards(s)+(s.count===0?'<p class="sub">Aún no hay citas confirmadas este mes.</p>':''):statsRemoteMessage(statsEntry()))+(!onlineStats()&&(state.appointments||[]).length>=1000?'<p class="note">Historial posiblemente incompleto. Cifras parciales.</p>':'')+'</div>'
-    + '<div class="setl">'+(state.business.plan==='pro'&&data.kind==='supabase'?businessRow('chart-bar','Resumen global','Compara tus sucursales','proDashboard')+businessRow('store','Sucursales','Administra tus ubicaciones','proSucursales'):'')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
+    + '<div class="setl">'+(state.business.plan==='pro'&&data.kind==='supabase'?businessRow('chart-bar','Resumen global','Compara tus sucursales','proDashboard')+businessRow('store','Sucursales','Administra tus ubicaciones','proSucursales'):'') +businessRow('user','Mi cuenta','Sesión y plan','cuenta')+businessRow('info','Ayuda','Cómo usar tu agenda','ayuda')+'</div>'
     + '<div class="linkbox" data-tour="booking-link"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">'+esc(bookUrl())+'</div><button type="button" class="btn outline sm" data-tour="copy-link" data-copy="'+esc(bookUrl())+'">'+ic('link',16)+'Copiar liga</button></div><a class="btn primary" target="_blank" rel="noopener" href="'+esc(bookUrl())+'">'+ic('eye',18)+'Ver página como cliente</a></div>',{tab:'negocio'});
 }
 function screenCuenta() {
@@ -905,6 +908,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
   }
+  if (t.hasAttribute('data-notifications-open')) { ownerNotifications?.show(); return; }
   if (t.hasAttribute('data-agenda-refresh')) { void refreshAgenda(true); return; }
   if (t.dataset.nav) { statsLoader.clear(); ui.screen = t.dataset.nav; render(); return; }
   if (t.hasAttribute('data-stats-retry')) { statsLoader.clear();render();return; }
@@ -1278,7 +1282,9 @@ async function main() {
   document.title = state.business.name + ' · Temporu';
   ui = freshUi();
   if(data.kind==='supabase'&&qs('proBranch')==='1'&&['equipo','ajustes','servicios','bloqueos'].includes(qs('proScreen')))ui.screen=qs('proScreen');
+  ownerNotifications=createAgendaNotifications({data,bid:state.business.id,root:document.getElementById('app'),canRead:()=>Boolean(state)});
   render();
+  void ownerNotifications.refresh();
   bindAgendaRefresh();
   ensureTourHost().maybeAutoStart();
 }
@@ -1291,6 +1297,7 @@ function agendaRefreshContext() {
 const agendaRefresh=createAgendaRefresh({
   context:agendaRefreshContext,
   load:async()=>{
+    void ownerNotifications?.refresh();
     const fresh=await data.load(state.business.id);
     if(!fresh) throw new Error('No se pudo abrir la agenda');
     return fresh;

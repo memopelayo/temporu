@@ -15,13 +15,15 @@ import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
 
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=9285d9c289';
+
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
 const quit='<button type="button" class="btn ghost" data-team-quit>Cerrar sesión</button>';
 const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'var(--ink)';
 const clock=m=>Number.isInteger(m)&&m>=0&&m<=1440?(m===1440?'12:00 a.m.':t12(hhmm(m))):'—';
-function heading(name,label,spinning=false) {
-  return '<div class="topbar">'+roleAvatar('admin',null,40)+'<div class="who"><b>'+esc(name)+'</b><small>'+esc(label)+'</small></div>'+refreshButton('data-team-refresh',spinning)+'</div>';
+function heading(name,label,spinning=false,unread=0) {
+  return '<div class="topbar">'+roleAvatar('admin',null,40)+'<div class="who"><b>'+esc(name)+'</b><small>'+esc(label)+'</small></div>'+refreshButton('data-team-refresh',spinning)+notificationButton(unread)+'</div>';
 }
 function routeTo(slug) {
   const url=new URL(location.href);
@@ -67,7 +69,7 @@ export function mountMembershipPicker(data,route,invites) {
   });
   render();
 }
-export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message,spinning=false}) {
+export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message,spinning=false,unread=0}) {
   const b=agenda.business,giro=getGiro(b.giro_id);
   const people=agenda.staff.filter(s=>s.active);
   const staffName=id=>agenda.staff.find(s=>s.id===id)?.name||'';
@@ -96,7 +98,7 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
   rows.sort((a,b)=>a.m-b.m);
   const filterButton=(id,name)=>'<button type="button" class="'+(filter===id?'on':'')+'" data-team-filter="'+esc(id)+'">'+esc(name)+'</button>';
   return (b.read_only?'<div class="banner">'+ic('info',18)+'<div><strong>Modo consulta</strong>El plan no permite cambios.</div></div>':'')
-    +'<div class="scroll pad-nav" data-tour="admin-home">'+heading(b.name,giro.kicker+' · Administrador',spinning)+'<div class="pad">'
+    +'<div class="scroll pad-nav" data-tour="admin-home">'+heading(b.name,giro.kicker+' · Administrador',spinning,unread)+'<div class="pad">'
     +'<div data-tour="agenda-day" data-tour-home="1"><div class="hd-row"><div><div class="eyebrow">Agenda</div><h1 class="h1" style="font-size:26px">'+esc(longDate(date))+'</h1></div><div class="datenav"><button type="button" data-team-shift="-1" aria-label="Día anterior">'+ic('caret-left',16)+'</button><button type="button" data-team-shift="1" aria-label="Día siguiente">'+ic('caret-right',16)+'</button></div></div>'
     +'<div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="st"><div class="k">Citas</div><div class="v">'+agenda.appointments.filter(a=>a.status!=='cancelada').length+'</div></div><div class="st"><div class="k">'+esc(giro.vocab.staffMany)+'</div><div class="v">'+people.length+'</div></div></div>'
     +(mayBook(perms,agenda)&&date>=cityClock().date?'<div class="btn-row"><button type="button" class="btn primary" data-tour="new-appt" data-team-new>'+ic('plus',18)+' '+esc(giro.vocab.newAppointment)+'</button>'+(date===cityClock().date?'<button type="button" class="btn outline" data-team-walk>'+esc(giro.vocab.walkInShort)+'</button>':'')+'</div>':'')
@@ -119,6 +121,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   function openInitialPanel(){if(!initialPanel)return;const panel=initialPanel;initialPanel=null;root.querySelector('['+panel+']')?.click();}
   let renderEpoch=0;
   let date=cityClock().date,filter='all',agenda=null,perms=new Set(),confirmId=null,editor=null,clientPage=null,clientCursors=[],clientMode=false,busy=false,request=0,disposed=false,note='',helpMode=false;
+  const notifications=createAgendaNotifications({data,bid:member.id,root,canRead:()=>Boolean(agenda&&!disposed&&perms.has('agenda.view'))});
   const tour=createTourHost({
     getContext:()=>({
       role:'admin',
@@ -146,7 +149,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
   }
   function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;clientPage=null;clientCursors=[];
     root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
-  function render(){renderEpoch++;if(helpMode){showHelp();return;}if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy});if(tour.isActive())tour.refresh();}
+  function render(){renderEpoch++;if(helpMode){showHelp();return;}if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy,unread:notifications.unread});if(tour.isActive())tour.refresh();}
   async function readAccess(id) {
     const access=chooseMembership(await data.team.businesses(),member.id);
     if(id!==request||disposed)return null;
@@ -179,7 +182,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
       agenda=read.a;perms=read.p;
       if(filter!=='all'&&!agenda.staff.some(s=>s.active&&s.id===filter))filter='all';
       applyTheme(getGiro(agenda.business.giro_id),null);
-      document.title=agenda.business.name+' · Temporu';render();
+      document.title=agenda.business.name+' · Temporu';render();void notifications.refresh();
       openInitialPanel();if(!helpMode&&!clientMode)tour.maybeAutoStart();
     }catch{if(id===request&&!disposed)clear('No se pudo abrir la agenda o tu acceso cambió.');}
   }
@@ -245,6 +248,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if(tour.handleHelpClick(e))return;
     if(t.hasAttribute('data-team-help')){showHelp();return;}
     if(t.hasAttribute('data-team-help-back')){helpMode=false;note='';refresh();return;}
+    if(t.hasAttribute('data-notifications-open')){notifications.show();return;}
     if(t.hasAttribute('data-team-refresh')){if(!agenda){note='';refresh();}else void agendaRefresh.run(true);return;}
     if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}
     if(['reports','income'].includes(t.dataset.teamFinance)&&perms.has(t.dataset.teamFinance==='reports'?'finance.reports':'finance.income')){
@@ -323,6 +327,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
     load:async()=>{
       const p=await readAccess(request);
       if(!p||!p.has('agenda.view'))throw new Error('access');
+      void notifications.refresh();
       const a=agendaProjection(await data.team.agenda(member.id,date),member.id,date);
       return {a,p};
     },

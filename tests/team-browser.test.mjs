@@ -31,6 +31,8 @@ export function createClient() {
      if(name==='team_my_businesses')return {data:s.revoked?[]:[biz],error:null};
      if(name==='pro_my_invites'||name==='pro_my_locations')return {data:[],error:null};
      if(name==='team_my_invites')return {data:[],error:null};
+     if(name==='agenda_notifications_feed')return {data:{unread:s.noticeRead?0:1,items:[{id:id(8),kind:'new',appointment_date:'2026-12-28',start_min:600,end_min:630,client_name:'Cliente aviso',service_name:'Corte',is_read:s.noticeRead===true}]},error:null};
+     if(name==='agenda_notifications_ack'){if(args.p_bid!==biz.id||args.p_ids[0]!==id(8))throw Error('Wrong notification scope');s.noticeRead=true;return {data:{unread:0,items:[{id:id(8),kind:'new',appointment_date:'2026-12-28',start_min:600,end_min:630,client_name:'Cliente aviso',service_name:'Corte',is_read:true}]},error:null};}
      if(name==='team_read_permissions')return {data:{suspended:false,permissions:[{key:'agenda.view',effective:true},{key:'agenda.manage',effective:s.manage}]},error:null};
      if(name==='team_admin_agenda'&&s.networkError)return {data:null,error:{message:'Network error'}};
      if(name==='team_admin_agenda')return {data:{business:{id:biz.id,name:biz.name,giro_id:s.giro,read_only:false},appointments:[{id:id(4),client_name:s.clientName||'Cliente ficticio',staff_name:'Persona ficticia',staff_id:id(3),service_name:'Servicio ficticio',date:args.p_from,start_min:600,end_min:630,status:s.cancelled?'cancelada':'confirmada',updated_at:'2026-12-24T12:00:00Z',price_mxn:987654,code:'PRIVATE-CODE'}],staff:[{id:id(3),name:'Persona ficticia',active:true,color:'#1B4332'}],blocks:[]},error:null};
@@ -60,6 +62,13 @@ try{
   assert(!(await page.locator('#app').innerText()).includes('987654'));
   assert(!(await page.locator('#app').innerHTML()).includes('PRIVATE-CODE'));
   if(giro==='barberia'){
+   const bell=page.getByRole('button',{name:'Notificaciones, 1 sin leer',exact:true});
+   await bell.waitFor();await bell.click();
+   await page.getByText('Nueva reservación',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Marcar visibles como leídas',exact:true}).click();
+   await page.getByText('0 sin leer',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Cerrar notificaciones'}).click();
+   assert(await page.getByRole('button',{name:'Notificaciones',exact:true}).isVisible());
    const refresh=page.getByRole('button',{name:'Actualizar agenda',exact:true});
    assert(await refresh.isVisible());
    await page.evaluate(()=>{window.qa.clientName='Cita nueva';window.qa.tick();});

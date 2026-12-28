@@ -973,3 +973,18 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .agenda-refresh[aria-busy="true"] svg {animation:agenda-refresh-spin .9s linear infinite;}
 @keyframes agenda-refresh-spin {to {transform:rotate(360deg);}}
 @media(prefers-reduced-motion:reduce){.agenda-refresh[aria-busy="true"] svg {animation:none;}}
+
+/* Operational bell; same touch target and palette as agenda reload. */
+.agenda-notifications {position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--forest);padding:0;cursor:pointer;}
+.agenda-notifications:focus-visible {outline:2px solid var(--forest);outline-offset:2px;}
+.agenda-notification-count {position:absolute;top:-3px;right:-4px;min-width:20px;height:20px;border-radius:12px;background:#E07A5F;color:#183F31;border:2px solid #fff;display:grid;place-items:center;padding:0 3px;font-size:10px;line-height:1;font-weight:700;}
+.agenda-notification-count[hidden] {display:none;}
+.agenda-notification-list {max-height:52vh;overflow:auto;margin:8px 0 14px;display:grid;gap:8px;}
+.agenda-notification-row {display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;}
+.agenda-notification-row.unread {background:#F0F6F2;}
+.agenda-notification-dot {width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:transparent;margin-top:6px;}
+.agenda-notification-row.unread .agenda-notification-dot {background:#E07A5F;}
+.agenda-notification-row b {display:block;margin:0 0 3px;font-size:14px;}
+.agenda-notification-row p,.agenda-notification-row small {font-size:13px;color:var(--muted);margin:0;display:block;}
+.agenda-notification-close {display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;background:transparent;color:var(--forest);cursor:pointer;}
+[data-notifications-panel] .hd-row h3 {margin:0;}
