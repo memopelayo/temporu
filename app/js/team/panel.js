@@ -1,3 +1,4 @@
+import {openAbsenceManager} from '../absence-management.js?v=df27637a61';
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=9161bdb5a6';
@@ -18,7 +19,7 @@ import { createTourHost } from '../tour.js?v=ad0a648bba';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=61406ca076';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=9a6e352680';
 
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';
@@ -72,7 +73,7 @@ export function mountMembershipPicker(data,route,invites) {
   });
   render();
 }
-export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message,spinning=false,unread=0}) {
+export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message,spinning=false,unread=0,absenceAvailable=false}) {
   const b=agenda.business,giro=getGiro(b.giro_id);
   const people=agenda.staff.filter(s=>s.active);
   const staffName=id=>agenda.staff.find(s=>s.id===id)?.name||'';
@@ -105,6 +106,7 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
     +'<div data-tour="agenda-day" data-tour-home="1"><div class="hd-row"><div><div class="eyebrow">Agenda</div><h1 class="h1" style="font-size:26px">'+esc(longDate(date))+'</h1></div><div class="datenav"><button type="button" data-team-shift="-1" aria-label="Día anterior">'+ic('caret-left',16)+'</button><button type="button" data-team-shift="1" aria-label="Día siguiente">'+ic('caret-right',16)+'</button></div></div>'
     +'<div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="st"><div class="k">Citas</div><div class="v">'+agenda.appointments.filter(a=>a.status!=='cancelada').length+'</div></div><div class="st"><div class="k">'+esc(giro.vocab.staffMany)+'</div><div class="v">'+people.length+'</div></div></div>'
     +(mayBook(perms,agenda)&&date>=cityClock().date?'<div class="btn-row"><button type="button" class="btn primary" data-tour="new-appt" data-team-new>'+ic('plus',18)+' '+esc(giro.vocab.newAppointment)+'</button>'+(date===cityClock().date?'<button type="button" class="btn outline" data-team-walk>'+esc(giro.vocab.walkInShort)+'</button>':'')+'</div>':'')
+    +(absenceAvailable&&['agenda.view','agenda.manage','clients.manage'].every(k=>perms.has(k))?'<button type="button" class="btn outline sm abs-entry" data-team-absence>'+ic('calendar-x',18)+' Gestionar ausencias</button>':'')
     +'<div class="filters">'+filterButton('all','Todos')+people.map(s=>filterButton(s.id,s.name)).join('')+'</div>'
     +(message?'<p class="sub" role="status">'+esc(message)+'</p>':'')
     +(rows.length?'<div class="tl" data-tour="appt-card">'+rows.map(x=>x.html).join('')+'</div>':'<div class="empty"><p>Sin citas este día.</p></div>')
@@ -150,7 +152,7 @@ export function mountAdmin(data,member,userId) {
       const link=r?.code&&/^\d{10}$/.test(r.whatsapp||'')?waHref(r.whatsapp,msgConfirm({name:r.business_name},{clientName:r.client_name,date:r.date,start:hhmm(r.start_min)},service,staff,clientCitaUrl(r.code))):null;
       root.innerHTML=frame('<div class="booking-success">'+ic('check',22)+' Cita generada</div><h1 class="h1">'+esc(r?.client_name||c.name)+'</h1><dl class="booking-receipt">'+detail('Servicio',service)+detail('Profesional',staff)+detail('Fecha',longDate(c.date))+detail('Horario',clock(c.start)+(c.end?' a '+clock(c.end):''))+detail('Sucursal',r?.business_name||member.name)+detail('Dirección',r?.address)+detail('Referencia',r?.reference_code)+detail('Precio',typeof r?.price_mxn==='number'?'$'+r.price_mxn.toLocaleString('es-MX'):null)+'</dl><p class="note" id="team-created-mail" role="status">'+esc(c.mail)+'</p>'+(c.receiptError?'<p class="helper">La cita está guardada. No se pudieron cargar los datos para compartir.</p>':'')+(link?'<a class="btn outline" href="'+esc(link)+'" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+' Compartir por WhatsApp</a>':'')+'<button type="button" class="btn primary" data-team-created-close>Cerrar</button>');return;
     }
-    if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1,clientQuery,typeof data.team.bookingClientSearch==='function'):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy,unread:notifications.unread});updateEditorValidity();if(tour.isActive())tour.refresh();}
+    if(agenda)root.innerHTML=clientPage?renderClientPicker(clientPage,note,clientCursors.length>1,clientQuery,typeof data.team.bookingClientSearch==='function'):editor?renderEditor(editor,agenda,note):renderAdminAgenda({member,agenda,date,filter,perms,confirmId,message:note,spinning:agendaRefresh.busy,unread:notifications.unread,absenceAvailable:typeof data.absenceList==='function'});updateEditorValidity();if(tour.isActive())tour.refresh();}
 
   async function readAccess(id) {
     const access=chooseMembership(await data.team.businesses(),member.id);
@@ -192,7 +194,7 @@ export function mountAdmin(data,member,userId) {
     const a=agenda?.appointments.find(x=>x.id===id);
     if(busy||confirmId!==id||!mayCancel(perms,agenda,a))return;
     busy=true;++request;clear('Guardando…');
-    try {await data.team.cancel(member.id,a.id,a.updated_at);note='Cita cancelada.';}
+    try {await data.team.cancel(member.id,a.id,a.updated_at);if(data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:member.id,appointment:a.id});note='Cita cancelada.';}
     catch {note='No se confirmó el cambio. Se actualizará la agenda; revisa antes de repetir.';}
     finally{busy=false;if(!disposed)await refresh();}
   }
@@ -267,6 +269,7 @@ export function mountAdmin(data,member,userId) {
       validateSavedAppointment(saved,payload,kind);
       date=target;
       if(kind==='book'){showTeamCreated(saved,payload,draft);return;}
+      if(data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:member.id,appointment:saved.id||payload.id});
       note='Horario actualizado.';busy=false;await refresh();
     }catch(err){
       date=target;
@@ -293,6 +296,7 @@ export function mountAdmin(data,member,userId) {
     if(tour.handleHelpClick(e))return;
     if(t.hasAttribute('data-team-help')){showHelp();return;}
     if(t.hasAttribute('data-team-help-back')){helpMode=false;note='';refresh();return;}
+    if(t.hasAttribute('data-team-absence')&&agenda&&data.absenceList&&['agenda.view','agenda.manage','clients.manage'].every(k=>perms.has(k))){openAbsenceManager({data,bid:member.id,staff:agenda.staff.filter(s=>s.active!==false),canWrite:!agenda.business.read_only&&perms.has('availability.manage'),onClose:()=>{void refresh();}});return;}
     if(t.hasAttribute('data-notifications-open')){notifications.show();return;}
     if(t.hasAttribute('data-team-refresh')){if(!agenda){note='';refresh();}else void agendaRefresh.run(true);return;}
     if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}

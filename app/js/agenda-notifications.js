@@ -2,8 +2,8 @@ import {esc,longDate,hhmm,t12} from './util.js?v=4eeeb7f0e3';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {ic} from './icons.js?v=9435651878';
 
-const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu'};
-const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text'};
+const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu',absence_accepted:'Cliente aceptó el cambio',absence_response:'Cliente solicita otra alternativa'};
+const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text',absence_accepted:'checks',absence_response:'chat-circle-text'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function normalizeNotifications(value) {

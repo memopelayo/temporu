@@ -216,6 +216,7 @@ export function createSupabaseAdapter(config) {
     });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cambiar el horario.');
+    void sendAppointmentUpdate({code:input.code});
     return data;
   }
 
@@ -224,6 +225,7 @@ export function createSupabaseAdapter(config) {
     const { data, error } = await client.rpc('public_cancel', { p_code: code });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cancelar la cita.');
+    void sendAppointmentUpdate({code});
     return data;
   }
 
@@ -415,7 +417,34 @@ export function createSupabaseAdapter(config) {
     if (error) throw fail(error);
   }
 
+  async function absenceRpc(name, args = {}) {
+    const client = await ensure();
+    const { data, error } = await client.rpc(name, args);
+    if (error) {
+      throw fail(error);
+    }
+    return data;
+  }
+
+  async function sendAppointmentUpdate(input={}) {
+    try {
+      const client=await ensure();const r=await client.functions.invoke('appointment-updates',{body:input});
+      const parsed=await readFunction(r.data,r.error);
+      return parsed||{ok:false,reason:'pending'};
+    } catch {return {ok:false,reason:'pending'};}
+  }
   return {
+    sendAppointmentUpdate,
+    absenceList:bid=>absenceRpc('absence_list',{p_bid:bid}),
+    absenceRegister:args=>absenceRpc('absence_register',args),
+    absenceRelease:(bid,id)=>absenceRpc('absence_release',{p_bid:bid,p_case:id}),
+    absenceCandidates:(bid,item,day)=>absenceRpc('absence_candidates',{p_bid:bid,p_item:item,p_day:day}),
+    absenceOfferCreate:(bid,item,options,id)=>absenceRpc('absence_offer_create',{p_bid:bid,p_item:item,p_options:options,p_request:id}),
+    absenceManual:args=>absenceRpc('absence_manual',args),
+    absenceLatestToken:token=>absenceRpc('absence_latest_token',{p_token:token}),
+    absencePublicOffer:token=>absenceRpc('absence_public_offer',{p_token:token}),
+    absenceAccept:(token,id)=>absenceRpc('absence_accept',{p_token:token,p_option:id}),
+    absenceRequestOther:token=>absenceRpc('absence_request_other',{p_token:token}),
     kind: 'supabase',
     connected: true,
     team: createTeamAccess(ensure,url),

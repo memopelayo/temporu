@@ -120,3 +120,15 @@ test('attribution ordinary business/transport error does not retry a possibly cr
  await assert.rejects(s.data.bookPublic({...input,bookingOrigin:'whatsapp'}));
  assert.equal(s.calls.length,1);
 });
+test('public changes dispatch only after a successful database operation',async()=>{
+ const s=setup({rpc:async()=>({data:{code:'FIXTURE'},error:null})});
+ await s.data.reschedulePublic({code:'FIXTURE',date:'2030-01-02',start:600});
+ await s.data.cancelPublic('FIXTURE');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(s.calls.map(x=>x.name),['public_reschedule','appointment-updates','public_cancel','appointment-updates']);
+ assert.deepEqual(s.calls[1].args.body,{code:'FIXTURE'});
+ const failed=setup({rpc:async()=>({data:null,error:{code:'P0001',message:'No disponible'}})});
+ await assert.rejects(failed.data.cancelPublic('FIXTURE'));
+ await assert.rejects(failed.data.reschedulePublic({code:'FIXTURE',date:'2030-01-02',start:600}));
+ assert.deepEqual(failed.calls.map(x=>x.name),['public_cancel','public_reschedule']);
+});
