@@ -1,1 +1,1 @@
-2026-12-28 — Guillermo autorizó campana, recarga y acceso Mi cuenta en QA Pro; candidato c065c4b131fcab80ea30f74baa9f41a095972188, CI 52243696256. Base QA agenda_notifications_v1 aplicada y verificada; solo despliegue estático QA. Sin cambios a OTP, funciones, respaldos, ni reset master.
+2026-12-28 — QA: mejora visual de centro de notificaciones y campana animada, candidato ebd9000549910fabe3ad7f7d1abf7c525c92bfc7, CI 52245209355. Futuro tipo comunicado Temporu preparado en frontend sin emisión ni cambios de base. Despliegue solo Worker Pro QA.
