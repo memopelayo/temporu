@@ -215,7 +215,7 @@ body.pro-role-owner .brandbar img { filter:brightness(0) invert(1); }
 /* Gold symbol over original wordmark: two non-destructive clipped layers.
    The original asset, type, proportions and other plan logos are preserved. */
 body.pro-global .brandbar { gap:10px; }
-body.pro-global .brandbar .pw-brand-plan { color:var(--pw-ink); font-size:13px; letter-spacing:.12em; font-weight:700; line-height:1.1; flex:none; }
+body.pro-global .brandbar .pw-brand-plan { color:var(--pw-ink); font-size:15px; letter-spacing:.12em; font-weight:700; line-height:1.1; flex:none; transform:translateY(1.5px); }
 body.pro-role-owner .brandbar .pw-brand-plan { color:var(--pw-accent); }
 body.pro-role-owner .brandbar .pw-brand-logo { width:104px;height:32px;position:relative;display:block;flex:none; }
 body.pro-role-owner .brandbar .pw-brand-logo img { position:absolute;inset:0;width:104px;height:32px;max-width:none;object-fit:contain; }
