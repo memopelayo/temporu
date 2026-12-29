@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#F9F9F7">
+<title>Incidencias · Temporu</title><link rel="icon" href="../assets/brand/favicon-64.png">
+<style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f9f9f7;color:#20372b}*{box-sizing:border-box}
+body{margin:0}header{border-bottom:1px solid #dce1dc;padding:18px 24px;background:#fff}header img{height:32px}
+main{max-width:1050px;margin:auto;padding:28px 20px}h1{margin:0;font-size:32px;letter-spacing:-.04em}p{line-height:1.5;color:#64736b}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.card{background:#fff;border:1px solid #dce1dc;padding:18px;border-radius:16px;margin:16px 0}
+button,a.button{background:#203d30;color:white;border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+button.secondary{border:1px solid #dce1dc;background:#fff;color:#203d30}button:disabled{opacity:.5;cursor:wait}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:14px 10px;border-bottom:1px solid #e5e8e4;vertical-align:middle}th{color:#64736b;font-weight:600}.scroll{overflow-x:auto}
+.badge{display:inline-block;border-radius:8px;background:#f3ead8;color:#865e2d;padding:5px 9px;white-space:nowrap}.critical{background:#fbe4de;color:#a4412c}.done{background:#e1ebdf;color:#275b3f}
+#pending{font-size:42px;font-weight:700;letter-spacing:-.04em}#status{min-height:25px}#items[hidden],#stats[hidden],#refresh[hidden]{display:none}
+</style>
+</head>
+<body><header><img src="../assets/brand/logo-temporu-verde.webp" alt="Temporu"></header>
+<main><div class="bar"><div><h1>Incidencias</h1><p>Monitoreo técnico interno · últimos 30 días</p></div><button id="refresh" hidden>Actualizar</button></div>
+<p id="status" role="status">Comprobando acceso…</p>
+<section class="card" id="stats" hidden><div>Incidencias pendientes</div><div id="pending">0</div><p>Eventos agrupados por tipo, módulo, navegador y día. Los reportes del navegador son señales, no una confirmación del origen.</p></section>
+<section id="items" class="card" hidden><div class="scroll"><table><thead><tr><th>Incidencia</th><th>Módulo / pantalla</th><th>Navegador</th><th>Eventos</th><th>Último evento</th><th>Estado</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main><script type="module" src="../js/monitor-dashboard.js"></script></body></html>

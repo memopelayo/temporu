@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../app/js/monitor.js',import.meta.url),'utf8').replace('import(configURL)','Promise.resolve({supabaseConfig:{url:"https://example.supabase.co",anonKey:"public"}})');
+test('monitor emits only enumerated fields and does not alter fetch response',async()=>{
+ const events={},sends=[];
+ const original={ok:false,status:503};
+ const fetch=(url,init)=>{if(String(url).endsWith('monitor_capture')){sends.push(JSON.parse(init.body));return Promise.resolve({ok:true,status:200});}return Promise.resolve(original);};
+ const timers=[];
+ const w={fetch,addEventListener:(n,fn)=>events[n]=fn};const d={currentScript:{src:'https://temporu.test/app/js/monitor.js'},addEventListener(){},visibilityState:'visible',querySelector:()=>null};
+ const stored=JSON.stringify([{p_page:'agenda',p_module:'absence',p_kind:'manual',p_browser:'safari',unexpected:'private@example.test'}]);
+ vm.runInNewContext(source,{window:w,document:d,location:{pathname:'/app/index.html',href:'https://temporu.test/app/index.html'},navigator:{onLine:true,userAgent:'Safari'},sessionStorage:{getItem:()=>stored,setItem(){}},URL,Map,Date,Promise,AbortController,setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},setInterval(){}});
+ await new Promise(r=>setImmediate(r));
+ const result=await w.fetch('https://example.supabase.co/rest/v1/rpc/absence_list',{body:'DO NOT LOG'});
+ assert.equal(result,original);await new Promise(r=>setImmediate(r));
+ events.error({message:'Secret phone, email and token',target:w});await new Promise(r=>setImmediate(r));
+ assert.equal(sends.length,3);assert.equal(sends[1].p_module,'absence');assert.equal(sends[1].p_kind,'server');assert.equal(sends[2].p_kind,'javascript');
+ for(const row of sends)assert.deepEqual(Object.keys(row).sort(),['p_browser','p_kind','p_module','p_page']);
+ assert.doesNotMatch(JSON.stringify(sends),/private@example|DO NOT LOG|Secret phone/);
+ events.error({target:w});await new Promise(r=>setImmediate(r));assert.equal(sends.length,3);
+});
