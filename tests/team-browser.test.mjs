@@ -45,9 +45,10 @@ try{
  for(const [giro,label] of [['barberia','Barberos'],['salon','Estilistas'],['unas','Manicuristas']]) {
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.addInitScript(g=>{window.qa={giro:g,manage:true,revoked:false,cancelled:false,calls:[],ownerReads:0};
+   const NativeDate=window.Date,fixed=NativeDate.parse('2026-12-29T14:00:00Z');
+   window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[fixed]));}static now(){return fixed;}};
    const interval=window.setInterval.bind(window);
    window.setInterval=(fn,ms,...args)=>{if(ms===45000)window.qa.tick=fn;return interval(fn,ms,...args);};},giro);
-  await page.clock.setFixedTime(new Date('2026-12-29T14:00:00Z'));
   await page.route('**/*',route=>{
    const url=route.request().url();
    if(url.startsWith(base+'/'))return route.continue();
