@@ -1115,3 +1115,12 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .booking-receipt dt{color:#666d68;font-size:.85rem}
 .booking-receipt dd{margin:0;font-weight:650;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.btn:active,.row:active{transform:none}}
+
+/* Stable weekly cards: no intrinsic-width inflation or Safari text autosizing. */
+.week { align-items:flex-start; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+.wcol { flex:0 0 174px; width:174px; min-width:174px; max-width:174px; box-sizing:border-box; min-height:100px; }
+.witem { white-space:normal; overflow-wrap:anywhere; word-break:normal; line-height:1.35; font-size:12px; }
+.witem b { font-size:12.5px; }
+.setr .t { flex:1; min-width:0; }
+.setr > :last-child { flex:none; margin-left:auto; }
+.datenav .today-jump { width:auto; min-width:42px; padding:0 8px; font-size:12px; }

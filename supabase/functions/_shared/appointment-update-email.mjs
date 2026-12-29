@@ -13,9 +13,9 @@ export function renderAppointmentUpdate(kind,p,origin){
  const url=origin+(proposal?'/cita.html#ausencia='+encodeURIComponent(p.token):'/cita.html?codigo='+encodeURIComponent(p.code));
  const title=proposal?'Tenemos nuevas opciones para tu cita':kind==='cancelled'?'Tu cita fue cancelada':'Tu cita se actualizó';
  const lead=proposal?'Por un imprevisto, necesitamos cambiar la cita original. Lamentamos las molestias. Revisa las alternativas disponibles y elige la que más te convenga.':kind==='cancelled'?'Tu reservación quedó cancelada. Conserva esta confirmación.':'Tu modificación quedó confirmada. Estos son los datos actualizados de tu reservación.';
- let body=card(proposal?'Tu cita original':kind==='cancelled'?'Cita cancelada':'Nueva reservación',info(p));
+ let body=card(proposal?'Tu cita original':kind==='cancelled'?'Cita cancelada':'Tu nueva cita',info(p));
  let details=plain(p);
- if(!proposal&&p.before){body=card('Datos anteriores',info(p.before))+body;details='Anterior: '+plain(p.before)+'\nActual: '+details;}
+ if(kind==='change'&&p.before){body=card('Horario anterior','<span style="text-decoration:line-through;color:#66756D">'+info(p.before)+'</span>')+'<div style="text-align:center;color:#597063;font-size:24px" aria-hidden="true">↓</div>'+body;details='Anterior: '+plain(p.before)+'\nActual: '+details;}
  if(proposal){body+='<h2 style="font-size:18px;color:#193F31">Alternativas ofrecidas</h2>'+((p.options||[]).map(x=>card('Disponible al generar esta propuesta',info(x))).join(''));details+='\nAlternativas:\n'+(p.options||[]).map(plain).join('\n');}
  const button=proposal?'Consultar opciones vigentes':'Consultar mi reservación';
  const disclaimer=proposal?'Los horarios no están apartados. Temporu verifica la disponibilidad al momento de confirmar.':'Conserva tu número de reservación.';

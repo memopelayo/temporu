@@ -1,4 +1,4 @@
-import {pendingButton} from '../booking-feedback.js?v=9161bdb5a6';
+import {pendingButton} from '../booking-feedback.js?v=11045699ca';
 import {applyProUI} from './pro-ui.js?v=ecd1a0a3a3';
 // Owner-only location management. All writes are validated in the database.
 function element(tag, text, className) {

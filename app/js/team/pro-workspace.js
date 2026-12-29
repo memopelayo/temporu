@@ -1,4 +1,4 @@
-import {runButtonAction} from '../booking-feedback.js?v=9161bdb5a6';
+import {runButtonAction} from '../booking-feedback.js?v=11045699ca';
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=be61685800';
 import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=ecd1a0a3a3';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';

@@ -55,7 +55,8 @@ Deno.serve(async(req)=>{
   if(!res.ok){
    await admin.rpc('appointment_mail_finish',{p_id:row.id,p_state:res.status>=500?'unknown':'failed',p_error:'provider_http_'+res.status});return json({ok:false,reason:'provider_error'});
   }
-  const finish=await admin.rpc('appointment_mail_finish',{p_id:row.id,p_state:'sent'});
+  let providerMessageId=null;try{const accepted=await res.json();if(typeof accepted?.messageId==='string')providerMessageId=accepted.messageId;}catch{}
+  const finish=await admin.rpc('appointment_mail_finish_v2',{p_id:row.id,p_state:'sent',p_provider_message_id:providerMessageId});
   if(finish.error)return json({ok:false,reason:'delivery_uncertain'});
   delivered++;
  }

@@ -1,6 +1,6 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
-import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=9161bdb5a6';
+import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
 import {openAbsenceManager} from '../absence-management.js?v=df27637a61';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=8b6f4949b2';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
@@ -14,7 +14,7 @@ import { mountAvailabilityManager, mayViewAvailability } from './availability-pa
 import { mountServiceManager, mayViewServices } from './services-panel.js?v=5ac0022cf6';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=123912c5ac';
 import { mountClientManager } from './clients-panel.js?v=941401f0b2';
-import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=30ad8ede70';
+import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=6b97ab7283';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
@@ -220,7 +220,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
     captureEditor();
     const form={name:root.querySelector('#team-ed-name'),phone:root.querySelector('#team-ed-phone'),email:root.querySelector('#team-ed-email')};
     if(editor.kind==='book'){
-      const errors=contactErrors(editor.name,editor.phone,editor.email,{optional:editor.source==='sincita',existingName:!!editor.clientId,existingPhone:!!editor.clientHasPhone});
+      const errors=contactErrors(editor.name,editor.phone,editor.email,{optional:editor.source==='sincita',emailOptional:true,existingName:!!editor.clientId,existingPhone:!!editor.clientHasPhone});
       for(const k of Object.keys(form))fieldFeedback(form[k],errors[k]);
     }
     const btn=root.querySelector('[data-team-editor-save]');
@@ -279,7 +279,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
       date=target;
       if(kind==='book'){showTeamCreated(saved,payload,draft);return;}
       if(data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:member.id,appointment:saved.id||payload.id});
-      note='Horario actualizado.';busy=false;await refresh();
+      date=cityClock().date;note='Horario actualizado.';busy=false;await refresh();
     }catch(err){
       date=target;
       try{

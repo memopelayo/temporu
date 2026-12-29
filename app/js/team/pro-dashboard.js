@@ -1,6 +1,6 @@
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=be61685800';
 import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=ecd1a0a3a3';
-import {mountAdmin} from './panel.js?v=ca89bbebcf';
+import {mountAdmin} from './panel.js?v=fad7a4502b';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProWorkspace} from './pro-workspace.js?v=bc81f76e2e';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.

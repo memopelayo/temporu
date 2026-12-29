@@ -15,3 +15,11 @@ test('delivery status does not pretend a failed email was delivered',()=>{
 test('reject email with multiple @ characters',()=>{
  assert.ok(contactErrors('Nombre','1234567890','a@b@example.invalid').email);
 });
+
+test('manual requires name and phone, but not email; web remains strict',()=>{
+ assert.deepEqual(contactErrors('Cliente','2221234567','',{emailOptional:true}),{name:'',phone:'',email:''});
+ assert.ok(contactErrors('Cliente','2221234567','').email);
+ assert.ok(contactErrors('Cliente','222123','',{emailOptional:true}).phone);
+ assert.ok(contactErrors('','2221234567','',{emailOptional:true}).name);
+ assert.ok(contactErrors('Cliente','2221234567','mal',{emailOptional:true}).email);
+});

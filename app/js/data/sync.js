@@ -16,11 +16,13 @@ const APPT_FIELDS = ['date', 'start_min', 'end_min', 'duration_min', 'staff_id',
 const PRIVATE_FIELDS = new Set(['name', 'client_name', 'whatsapp', 'client_email', 'notes', 'note', 'address', 'lat', 'lng', 'staff_name', 'service_name']);
 
 function fail(error) {
-  return new Error(publicErrorMessage(error));
+  const err=new Error(publicErrorMessage(error));
+  err.definite=/^(?:22|23|40|42|P0001|PGRST)/.test(String(error?.code||''));
+  return err;
 }
 
 function conflict() {
-  return new Error('La agenda cambió en otro dispositivo. Revisa los datos actualizados antes de volver a guardar.');
+  const err=new Error('La agenda cambió en otro dispositivo. Revisa los datos actualizados antes de volver a guardar.');err.definite=true;return err;
 }
 
 function copy(value) {

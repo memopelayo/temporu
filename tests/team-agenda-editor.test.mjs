@@ -132,7 +132,8 @@ test('existing client is selected by ID, not duplicate name or phone; no private
  assert.equal(payload.clientId,id(9));assert.equal(payload.name,null);assert.equal(payload.phone,null);
  assert.equal(validateEditor({...d,source:'sincita',clientHasPhone:false},a(),all,now).source,'sincita');
  assert.throws(()=>validateEditor({...d,clientHasPhone:false},a(),all,now));
- assert.throws(()=>validateEditor({...d,email:''},a(),all,now));
+ assert.equal(validateEditor({...d,email:''},a(),all,now).email,null);
+ assert.throws(()=>validateEditor({...d,email:'invalido'},a(),all,now));
  assert.throws(()=>validateEditor(d,a(),manage,now));
  assert.throws(()=>clientPageProjection([{id:'invalid',name:'x',whatsapp:''}]));
 });

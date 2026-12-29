@@ -1,10 +1,10 @@
 import {digits} from './util.js?v=4eeeb7f0e3';
-export function contactErrors(name,phone,email,{optional=false,existingPhone=false,existingName=false}={}){
+export function contactErrors(name,phone,email,{optional=false,emailOptional=optional,existingPhone=false,existingName=false}={}){
  const n=String(name||'').trim(),p=String(phone||'').trim(),e=String(email||'').trim(),count=digits(p).length;
  return {
   name: (!optional&&!existingName&&!n)||n.length>80 ? 'Escribe un nombre válido.' : '',
   phone: (p||(!optional&&!existingPhone))&&count!==10 ? count<10?'Faltan '+(10-count)+' dígitos.':'El WhatsApp debe tener 10 dígitos.' : '',
-  email: (e||!optional)&&(e.length>320||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))?'Ingresa un correo electrónico válido.':''
+  email: (e||!emailOptional)&&(e.length>320||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))?'Ingresa un correo electrónico válido.':''
  };
 }
 export function fieldFeedback(input,message,show=false){
