@@ -1,9 +1,9 @@
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=f0c1b998fa';
 // The notification feed excludes activity by the signed-in actor on the server.
 import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=ecd1a0a3a3';
-import {mountAdmin} from './panel.js?v=17ed82655a';
+import {mountAdmin} from './panel.js?v=294b843507';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
-import {mountProWorkspace} from './pro-workspace.js?v=60b69002c2';
+import {mountProWorkspace} from './pro-workspace.js?v=664f3f58db';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
 const money=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const num=new Intl.NumberFormat('es-MX');
@@ -104,6 +104,7 @@ export function mountProEntry(root,data,scope,requested,userId){
     picker.addEventListener('change',()=>{if(picker.value){const url=new URL(location.href);url.searchParams.set('pro',picker.value);url.searchParams.delete('proLocal');location.assign(url.href);}});
     pad.append(picker);
   }
+  pad.append(button('Ayuda · Reportar un problema',()=>window.TemporuMonitor?.open('pro')));
   pad.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
 }
 function canOperate(row){return (row.permissions||[]).some(x=>['appointments','staff','catalog'].includes(x));}
@@ -131,6 +132,7 @@ export function mountProDashboard(root,data,scope){
   }
   let accessPanel=null;
   if(isOwner&&new URL(location.href).searchParams.has('pro'))heading.append(button('Volver a mi agenda',()=>location.assign('/app/?n='+encodeURIComponent(scope.find(x=>x.local_id===brand)?.slug||''))));
+  heading.append(button('Ayuda',()=>window.TemporuMonitor?.open('pro')));
   if(!isOwner)heading.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
   if(isOwner){
     const access=el('details');access.append(el('summary','Administradores y permisos'));
@@ -167,7 +169,8 @@ export function mountProDashboard(root,data,scope){
   syncMode();
   const status=el('p',null,'sub pro-report-status');status.setAttribute('role','status');const content=el('div',null,'pro-report');
   const retry=button('Reintentar',refresh);retry.hidden=true;
-  root.append(controls,filters,dates,status,retry,content);if(accessPanel)root.append(accessPanel);
+  const reportError=button('Reportar un problema',()=>window.TemporuMonitor?.open('pro'));reportError.hidden=true;
+  root.append(controls,filters,dates,status,retry,reportError,content);if(accessPanel)root.append(accessPanel);
   let sequence=0, locationsKnown=false;
   select.addEventListener('change',()=>{local=select.value||null;refresh();});
   period.addEventListener('change',()=>{if(mode!=='executive')return;syncMode();if(dates.hidden)refresh();});
@@ -176,7 +179,7 @@ export function mountProDashboard(root,data,scope){
     return {p_brand:brand,p_local:local,p_from:start,p_to:end,p_export:exporting};
   }
   async function refresh(){
-    const request=++sequence;retry.hidden=true;content.replaceChildren();
+    const request=++sequence;retry.hidden=true;reportError.hidden=true;content.replaceChildren();
     const query=args();
     if(period.value==='custom'&&(!query.p_from||!query.p_to||query.p_to<query.p_from||query.p_from<'1901-01-01'||query.p_to>'9998-12-31'||(new Date(query.p_to)-new Date(query.p_from))/86400000>365)){
       status.textContent='Elige un periodo válido de hasta 366 días.';content.setAttribute('aria-busy','false');return;
@@ -192,7 +195,7 @@ export function mountProDashboard(root,data,scope){
         select.value=local||'';locationsKnown=true;
       }
       renderReport(report,query);
-    }catch(error){if(sequence===request&&root.isConnected){status.textContent=error.message||'No se pudo cargar el resumen.';content.setAttribute('aria-busy','false');retry.hidden=false;}}
+    }catch(error){if(sequence===request&&root.isConnected){status.textContent=error.message||'No se pudo cargar el resumen.';content.setAttribute('aria-busy','false');retry.hidden=false;reportError.hidden=false;}}
   }
   function renderReport(report,query){
     const rows=report.locations;

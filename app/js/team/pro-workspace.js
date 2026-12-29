@@ -138,9 +138,9 @@ export function mountProWorkspace(root,data,inputScope){
   if(subpage==='access'){rowHeading(pad,'Administradores y permisos');const box=node('section');pad.append(box);mountProAccess(box,data,brand);return;}
   if(subpage==='configure'){const box=node('section');pad.append(box);mountProLocations(box,data,member.local_id);return;}
   if(subpage==='personnel'){rowHeading(pad,'Personal por sucursal');scopeList(pad,'team');return;}
-  detailMenu([['Administradores y permisos','Gerente general y administradores de sucursal','lock',()=>navigate('company','access')],['Personal','Profesionales de cada sucursal','users-three',()=>navigate('company','personnel')],['Configurar sucursales','Altas, ligas públicas y capacidad contratada','pro-building',()=>navigate('company','configure')],['Mi cuenta','Sesión y acceso','user',()=>navigate('company','account')]]);
+  detailMenu([['Administradores y permisos','Gerente general y administradores de sucursal','lock',()=>navigate('company','access')],['Personal','Profesionales de cada sucursal','users-three',()=>navigate('company','personnel')],['Configurar sucursales','Altas, ligas públicas y capacidad contratada','pro-building',()=>navigate('company','configure')],['Ayuda','Reportar un problema','info',()=>window.TemporuMonitor?.open('pro')],['Mi cuenta','Sesión y acceso','user',()=>navigate('company','account')]]);
  }
- function management(){if(subpage==='account'){account();return;}rowHeading(pad,'Gestión por sucursal');if(!allowed('staff')&&!allowed('catalog'))empty(pad,'No tienes permisos para gestionar horarios o servicios.');else scopeList(pad,'management');detailMenu([['Mi cuenta','Sesión y acceso','user',()=>navigate('management','account')]]);}
+ function management(){if(subpage==='account'){account();return;}rowHeading(pad,'Gestión por sucursal');if(!allowed('staff')&&!allowed('catalog'))empty(pad,'No tienes permisos para gestionar horarios o servicios.');else scopeList(pad,'management');detailMenu([['Ayuda','Reportar un problema','info',()=>window.TemporuMonitor?.open('pro')],['Mi cuenta','Sesión y acceso','user',()=>navigate('management','account')]]);}
  function filterBar(){
   const filters=node('div',null,'pw-filters');
   const branch=node('select');branch.setAttribute('aria-label','Sucursal');const all=node('option','Todas las sucursales');all.value='';branch.append(all);
@@ -212,7 +212,7 @@ export function mountProWorkspace(root,data,inputScope){
        pad.append(section);if(absenceFocus){const focused=section.querySelector('.focused');requestAnimationFrame(()=>focused?.scrollIntoView({block:'nearest'}));absenceFocus=null;}}
       if(!allowed('statistics')){if(!absenceRows.length)empty(pad,'Sin ausencias en seguimiento.');return;}
       mountProAlertCenter(pad,{alerts:list,scope,owner,data,brand,onUpdate:next=>{alertRows=next;alertsLoadedAt=Date.now();updateBadge(next);void notifications.refresh();},view:alertView,onDetail:a=>{move('statistics',{metric:['value_drop','value_growth'].includes(a.rule)?'value':a.rule==='cancel_rate'?'cancelled':['capacity','low_capacity'].includes(a.rule)?'occupancy':'confirmed'},{drill:true,branch:a.local_id,newPeriod:['capacity','low_capacity'].includes(a.rule)?'today':'month'});}});restorePosition();
-    }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudieron consultar alertas.';pad.append(action('Reintentar',render));}
+    }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudieron consultar alertas.';pad.append(action('Reintentar',render),action('Reportar un problema',()=>window.TemporuMonitor?.open('pro')));}
     return;
   }
   const q=query(tab);if(!q.p_from||!q.p_to||q.p_to<q.p_from||q.p_from<'1901-01-01'||q.p_to>'9998-12-31'||(new Date(q.p_to)-new Date(q.p_from))/86400000>365){empty(pad,'Elige un periodo válido de hasta 366 días.');return;}
@@ -229,7 +229,7 @@ export function mountProWorkspace(root,data,inputScope){
    else if(subpage?.kind)renderEntityDetail(pad,report,period,subpage,detail=>navigate('statistics',detail));
    else stats(report,q);
    restorePosition();
-  }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudo cargar el resumen.';pad.append(action('Reintentar',render));}
+  }catch(e){if(request!==seq||!shell.isConnected)return;status.textContent=e.message||'No se pudo cargar el resumen.';pad.append(action('Reintentar',render),action('Reportar un problema',()=>window.TemporuMonitor?.open('pro')));}
  }
  render();
 }

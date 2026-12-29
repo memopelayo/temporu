@@ -9,16 +9,16 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=17ed82655a';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=294b843507';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=3b3e71c57d';
+import { mountProEntry } from './team/pro-dashboard.js?v=a2099094c4';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
-import { mountOwnerTeam } from './team/owner-panel.js?v=17ed82655a';
+import { mountOwnerTeam } from './team/owner-panel.js?v=294b843507';
 import {mountBusinessMedia} from './team/business-media.js?v=0e4ed20c92';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
@@ -503,7 +503,7 @@ function ensureTourHost() {
 function screenAyuda() {
   const tours = ensureTourHost().helpHtml();
   return shell('<div class="pad">' + tours
-    + '<div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div><div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
+    + '<div class="chart"><h3>Reportar un problema</h3><p class="sub">Envíanos un reporte técnico desde Temporu.</p><button type="button" class="btn outline" data-report-problem="agenda">Reportar un problema</button></div><div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div><div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div></div>',{sub:'Ayuda',tab:'negocio'});
 }
 function dueClients() {
   const today = todayISO();

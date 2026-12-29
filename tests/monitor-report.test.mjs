@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../app/js/monitor.js',import.meta.url),'utf8').replace('import(configURL)','Promise.resolve({supabaseConfig:{url:"https://example.supabase.co",anonKey:"public"}})');
+test('manual report requests opt-in text; rejects obvious personal data and retries with same id',async()=>{
+ const posts=[],listeners={};
+ const node=()=>({value:'',textContent:'',children:[],dataset:{},disabled:false,isConnected:true,append(...xs){this.children.push(...xs);},replaceChildren(){this.children=[];},addEventListener(k,cb){this[k]=cb;},setAttribute(){},focus(){},remove(){this.isConnected=false;}});
+ const fields={form:node(),select:node(),textarea:node(),'[role=status]':node(),'[type=submit]':node(),'[data-report-close]':node()};
+ const dialog={...node(),querySelector(k){return fields[k];},showModal(){this.open=true;},close(){this.open=false;}};
+ const doc={currentScript:{src:'https://temporu.test/app/js/monitor.js',dataset:{page:'agenda'}},body:node(),activeElement:node(),visibilityState:'visible',addEventListener(k,cb){listeners[k]=cb;},createElement(tag){return tag==='dialog'?dialog:node();},querySelector:()=>null};
+ const w={fetch(url,init){posts.push(JSON.parse(init.body));return Promise.resolve({ok:posts.length>1,json:async()=>true});},addEventListener(){}};
+ vm.runInNewContext(source,{window:w,document:doc,location:{href:'https://temporu.test/app/'},navigator:{onLine:true,userAgent:'Safari'},sessionStorage:{getItem:()=>null,setItem(){}},crypto:{randomUUID:()=> 'f1234567-1234-4567-8234-123456789abc'},URL,Map,Date,Promise,AbortController,setTimeout:()=>1,clearTimeout(){},setInterval(){}});
+ await new Promise(r=>setImmediate(r));
+ w.TemporuMonitor.open('team');
+ assert.equal(dialog.open,true);
+ fields.select.value='absence';fields.textarea.value='a@example.test';
+ await fields.form.submit({preventDefault(){}});
+ assert.equal(posts.length,0);assert.match(fields['[role=status]'].textContent,/Quita correos/);
+ fields.textarea.value='La pantalla no carga.';
+ await fields.form.submit({preventDefault(){}});
+ assert.match(fields['[role=status]'].textContent,/No pudimos confirmar/);
+ await fields.form.submit({preventDefault(){}});
+ assert.equal(posts.length,2);assert.equal(posts[0].p_id,posts[1].p_id);assert.equal(posts[1].p_module,'absence');assert.equal(posts[1].p_description,'La pantalla no carga.');
+ assert.deepEqual(Object.keys(posts[1]).sort(),['p_browser','p_description','p_id','p_module','p_page','p_reason']);
+ assert.equal(fields.form.children[0].textContent,'Reporte recibido');
+});
