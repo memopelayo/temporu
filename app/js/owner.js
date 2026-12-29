@@ -68,12 +68,22 @@ function writeOk() {
   return false;
 }
 
+function matchesSavedChange(current,expected){
+  return current.appointments.find(a=>a.id===expected.id&&Object.entries(expected.fields).every(([k,v])=>String(a[k]??'')===String(v??'')));
+}
+
 async function persist(options) {
   if (!writeOk()) return false;
   saving = true;
   agendaEpoch++; // invalidate a response that began before this write
   try {
     state = await data.save(state, options);
+    // A successful HTTP response is not a booking confirmation. Verify the
+    // freshly loaded appointment, including contact details, before claiming success.
+    if(options?.expectedChange&&!matchesSavedChange(state,options.expectedChange)){
+      const error=new Error('Los datos de la cita no coinciden con el cambio solicitado. Revisa la agenda y vuelve a guardar.');
+      error.definite=true;throw error;
+    }
     reloadRequired=false;
     return true;
   } catch (err) {
@@ -89,7 +99,7 @@ async function persist(options) {
         applyTheme(giro, state.business.brandColor);
         if (options?.recoverDraft) {
           const made=options.createdCode&&state.appointments.find(a=>a.code===options.createdCode);
-          const changed=options.expectedChange&&state.appointments.find(a=>a.id===options.expectedChange.id&&Object.entries(options.expectedChange.fields).every(([k,v])=>String(a[k]??'')===String(v??'')));
+          const changed=options.expectedChange&&matchesSavedChange(state,options.expectedChange);
           if(made||changed){reloadRequired=false;return true;}
           ui.screen=options.recoverScreen;ui.draft=options.recoverDraft;ui.walk=options.recoverWalk||ui.walk;
           reloadRequired=!err.definite;

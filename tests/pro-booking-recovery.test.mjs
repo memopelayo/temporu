@@ -20,3 +20,16 @@ test('source contracts: branch principal deep link, back navigation, refresh whi
  const css=readFileSync(new URL('../app/styles.css',import.meta.url),'utf8');
  assert.match(css,/\.wcol \{ flex:0 0 174px; width:174px; min-width:174px; max-width:174px/);
 });
+
+test('owner verifies freshly loaded contact and schedule before reporting success',()=>{
+ const owner=readFileSync(new URL('../app/js/owner.js',import.meta.url),'utf8');
+ assert.match(owner,/state = await data\.save\(state, options\);[\s\S]*?options\?\.expectedChange&&!matchesSavedChange\(state,options\.expectedChange\)/);
+ const fn=owner.match(/function matchesSavedChange\(current,expected\)\{[\s\S]*?\n\}/)?.[0];
+ assert.ok(fn);
+ const matches=Function(fn+';return matchesSavedChange;')();
+ const expected={id:'appt',fields:{start:'10:30',clientEmail:'qa@example.invalid',whatsapp:'0000000047'}};
+ const previous={id:'appt',start:'10:00',clientEmail:'',whatsapp:''};
+ assert.equal(matches({appointments:[previous]},expected),undefined);
+ assert.equal(matches({appointments:[{...previous,start:'10:30'}]},expected),undefined);
+ assert.ok(matches({appointments:[{...previous,...expected.fields}]},expected));
+});
