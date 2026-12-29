@@ -1,5 +1,5 @@
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from './absence-management.js?v=df27637a61';
+import {openAbsenceManager} from './absence-management.js?v=e5e3a13ff1';
 import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
@@ -9,12 +9,12 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=294b843507';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=174ede5706';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=a2099094c4';
+import { mountProEntry } from './team/pro-dashboard.js?v=f677b97593';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
@@ -171,12 +171,12 @@ function topbar() {
 function nav(active) {
   const items = [['agenda', 'calendar-dots', 'Agenda']];
   if (mod('resumen')) items.push(['resumen', 'chart-bar', 'Estadísticas']);
-  if (mod('recordatorios') || mod('yaTeToca')) items.push(['avisos', 'bell', 'Avisos']);
+  if (mod('recordatorios') || mod('yaTeToca')) items.push(['avisos', 'inbox', 'Avisos']);
   if (mod('clientes')) items.push(['clientes', 'users', v().clientMany]);
   items.push(['negocio', 'storefront', 'Mi negocio']);
   return '<nav class="ownernav" style="grid-template-columns:repeat(' + items.length + ',1fr)" data-testid="owner-nav">'
     + items.map((it) => '<button type="button" data-nav="' + it[0] + '" data-testid="nav-' + it[0] + '" class="' + (active === it[0] || (active === 'ajustes' && it[0] === 'negocio') ? 'on' : '') + '">'
-      + ic(it[1], 22) + '<span>' + esc(it[2]) + '</span></button>').join('') + '</nav>';
+      + (it[1]==='inbox'?'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l3-9h12l3 9v7H3zM3 13h5l2 3h4l2-3h5"/></svg>':ic(it[1], 22)) + '<span>' + esc(it[2]) + '</span></button>').join('') + '</nav>';
 }
 
 function shell(inner, opts) {
@@ -1408,3 +1408,4 @@ function bindAgendaRefresh() {
 }
 
 main().catch(()=>showBlocked('No se pudo abrir Temporu. Recarga la página para volver a intentar.'));
+

@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {absencePeriod,eligibleStaff,caseGroup,absenceStep,groupAlternatives} from '../app/js/absence-management.js';
+const clock={date:'2026-12-29',minute:720};
+const staff=[{id:'a',name:'A'},{id:'b',name:'B'},{id:'c',name:'C',active:false}];
+const c={staff_id:'a',start_date:clock.date,end_date:clock.date,start_min:0,end_min:1440,items:[]};
+test('all-day conflict excludes absent professional and inactive staff',()=>{
+ assert.deepEqual(eligibleStaff(staff,[c],absencePeriod({period:'today'},clock)).map(s=>s.id),['b']);
+ assert.deepEqual(eligibleStaff(staff,[{...c,released_at:'2026-12-29T17:00:00Z'}],absencePeriod({period:'today'},clock)).map(s=>s.id),['a','b']);
+});
+test('custom nonoverlap stays available; overlapping selection rejected',()=>{
+ const partial={...c,start_min:540,end_min:660};
+ for(const [start,end,expected] of [['11:00','12:00',['a','b']],['10:00','12:00',['b']]])assert.deepEqual(eligibleStaff(staff,[partial],absencePeriod({period:'custom',from:clock.date,to:clock.date,start,end},clock)).map(s=>s.id),expected);
+});
+test('active case remains active without affected appointments; released unresolved case pending',()=>{
+ assert.equal(caseGroup(c,clock),'active');
+ assert.equal(caseGroup({...c,released_at:'yes',items:[{}]},clock),'pending');
+ assert.equal(caseGroup({...c,released_at:'yes',items:[{finished_at:'yes'}]},clock),'history');
+});
+test('progress follows actual resolution state',()=>{
+ assert.equal(absenceStep('create'),1);assert.equal(absenceStep('case',c),2);assert.equal(absenceStep('options'),3);assert.equal(absenceStep('review'),4);assert.equal(absenceStep('item',c,{outcome:'proposal'}),5);assert.equal(absenceStep('item',c,{finished_at:'yes'}),6);
+});
+test('slots grouped and restricted to chosen branch scope, sorted by time',()=>{
+ const base={staff_id:'a',staff_name:'A',business_id:'local',service_id:'service',price:200};
+ const rows=[{...base,start_min:600,rank:0},{...base,start_min:540,rank:1},{...base,business_id:'other',start_min:620,rank:2}];
+ assert.deepEqual(groupAlternatives(rows,'local','local')[0].slots.map(s=>s.start_min),[540,600]);
+ assert.deepEqual(groupAlternatives(rows,'local','other')[0].slots.map(s=>s.start_min),[620]);
+});

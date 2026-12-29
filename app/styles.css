@@ -1124,3 +1124,30 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .setr .t { flex:1; min-width:0; }
 .setr > :last-child { flex:none; margin-left:auto; }
 .datenav .today-jump { width:auto; min-width:42px; padding:0 8px; font-size:12px; }
+
+
+/* Absence management: one scrollable surface, six-stage indicator, compact alternatives. */
+.abs-steps {display:grid;gap:8px;color:#40584a;font-size:12px;}
+.abs-steps>div:first-child {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+.abs-step-bars {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;}
+.abs-step-bars i {height:4px;border-radius:3px;background:#dce2dc;}
+.abs-step-bars i.filled {background:#274636;}
+.abs-case-state {display:grid;justify-items:start;gap:10px;}
+.abs-case-state .btn {width:100%;}
+.abs-list-section {display:grid;gap:10px;}
+.abs-list-section>h3 {font-size:16px!important;margin:6px 0 0;color:#40584a;}
+.abs-selection-sheet {display:flex;flex-direction:column;overflow:hidden!important;max-height:89dvh;}
+.abs-selection-sheet .abs-shell {display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+.abs-selection-body {display:grid;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 2px 8px;}
+.abs-selection-body .abs-options {max-height:none;overflow:visible;padding:0;}
+.abs-scope {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.abs-scope .btn {font-size:13px;padding:8px;}
+.abs-slot-group {display:grid;gap:10px;padding:12px;border:1px solid #dce2dc;border-radius:14px;background:white;}
+.abs-slot-group .abs-line small {display:block;font-size:12px;color:#627269;margin-top:3px;}
+.abs-slot-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.abs-slot {background:#f7f8f5;border:1px solid #dce2dc;border-radius:9px;color:#223f33;min-height:44px;font:inherit;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;}
+.abs-slot.original {border-color:#789384;}
+.abs-slot small {font-size:9px;}
+.abs-slot.chosen {background:#223f33;border-color:#223f33;color:white;}
+.abs-selection-sheet .abs-sticky {flex:none;background:#f9f9f7;padding-top:9px;border-top:1px solid #dce2dc;}
+.abs-picked {font-size:13px;}

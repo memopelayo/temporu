@@ -1,7 +1,7 @@
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=f0c1b998fa';
 // The notification feed excludes activity by the signed-in actor on the server.
 import {applyProUI,applyProBrandLabel} from './pro-ui.js?v=ecd1a0a3a3';
-import {mountAdmin} from './panel.js?v=294b843507';
+import {mountAdmin} from './panel.js?v=174ede5706';
 import {mountProAccess} from './pro-access.js?v=c9984f47b5';
 import {mountProWorkspace} from './pro-workspace.js?v=664f3f58db';
 // Pro mobile dashboards. All figures come from the permission-scoped report RPC.
@@ -251,3 +251,4 @@ export function mountProDashboard(root,data,scope){
   }
   refresh();
 }
+
