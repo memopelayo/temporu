@@ -33,3 +33,20 @@ test('owner verifies freshly loaded contact and schedule before reporting succes
  assert.equal(matches({appointments:[{...previous,start:'10:30'}]},expected),undefined);
  assert.ok(matches({appointments:[{...previous,...expected.fields}]},expected));
 });
+
+test('update mail reuses branded confirmation layout and preserves the plain-text fallback',()=>{
+ const m=renderAppointmentUpdate('change',payload,'https://qa.example.invalid');
+ assert.match(m.html,/logo-temporu-email\.png/);
+ assert.match(m.html,/mascota-avisos-email\.png/);
+ assert.match(m.html,/mail-divider\.png/);
+ assert.match(m.html,/mail-ico-calendar\.png/);
+ assert.match(m.html,/Plus Jakarta Sans/);
+ assert.match(m.html,/a\.m\.|p\.m\./);
+ assert.match(m.text,/Referencia: FIXTURE/);
+ const cancellation=renderAppointmentUpdate('cancelled',payload,'https://qa.example.invalid');
+ assert.match(cancellation.html,/logo-temporu-email\.png/);
+ const proposal=renderAppointmentUpdate('proposal',{...payload,token:'a'.repeat(64),options:[payload]},'https://qa.example.invalid');
+ assert.match(proposal.html,/Alternativas ofrecidas/);
+ assert.match(proposal.html,/Los horarios no están apartados/);
+ assert.match(proposal.html,/#ausencia=/);
+});
