@@ -1,0 +1,5 @@
+/* Scoped to public booking; no impact on owner, Team or existing appointment management. */
+body[data-page="reservar"] [data-confirm]:disabled:not(.is-pending){background:#e5e5e1!important;color:#777d77!important;opacity:1}
+body[data-page="reservar"] [data-confirm].is-pending{background:#263a31!important;color:#fff!important;opacity:1;cursor:wait}
+body[data-page="reservar"] [data-confirm]:not(:disabled):active{filter:brightness(.82)}
+body[data-page="reservar"] .booking-field-error{margin:6px 0 0;font-size:13px;color:#a34836}

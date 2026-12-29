@@ -1,3 +1,4 @@
+import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
@@ -32,14 +33,17 @@ let appointmentBusy = false;
 async function appointmentAction(button, task) {
   if (appointmentBusy) return;
   appointmentBusy = true;
+  const booking=button.hasAttribute('data-confirm');
   const wasDisabled = button.disabled;
+  const finish=booking?pendingButton(button,'Confirmando cita…'):null;
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   try { await task(); }
   catch (err) { toast(esc(err.message || 'No se confirmó el cambio. Revisa antes de repetir.')); }
   finally {
     appointmentBusy = false;
-    if (button.isConnected) {
+    if(finish){finish();updatePublicValidation();}
+    else if (button.isConnected) {
       button.disabled = wasDisabled;
       button.removeAttribute('aria-busy');
     }
@@ -58,7 +62,7 @@ function render(html) {
   document.getElementById('app').innerHTML = html;
   const scroll = document.querySelector('#app .scroll');
   if (scroll && !scroll.querySelector('.confirm-foot')) scroll.insertAdjacentHTML('beforeend', sealHtml());
-  mountPlaceView();
+  mountPlaceView();updatePublicValidation();
 }
 
 function missing(msg) {
@@ -229,6 +233,16 @@ function renderHorario() {
     + '<button type="button" class="btn primary" data-next data-testid="wizard-next" data-check-visible="1"' + (ok ? '' : ' disabled') + '>Continuar ' + ic('arrow-right', 18) + '</button></div>';
 }
 
+function updatePublicValidation(){
+ const name=document.getElementById('c-name'),phone=document.getElementById('c-phone'),email=document.getElementById('c-email'),button=document.querySelector('[data-confirm]');
+ if(!name||!phone||!email||!button)return;
+ const err=contactErrors(name.value,phone.value,email.value);
+ fieldFeedback(name,err.name);fieldFeedback(phone,err.phone);fieldFeedback(email,err.email);
+ if(!appointmentBusy)button.disabled=Object.values(err).some(Boolean);
+}
+document.getElementById('app').addEventListener('input',updatePublicValidation);
+document.getElementById('app').addEventListener('change',updatePublicValidation);
+document.getElementById('app').addEventListener('focusout',e=>{if(['c-name','c-phone','c-email'].includes(e.target.id)){e.target.dataset.touched='1';updatePublicValidation();}});
 function renderDatos() {
   const dur = durationFor(state, book.serviceId, 45);
   const end = addMinutes(book.start, dur);
@@ -236,7 +250,7 @@ function renderDatos() {
   const s = state.services.find((x) => x.id === book.serviceId);
   return head(3) + '<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 3 de 3</div>'
     + '<h1 class="h1" style="margin-top:8px">¿A nombre de quién?</h1>'
-    + '<p class="sub">Tu nombre, tu <i>WhatsApp</i> y, si quieres, tu correo. No hay que crear cuenta ni bajar ninguna <i>app</i>.</p>'
+    + '<p class="sub">Tu nombre, tu <i>WhatsApp</i> y tu correo. No hay que crear cuenta ni bajar ninguna <i>app</i>.</p>'
     + '<div class="ticket"><div class="hd"><b>' + esc(s ? s.name : '') + '</b><span class="price">' + money(s ? s.price : 0) + '</span></div>'
     + '<div class="dl"><div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(book.date))) + '</span></div>'
     + '<div class="r"><span class="k">Hora</span><span class="v">' + t12(book.start) + ' a ' + t12(end) + '</span></div>'
@@ -245,13 +259,13 @@ function renderDatos() {
     + '<input id="c-name" data-testid="client-name" autocomplete="name" placeholder="Nombre y apellido"></div></div>'
     + '<div class="f" data-phone-field><p class="err field-err" id="phone-err" hidden></p><label for="c-phone">Tu <i>WhatsApp</i></label><div class="inp" id="phone-wrap"><span class="pre">+52</span>'
     + '<input id="c-phone" data-testid="client-phone" inputmode="numeric" autocomplete="tel" placeholder="222 000 0000"></div></div>'
-    + '<div class="f"><label for="c-email">Tu correo <span class="opt">opcional</span></label><div class="inp">' + ic('paper-plane-right', 18)
-    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación"></div>'
-    + '<p class="helper"><span>Si el correo está disponible, te enviaremos la confirmación. Si lo dejas vacío, la cita queda igual.</span></p></div></div>'
+    + '<div class="f"><label for="c-email">Tu correo electrónico</label><div class="inp">' + ic('paper-plane-right', 18)
+    + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación" required></div>'
+    + '<p class="helper"><span>Te enviaremos la confirmación y cualquier cambio de tu cita a este correo.</span></p></div></div>'
     + '<p class="err" id="err" hidden></p>'
     + '<p class="note">' + ic('lock-simple', 16) + '<span>El negocio podrá contactarte en tu WhatsApp. No se envían recordatorios automáticos por WhatsApp.</span></p>'
     + '</div></div>'
-    + '<div class="actionbar"><button type="button" class="btn primary" data-confirm data-testid="confirm-booking" data-check-visible="1">' + ic('check', 18) + 'Confirmar cita</button></div>';
+    + '<div class="actionbar"><button type="button" class="btn primary" data-confirm data-testid="confirm-booking" data-check-visible="1" disabled>' + ic('check', 18) + 'Confirmar cita</button></div>';
 }
 
 function renderDone(appt) {
@@ -344,10 +358,17 @@ async function confirmBooking() {
   const phone = document.getElementById('c-phone').value;
   const emailInput = document.getElementById('c-email');
   const email = bookingEmail(emailInput ? emailInput.value : '');
+  const validation=contactErrors(name,phone,emailInput?.value||'');
+  if(Object.values(validation).some(Boolean)){
+    fieldFeedback(document.getElementById('c-name'),validation.name,true);
+    fieldFeedback(document.getElementById('c-phone'),validation.phone,true);
+    fieldFeedback(emailInput,validation.email,true);
+    showErr(Object.values(validation).find(Boolean));return;
+  }
   if (!name) { showErr('Escribe tu nombre para apartar la cita.'); return; }
   if (!phoneOk(phone)) { showPhoneErr('Faltan números: el WhatsApp lleva 10 dígitos.'); return; }
   showPhoneErr('');
-  if (email == null) { showErr('Revisa tu correo: tiene que verse como nombre@correo.com.'); return; }
+  if (!email) { showErr('Revisa tu correo: tiene que verse como nombre@correo.com.'); return; }
   if (data.kind === 'supabase') {
     await confirmBookingRemote(name, phone, email);
     return;
