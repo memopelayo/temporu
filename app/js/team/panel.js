@@ -1,18 +1,18 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=70516ab3c4';
+import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=a29af2e344';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
 import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
 import { applyTheme, toast } from '../dom.js?v=dee1b89adc';
 import { getGiro } from '../giros/index.js?v=3251423e05';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js?v=561b849608';
-import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=70516ab3c4';
-import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=70516ab3c4';
-import { mountServiceManager, mayViewServices } from './services-panel.js?v=70516ab3c4';
-import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=70516ab3c4';
-import { mountClientManager } from './clients-panel.js?v=70516ab3c4';
+import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=a29af2e344';
+import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=a29af2e344';
+import { mountServiceManager, mayViewServices } from './services-panel.js?v=a29af2e344';
+import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=a29af2e344';
+import { mountClientManager } from './clients-panel.js?v=a29af2e344';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=5cd7d37848';
 import { createTourHost } from '../tour.js?v=ad0a648bba';
 
@@ -138,12 +138,12 @@ export function mountAdmin(data,member,userId) {
     helpMode=true;
     root.innerHTML=frame('<div class="eyebrow">Ayuda</div><h1 class="h1">Cómo usar tu acceso</h1>'
       +tour.helpHtml()
-      +'<div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div>'
+      +'<div class="chart"><h3>Reportar un problema</h3><p class="sub">Envíanos un reporte técnico desde Temporu.</p><button type="button" class="btn outline" data-report-problem="team">Reportar un problema</button></div><div class="chart"><h3>Contacto directo</h3><p class="sub">¿Tienes dudas sobre tu agenda? Escríbenos directo.</p><div class="btn-row"><a class="btn primary" href="https://wa.me/525669281878" target="_blank" rel="noopener">'+ic('whatsapp-logo',18)+'Escribir por WhatsApp</a><a class="btn outline" href="mailto:hola@temporu.com">hola@temporu.com</a></div></div>'
       +'<div class="chart"><h3>Próximamente</h3><p class="sub">Aquí encontrarás preguntas frecuentes y guías paso a paso para aprovechar mejor tu agenda.</p></div>'
       +'<button type="button" class="btn outline" data-team-help-back>Volver a la agenda</button>');
   }
   function clear(message) { agenda=null;perms=new Set();confirmId=null;editor=null;clientPage=null;clientCursors=[];
-    root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
+    root.innerHTML=frame('<h1 class="h1">'+esc(message)+'</h1><button type="button" class="btn outline" data-team-refresh>Actualizar</button><button type="button" class="btn outline" data-report-problem="team">Reportar un problema</button><button type="button" class="btn ghost" data-team-select>Cambiar negocio</button>'+quit);}
   function render(){renderEpoch++;if(helpMode){showHelp();return;}
     if(created){
       const c=created,r=c.receipt,service=r?.service_name||c.service,staff=r?.staff_name||c.staff;
