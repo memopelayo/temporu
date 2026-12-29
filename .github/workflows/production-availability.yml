@@ -11,8 +11,11 @@ concurrency:
 jobs:
   health:
     if: github.repository == 'memopelayo/temporu' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - name: Check public read-only endpoints (no bookings or customer data)
         run: |
@@ -42,4 +45,21 @@ jobs:
           if not key: raise RuntimeError('Public backend configuration missing')
           check('https://akykvhposjgtfuferewp.supabase.co/auth/v1/settings',headers={'apikey':key.group()})
           print('Production web shell, monitor assets and public Auth availability OK.')
+          PY
+      - name: Deliver bounded technical digest to the verified master account
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token_url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=temporu-monitor-alerts'
+          req=urllib.request.Request(token_url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urllib.request.urlopen(req,timeout=15) as r:
+              token=json.load(r)['value']
+          req=urllib.request.Request('https://akykvhposjgtfuferewp.supabase.co/functions/v1/monitor-alerts',data=b'{}',headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
+          try:
+              with urllib.request.urlopen(req,timeout=30) as r:
+                  if r.status!=204: raise RuntimeError('Unexpected digest response')
+          except Exception:
+              raise RuntimeError('Technical digest dispatcher could not complete') from None
+          print('Technical digest check completed (no recipient or token logged).')
           PY
