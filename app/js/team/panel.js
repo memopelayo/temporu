@@ -1,24 +1,25 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=8b6f4949b2';
+import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=70516ab3c4';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
 import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
 import { applyTheme, toast } from '../dom.js?v=dee1b89adc';
 import { getGiro } from '../giros/index.js?v=3251423e05';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js?v=561b849608';
-import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=d42327167e';
-import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=24ee8afc28';
-import { mountServiceManager, mayViewServices } from './services-panel.js?v=5ac0022cf6';
-import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=123912c5ac';
-import { mountClientManager } from './clients-panel.js?v=941401f0b2';
+import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=70516ab3c4';
+import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=70516ab3c4';
+import { mountServiceManager, mayViewServices } from './services-panel.js?v=70516ab3c4';
+import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=70516ab3c4';
+import { mountClientManager } from './clients-panel.js?v=70516ab3c4';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=5cd7d37848';
 import { createTourHost } from '../tour.js?v=ad0a648bba';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=61406ca076';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=9e277f21ed';
+// The notification feed excludes activity by the signed-in actor on the server.
 
 const app=()=>document.getElementById('app');
 const frame=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></div>';

@@ -24,16 +24,28 @@ function eventDate(value){
   if(!Number.isFinite(date.getTime()))return '';
   return new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(date);
 }
+const actorRoles={owner:'Dueño',admin:'Administrador',administrator:'Administrador',local_admin:'Administrador de sucursal',general_manager:'Gerente general'};
+function notificationContext(row){
+  if(row.event_origin==='public')return 'Cliente · Liga pública';
+  if(row.event_origin==='internal')return [row.actor_name,actorRoles[row.actor_role]].filter(Boolean).filter((s,i,a)=>a.indexOf(s)===i).join(' · ')||'Equipo';
+  if(row.event_origin==='system')return 'Actividad de la agenda';
+  return '';
+}
+function notificationTitle(row){
+  if(row.kind==='new'&&row.event_origin==='internal')return row.appointment_source==='sincita'?'Atención sin cita registrada':'Nueva cita registrada';
+  return kinds[row.kind];
+}
 function notificationRow(row){
   const announcement=row.kind==='announcement';
   const date=/^\d{4}-\d{2}-\d{2}$/.test(row.appointment_date||'')?longDate(row.appointment_date):'';
   const timestamp=[date,time(row.start_min)].filter(Boolean).join(' · ');
   const detail=[row.client_name,row.service_name].filter(Boolean).join(' · ');
   const published=eventDate(row.event_at);
+  const context=notificationContext(row);
   return '<article class="agenda-notification-row kind-'+row.kind+(row.is_read?'':' unread')+'">'
     +'<span class="agenda-notification-icon" aria-hidden="true">'+ic(kindIcons[row.kind],20)+'</span><div class="agenda-notification-content">'
-    +(announcement?'<span class="agenda-notification-source">Temporu</span>':'')
-    +'<b>'+esc(announcement?row.title:kinds[row.kind])+'</b>'
+    +(announcement?'<span class="agenda-notification-source">Temporu</span>':context?'<span class="agenda-notification-source">'+esc(context)+'</span>':'')
+    +'<b>'+esc(announcement?row.title:notificationTitle(row))+'</b>'
     +(announcement?'<p class="agenda-notification-body">'+esc(row.body)+'</p>':(detail?'<p>'+esc(detail)+'</p>':''))
     +(!announcement&&timestamp?'<small>'+esc(timestamp)+'</small>':'')
     +(published?'<time class="agenda-notification-date">'+esc(published)+'</time>':'')

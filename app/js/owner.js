@@ -7,12 +7,12 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=7362d1e332';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=70516ab3c4';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountOwnerTeam } from './team/owner-panel.js?v=8b54a3a5dc';
+import { mountOwnerTeam } from './team/owner-panel.js?v=70516ab3c4';
 import {mountBusinessMedia} from './team/business-media.js?v=0e4ed20c92';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
@@ -32,7 +32,8 @@ import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=61406ca076';
+import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=9e277f21ed';
+// The notification feed excludes activity by the signed-in actor on the server.
 
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());

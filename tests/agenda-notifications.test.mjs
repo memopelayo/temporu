@@ -31,3 +31,13 @@ test('announcement presentation is ready without emitting synthetic notification
  assert.match(notificationButton(1),/has-unread/);
  assert.doesNotMatch(notificationButton(0),/has-unread/);
 });
+
+test('internal notices identify the other actor and walk-ins; public notices identify the origin',()=>{
+ const row={id,kind:'new',is_read:false,event_origin:'internal',actor_name:'<Hugo>',actor_role:'admin',appointment_source:'manual'};
+ const render=r=>notificationPanel({unread:1,items:[r]});
+ assert.match(render(row),/Nueva cita registrada/);
+ assert.match(render(row),/&lt;Hugo&gt; · Administrador/);
+ assert.match(render({...row,appointment_source:'sincita'}),/Atención sin cita registrada/);
+ assert.match(render({...row,event_origin:'public'}),/Cliente · Liga pública/);
+ assert.match(render({...row,event_origin:'public'}),/Nueva reservación/);
+});
