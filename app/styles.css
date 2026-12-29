@@ -1151,3 +1151,10 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .abs-slot.chosen {background:#223f33;border-color:#223f33;color:white;}
 .abs-selection-sheet .abs-sticky {flex:none;background:#f9f9f7;padding-top:9px;border-top:1px solid #dce2dc;}
 .abs-picked {font-size:13px;}
+
+/* Completed returns stay in compact, collapsed history. */
+.abs-history {border-top:1px solid #dce2dc;padding-top:12px;color:#40584a;}
+.abs-history summary {cursor:pointer;font-weight:650;font-size:14px;padding:10px 0;}
+.abs-history summary svg {vertical-align:middle;margin-right:4px;}
+.abs-history-row {display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;min-height:44px;gap:8px;background:transparent;color:#40584a;border:0;border-bottom:1px solid #e3e8e3;padding:10px 0;font:inherit;}
+.abs-history-row small {display:block;color:#617069;font-size:12px;margin-top:3px;}

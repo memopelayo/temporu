@@ -26,3 +26,13 @@ test('slots grouped and restricted to chosen branch scope, sorted by time',()=>{
  assert.deepEqual(groupAlternatives(rows,'local','local')[0].slots.map(s=>s.start_min),[540,600]);
  assert.deepEqual(groupAlternatives(rows,'local','other')[0].slots.map(s=>s.start_min),[620]);
 });
+test('released and finished incidents appear only in compact history bucket',async()=>{
+ const {absenceBuckets}=await import('../app/js/absence-management.js');
+ const resolved={...c,id:'done',released_at:'2026-12-29T19:02:00Z',items:[{finished_at:'yes'}]};
+ const waiting={...c,id:'pending',released_at:'2026-12-29T19:02:00Z',items:[{}]};
+ const active={...c,id:'active'};
+ const buckets=absenceBuckets([resolved,waiting,active],clock);
+ assert.deepEqual(buckets.history.map(x=>x.id),['done']);
+ assert.deepEqual(buckets.pending.map(x=>x.id),['pending']);
+ assert.deepEqual(buckets.active.map(x=>x.id),['active']);
+});

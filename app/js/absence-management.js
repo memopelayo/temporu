@@ -51,9 +51,12 @@ function title(title,sub,back=false){return '<div class="abs-title"><div>'+(back
 function field(label,control){return '<label class="abs-field"><span>'+text(label)+'</span>'+control+'</label>';}
 function select(name,rows,current){return '<select id="'+name+'">'+options(rows,current)+'</select>';}
 const input=(id,type,value,more='')=>'<input id="'+id+'" type="'+type+'" value="'+text(value)+'" '+more+'>';
-function status(i){return i.finished_at?pill('Finalizada','good'):pill(i.outcome==='external'&&originalUnchanged(i)?'Cita original conservada':labels[i.outcome]||'Pendiente',resolved(i)?'good':i.outcome==='response'?'hot':'wait');}
+function status(i){return i.finished_at?pill(i.outcome==='external'&&originalUnchanged(i)?'Cita original conservada':'Finalizada','good'):pill(i.outcome==='external'&&originalUnchanged(i)?'Cita original conservada':labels[i.outcome]||'Pendiente',resolved(i)?'good':i.outcome==='response'?'hot':'wait');}
 function urgency(i){if(i.finished_at||resolved(i))return '';const u=absenceUrgency(i.original);return u==='urgent'?pill('Urgente','hot'):u==='attention'?pill('Requiere atención','wait'):'';}
 function stats(c){const total=caseCount(c),done=countDone(c),remaining=total-done;return '<div class="abs-stats"><div><small>Afectadas</small><strong>'+total+'</strong></div><div><small>Finalizadas</small><strong>'+done+'</strong></div><div><small>Pendientes</small><strong'+(remaining?' class="abs-warn"':'')+'>'+remaining+'</strong></div></div><div class="abs-progress" role="progressbar" aria-label="Casos finalizados" aria-valuenow="'+done+'" aria-valuemax="'+Math.max(total,1)+'"><i style="width:'+(total?done/total*100:100)+'%"></i></div>';}
+function returnLabel(c){if(!c.released_at)return '';const t=cityClock(new Date(c.released_at));return 'Regresó '+day(t.date)+' · '+time(t.minute);}
+function historyRow(c){return '<button type="button" class="abs-history-row" data-absence-action="case" data-id="'+text(c.id)+'"><span><b>'+text(c.staff_name)+'</b><small>'+text(day(c.start_date))+' · '+text(returnLabel(c)||caseLabel(c))+'</small></span>'+ic('caret-right',18)+'</button>';}
+export function absenceBuckets(cases,clock=cityClock()){return {active:cases.filter(c=>caseGroup(c,clock)==='active'),pending:cases.filter(c=>caseGroup(c,clock)==='pending'),history:cases.filter(c=>caseGroup(c,clock)==='history')};}
 function summary(c){return '<div class="abs-group"><div class="abs-line"><div><b>'+text(c.staff_name)+'</b><small>'+text(day(c.start_date))+(c.end_date!==c.start_date?' – '+text(day(c.end_date)):'')+' · '+text(periodLabel(c))+'</small></div>'+pill(caseLabel(c),active(c)?'wait':'good')+'</div>'+stats(c)+btn('Gestionar ausencia','case','outline','data-id="'+text(c.id)+'"')+'</div>';}
 function card(i){const a=i.original,n=i.current;
 return '<article class="abs-appointment"><div class="abs-line"><small>'+text(day(a.date))+' · '+text(time(a.start_min))+'</small>'+status(i)+'</div><h3>'+text(i.client_name)+'</h3><p>'+text(a.service_name)+' · '+text(money(a.price))+'</p>'+urgency(i)+(resolved(i)&&i.outcome!=='cancelled'?'<div class="abs-result">'+ic('check-circle',18)+' '+text(n.staff_name)+' · '+text(day(n.date))+' · '+text(time(n.start_min))+'</div>':'')+'<div class="abs-contact">'+(i.accepted?ic('checks',16)+' Aceptación registrada':i.outcome==='cancelled'?(i.contacted_at?ic('checks',16)+' Cliente avisado':ic('chat-circle-text',16)+' Falta avisar al cliente'):i.outcome==='proposal'?ic('chat-circle-text',16)+' Propuesta pendiente de aceptación':'')+'</div>'+btn(i.finished_at?'Consultar detalle':'Resolver cita','item',i.finished_at?'ghost':'outline','data-id="'+text(i.id)+'"')+'</article>';}
@@ -112,7 +115,7 @@ export function openAbsenceManager({data:rawData,bid,staff,canWrite=true,onClose
   if(view==='case'&&c){
    return title(c.staff_name,'Gestión de ausencia · '+day(c.start_date),true)+stats(c)
     +'<div class="abs-case-state">'+pill(active(c)?'Disponibilidad bloqueada':caseLabel(c),active(c)?'wait':'good')+(active(c)&&canWrite?btn(ic('check-circle',18)+' Registrar regreso','release','primary'):'')+'</div>'
-    +(canWrite&&c.items.some(i=>!i.finished_at&&i.outcome==='pending')?btn('Sugerir reasignaciones','batch','outline'):'')+(c.items.length?c.items.map(card).join(''):'<div class="abs-empty">No hay citas afectadas.</div>');
+    +(c.released_at?'<p class="abs-muted">'+text(returnLabel(c))+'</p>':'')+(canWrite&&c.items.some(i=>!i.finished_at&&i.outcome==='pending')?btn('Sugerir reasignaciones','batch','outline'):'')+(c.items.length?c.items.map(card).join(''):'<div class="abs-empty">No hay citas afectadas.</div>');
   }
   if(view==='options'&&i){
    return title('Proponer alternativas',i.client_name+' · '+i.original.service_name+' · '+i.original.duration+' min',true)
@@ -154,10 +157,13 @@ export function openAbsenceManager({data:rawData,bid,staff,canWrite=true,onClose
    }else if(resolved(i))more+=mailLine(i);
    return title('Gestionar cita','',true)+itemCard(i)+'<div class="abs-actions">'+more+'</div>';
   }
+  const buckets=absenceBuckets(cases,now());
   return title('Gestión de ausencias','Disponibilidad y seguimiento de citas.')+
    (canWrite?btn(ic('plus',18)+' Registrar ausencia','new','primary',loaded&&selectableToday()?'':'disabled'):'')+
    (loaded&&canWrite&&!selectableToday()?'<p class="abs-note">Todos los profesionales tienen una ausencia incompatible con el día completo de hoy.</p>'+btn('Registrar otro periodo','new_custom','outline'):'')+
-   (!loaded?'<div class="abs-empty">Consultando ausencias…</div>':cases.length?group('Ausencias activas',cases.filter(c=>caseGroup(c,now())==='active'))+group('Gestiones pendientes',cases.filter(c=>caseGroup(c,now())==='pending'))+group('Historial',cases.filter(c=>caseGroup(c,now())==='history')):'<div class="abs-empty"><span>'+ic('calendar-x',28)+'</span><b>Sin ausencias registradas</b><p>Si un profesional falta, aquí podrás proteger su agenda y recuperar sus citas.</p></div>');
+   (!loaded?'<div class="abs-empty">Consultando ausencias…</div>':group('Ausencias activas',buckets.active)+group('Gestiones pendientes',buckets.pending)+
+    (!buckets.active.length&&!buckets.pending.length?'<div class="abs-empty"><span>'+ic('check-circle',28)+'</span><b>No hay ausencias pendientes</b><p>Todo está al día.</p></div>':'')+
+    (buckets.history.length?'<details class="abs-history"><summary>'+ic('clock-counter-clockwise',18)+' Historial de ausencias ('+buckets.history.length+')</summary><div>'+buckets.history.map(historyRow).join('')+'</div></details>':''));
  }
  function paint(){
   const step=absenceStep(view,current(),item());const html='<section class="abs-shell" data-absence-manager="'+instance+'" aria-label="Gestión de ausencias">'+progress(step)+content()+
@@ -196,7 +202,7 @@ export function openAbsenceManager({data:rawData,bid,staff,canWrite=true,onClose
   if(a==='item'){itemId=b.dataset.id;offer=null;view='item';return run(refresh);}
   if(a==='register'){remember();const d={...draft};
    return run(async()=>{await refresh();if(cases.some(x=>x.id===d.id)){caseId=d.id;view='case';return;}const p=absencePeriod(d,now());if(!available(d).some(s=>s.id===d.staff))throw Error('Este profesional ya tiene una ausencia incompatible con el periodo. Selecciona otro.');cases=await data.absenceRegister({p_bid:bid,p_staff:d.staff,p_from:p.from,p_to:p.to,p_start:p.start,p_end:p.end,p_reason:d.reason,p_id:d.id});caseId=d.id;view='case';});}
-  if(a==='release'){if(!confirm('¿El profesional ya puede atender? Se liberará su disponibilidad; las citas modificadas no volverán al horario anterior.'))return;return run(async()=>{cases=await data.absenceRelease(bid,caseId);});}
+  if(a==='release'){if(!confirm('¿El profesional ya puede atender? Se liberará su disponibilidad; las citas modificadas no volverán al horario anterior.'))return;return run(async()=>{cases=await data.absenceRelease(bid,caseId);if(current()&&caseGroup(current(),now())==='history'){view='list';caseId=null;itemId=null;}});}
   if(a==='batch'){view='batch';suggestions=[];return run(async()=>{const planned=[];for(const item of current().items.filter(i=>!i.finished_at&&i.outcome==='pending')){const day=item.original.date>=now().date?item.original.date:now().date;const choices=await data.absenceCandidates(bid,item.id,day);const option=choices.find(x=>x.rank===0&&!planned.some(y=>y.business_id===x.business_id&&y.staff_id===x.staff_id&&y.day===x.day&&y.start_min<x.start_min+x.duration&&x.start_min<y.start_min+y.duration));if(option)planned.push(option);suggestions.push({id:item.id,name:item.client_name,option,requestId:uuid()});}});}
   if(a==='batch_send'){if(!confirm('¿Enviar estas propuestas? El cliente deberá elegir y confirmar.'))return;return run(async()=>{for(const s of suggestions.filter(x=>x.option)){cases=await data.absenceOfferCreate(bid,s.id,[s.option],s.requestId);await send(current().items.find(x=>x.id===s.id));}await refresh();view='case';});}
   if(a==='options'){const original=item().original;draft={day:original.date>=now().date?original.date:now().date};requestId=uuid();selected=new Map();rows=[];scope='local';view='options';return run(find);}

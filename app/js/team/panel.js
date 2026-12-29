@@ -1,7 +1,8 @@
+// Absence return history release.
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from '../absence-management.js?v=e5e3a13ff1';
+import {openAbsenceManager} from '../absence-management.js?v=2f2fc07c52';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=294b843507';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
