@@ -18,7 +18,7 @@ test('active case remains active without affected appointments; released unresol
  assert.equal(caseGroup({...c,released_at:'yes',items:[{finished_at:'yes'}]},clock),'history');
 });
 test('progress follows actual resolution state',()=>{
- assert.equal(absenceStep('create'),1);assert.equal(absenceStep('case',c),2);assert.equal(absenceStep('options'),3);assert.equal(absenceStep('review'),4);assert.equal(absenceStep('item',c,{outcome:'proposal'}),5);assert.equal(absenceStep('item',c,{finished_at:'yes'}),6);
+ assert.equal(absenceStep('create'),1);assert.equal(absenceStep('case',{...c,items:[{}]}),2);assert.equal(absenceStep('options'),3);assert.equal(absenceStep('review'),4);assert.equal(absenceStep('item',c,{outcome:'proposal'}),0);assert.equal(absenceStep('item',c,{finished_at:'yes'}),0);
 });
 test('slots grouped and restricted to chosen branch scope, sorted by time',()=>{
  const base={staff_id:'a',staff_name:'A',business_id:'local',service_id:'service',price:200};
@@ -36,3 +36,5 @@ test('released and finished incidents appear only in compact history bucket',asy
  assert.deepEqual(buckets.pending.map(x=>x.id),['pending']);
  assert.deepEqual(buckets.active.map(x=>x.id),['active']);
 });
+
+test('automatic suggestions preserve a maximum of three diverse choices',async()=>{const {rankAbsenceChoices,MAX_ABSENCE_OPTIONS}=await import('../app/js/absence-management.js');const base={day:'2026-12-29',service_id:'s',staff_id:'a',business_id:'local',load:0};const rows=[{...base,start_min:600},{...base,start_min:630},{...base,business_id:'other',start_min:600},{...base,start_min:660}];const r=rankAbsenceChoices(rows,'local',600);assert.equal(MAX_ABSENCE_OPTIONS,3);assert.equal(r.length,3);assert.equal(r[2].business_id,'other');});

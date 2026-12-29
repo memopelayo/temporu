@@ -1,6 +1,6 @@
 // Absence return history release.
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from './absence-management.js?v=20261229e1';
+import {openAbsenceManager} from './absence-management.js?v=20261229g1';
 import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
@@ -8,18 +8,18 @@ import {
 } from './availability.js?v=1e4c457e45';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=e87d9c5048';
+import { createData } from './data/index.js?v=20261229g1';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261229f3';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261229g1';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261229f4';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261229g1';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
-import { mountOwnerTeam } from './team/owner-panel.js?v=294b843507';
+import { mountOwnerTeam } from './team/owner-panel.js?v=20261229g1';
 import {mountBusinessMedia} from './team/business-media.js?v=0e4ed20c92';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
@@ -37,7 +37,7 @@ import {
 } from './util.js?v=4eeeb7f0e3';
 import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
-import {appointmentTimeAttributes,refreshElapsedCards} from './agenda-time.js?v=20261229f1';
+import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from './agenda-time.js?v=20261229f1';
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=20261229f5';
 
 import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=f0c1b998fa';
@@ -400,6 +400,7 @@ function listSlots(d) {
 function screenDetail() {
   const a = (state.appointments || []).find((x) => x.id === ui.draft);
   if (!a){ui.screen='agenda';ui.back='agenda';return screenAgenda();}
+  const ended=appointmentTimeEnded(a.date,a.end,a.status);
   const manage = citaUrl(a.code);
   const confirmHref = a.whatsapp ? waHref(a.whatsapp, msgConfirm(state.business, a, a.serviceName, a.staffName, manage)) : '';
   return shell('<div class="pad">' + (ui.changed?'<div class="booking-success">'+ic('check',22)+' Cita actualizada</div><p class="note" role="status" id="booking-update-mail">'+esc(ui.updateMail||'')+'</p>':'') + (ui.created?'<div class="booking-success">'+ic('check',22)+' Cita generada</div><p class="note" id="booking-email-status" role="status">'+esc(ui.mailResult)+'</p>':'') + '<div class="eyebrow">Cita ' + esc(appointmentReference(a)||'') + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
@@ -408,13 +409,14 @@ function screenDetail() {
     + '<div class="r"><span class="k">Hora</span><span class="v" data-testid="detail-end" data-start="' + a.start + '" data-end="' + a.end + '" data-duration="' + a.durationMin + '">' + t12(a.start) + ' a ' + t12(a.end) + '</span></div>'
     + '<div class="r"><span class="k">' + esc(v().staffOne) + '</span><span class="v">' + esc(a.staffName) + '</span></div>'
     + '<div class="r"><span class="k"><i>WhatsApp</i></span><span class="v">' + (a.whatsapp ? '+52 ' + esc(phonePretty(a.whatsapp)) : 'Sin número') + '</span></div>'
-    + '<div class="r"><span class="k">Estado</span><span class="v">' + (a.status === 'cancelada' ? 'Cancelada' : 'Confirmada') + (a.source === 'sincita' ? ' · sin cita' : '') + '</span></div>'
+    + '<div class="r"><span class="k">Estado</span><span class="v">' + (a.status === 'cancelada' ? 'Cancelada' : ended ? 'Horario transcurrido' : 'Confirmada') + (a.source === 'sincita' ? ' · sin cita' : '') + '</span></div>'
     + '</div></div>'
     + (a.notes ? '<p class="note">' + esc(a.notes) + '</p>' : '')
     + '<div class="btn-row" data-tour="appt-actions">'
-    + (confirmHref && a.status !== 'cancelada' ? '<a class="btn primary" data-tour="wa-confirm" data-testid="wa-confirm" href="' + esc(confirmHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Mandar confirmación</a>' : '')
-    + (a.status !== 'cancelada' ? '<button type="button" class="btn outline" data-edit="' + a.id + '" data-testid="edit-appt"' + (ro() ? ' disabled' : '') + '>' + ic('arrows-clockwise', 18) + 'Cambiar horario</button>' : '')
-    + (a.status !== 'cancelada' ? '<button type="button" class="btn danger" data-ask-cancel="' + a.id + '" data-testid="cancel-appt"' + (ro() ? ' disabled' : '') + '>' + ic('x-circle', 18) + esc(v().cancelAppointment) + '</button>' : '')
+    + (confirmHref && a.status !== 'cancelada' && !ended ? '<a class="btn primary" data-tour="wa-confirm" data-testid="wa-confirm" href="' + esc(confirmHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Mandar confirmación</a>' : '')
+    + (a.status !== 'cancelada' && !ended ? '<button type="button" class="btn outline" data-edit="' + a.id + '" data-testid="edit-appt"' + (ro() ? ' disabled' : '') + '>' + ic('arrows-clockwise', 18) + 'Cambiar horario</button>' : '')
+    + (a.status !== 'cancelada' && !ended ? '<button type="button" class="btn danger" data-ask-cancel="' + a.id + '" data-testid="cancel-appt"' + (ro() ? ' disabled' : '') + '>' + ic('x-circle', 18) + esc(v().cancelAppointment) + '</button>' : '')
+    + (ended&&!ro()?'<button type="button" class="btn primary" data-rebook="'+a.id+'">'+ic('calendar',18)+' Agendar otra cita</button>':'')
     + (ui.created||ui.changed?'<button type="button" class="btn primary" data-close-created>Cerrar</button>':'') + '</div></div>', { sub: 'Detalle', tab: 'agenda' });
 }
 
@@ -776,14 +778,14 @@ function render() {
   if (tourHost) tourHost.refresh();
 }
 
-function openNew() {
+function openNew(previous=null) {
   ui.created=false;
   if (!writeOk()) return;
   const svc = activeServices(state)[0];
   const staff = activeStaff(state)[0];
   if (!svc || !staff) { toast('Primero agrega un servicio y una persona en Ajustes.'); return; }
   ui.draft = {
-    id: null, clientId: '', clientName: '', clientEmail: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
+    id: null, clientId: previous?.clientId||'', clientName: previous?.clientName||'', clientEmail: previous?.clientEmail||'', whatsapp: previous?.whatsapp||'', serviceId: svc.id, staffId: staff.id,
     date: ui.date < todayISO() ? todayISO() : ui.date, start: '', notes: '', durationMin: svc.durationMin, price: svc.price, serviceName: svc.name,
   };
   ui.back = 'agenda';
@@ -794,7 +796,7 @@ function openEdit(id) {
   ui.created=false;ui.changed=false;
   if (!writeOk()) return;
   const a = state.appointments.find((x) => x.id === id);
-  if (!a) return;
+  if (!a || appointmentTimeEnded(a.date,a.end,a.status)) return;
   ui.draft = {
     id: a.id, source:a.source, originalPhone:a.whatsapp, originalEmail:a.clientEmail||'', clientId: a.clientId, clientName: a.clientName, clientEmail: a.clientEmail || '', whatsapp: a.whatsapp, serviceId: a.serviceId,
     staffId: a.staffId, date: a.date, start: a.start, notes: a.notes || '', durationMin: a.durationMin, price: a.price, serviceName: a.serviceName,
@@ -1049,8 +1051,10 @@ document.getElementById('app').addEventListener('click', (e) => {
   if(t.hasAttribute('data-book-client')){selectBookingClient(t.dataset.bookClient);return;}
   if(t.hasAttribute('data-close-created')){ui.created=false;ui.changed=false;ui.date=todayISO();ui.back='agenda';go('agenda');return;}
   if (t.hasAttribute('data-save-appt')) { saveAppt(); return; }
+  if (t.dataset.rebook) {const previous=state.appointments.find(x=>x.id===t.dataset.rebook);if(previous)openNew(previous);return;}
   if (t.dataset.edit) { openEdit(t.dataset.edit); return; }
   if (t.dataset.askCancel) {
+    const ap=state.appointments.find(x=>x.id===t.dataset.askCancel);if(!ap||appointmentTimeEnded(ap.date,ap.end,ap.status))return;
     if (!writeOk()) return;
     openSheet('<h3>¿Cancelar esta cita?</h3><p>El horario queda libre para alguien más. La cita sigue visible, marcada como cancelada.</p><div class="btn-row"><button type="button" class="btn danger" data-cancel-yes="' + t.dataset.askCancel + '" data-testid="confirm-cancel">Sí, cancelar</button><button type="button" class="btn outline" data-sheet-no>No, dejarla</button></div>');
     return;

@@ -37,23 +37,25 @@ export function renderAppointmentUpdate(kind,p,origin){
  const lead=proposal?'Por un imprevisto, necesitamos cambiar tu cita. Lamentamos las molestias.':cancelled?'Tu reservación quedó cancelada.':'Tu modificación quedó confirmada.';
  const hello=String(p.client_name||'').trim().split(/\s+/)[0];
  const kicker=proposal?'Propuesta de cambio':cancelled?'Cita cancelada':'Cambio confirmado';
- const action=proposal?'Consultar opciones vigentes':'Consultar mi reservación';
+ const action=proposal?'Elegir nuevo horario':'Consultar mi reservación';
  const disclaimer=proposal?'Los horarios no están apartados. Temporu verifica la disponibilidad al confirmar.':'Si necesitas ayuda con tu reservación, comunícate con el negocio.';
  const subject=title+' · '+p.business_name;
  const reference=String(p.reference||'');
  let details=plain(p),inner=headerBlock({logoSrc:asset(base,'logo-temporu-email.png'),mascotSrc:asset(base,'mascota-avisos-email.png'),mascotAlt:'Mascota de Temporu',kicker,title,lead:'Hola'+(hello?', '+esc(hello):'')+'. '+esc(lead),base});
+ if(proposal)inner=inner.replace('width="88" height="90"','width="60" height="61"').replace('width:88px;','width:60px;');
  if(kind==='change'&&p.before){
    inner+=row(previousCard(p.before,p)+'<p aria-hidden="true" style="text-align:center;margin:8px 0 0;font-family:'+FONT+';font-size:22px;line-height:1.2;color:'+BRASS+';">↓</p>');
    details='Anterior: '+plain(p.before)+'\nActual: '+details;
  }
- inner+=row(detailCard(proposal?'Tu cita original':cancelled?'Datos de la cita cancelada':'Tu nueva cita',p,!cancelled),kind==='change'&&p.before?'10px 28px 0':undefined);
+ if(proposal){inner+=row(tintCard(heading('Tu cita original')+'<p style="margin:6px 0;font-size:15px;color:'+FOREST+';">'+esc(p.service_name)+' · '+esc(money(p.price))+'</p><p style="margin:4px 0;font-size:13px;color:'+MUTED+';">'+esc(cap(date(p.date)))+' · '+esc(when(p))+'<br>'+esc(p.staff_name)+' · '+esc(p.business_name)+'</p>',false),'10px 28px 0');}else inner+=row(detailCard(cancelled?'Datos de la cita cancelada':'Tu nueva cita',p,!cancelled),kind==='change'&&p.before?'10px 28px 0':undefined);
  if(proposal){
-   const options=p.options||[];
-   inner+=row(heading('Alternativas ofrecidas')+options.map((x,i)=>'<div style="margin:0 0 10px;">'+detailCard('Opción '+(i+1),x,false)+'</div>').join(''));
+   const options=[...(p.options||[])].sort((a,b)=>(a.day||a.date).localeCompare(b.day||b.date)||a.start_min-b.start_min);
+   inner+=row(heading('Horarios propuestos')+options.map(x=>'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid '+BORDER+';border-radius:12px;margin:0 0 8px"><tr><td width="26" valign="top" style="padding:12px 0 12px 12px">'+icon(base,'calendar','')+'</td><td style="padding:10px 12px;font-family:'+FONT+';font-size:14px;color:'+FOREST+'"><span style="font-size:12px;color:'+MUTED+'">'+esc(cap(date(x.day||x.date)))+'</span><br><b>'+esc(when({...x,end_min:x.end_min??(x.duration!=null?x.start_min+x.duration:undefined)}))+'</b><br>'+esc(x.staff_name)+' · '+esc(x.business_name)+' · '+esc(money(x.price))+'</td></tr></table>').join('')+'<p style="font-size:13px;color:'+MUTED+';margin:8px 0">Si ninguna opción te conviene, busca otro horario desde el enlace.</p>','12px 28px 0');
    details+='\nAlternativas:\n'+options.map(plain).join('\n');
  }
+ if(proposal)inner+=row(button(url,action,false),'12px 28px 0');
  if(reference)inner+=row('<p style="margin:0;text-align:center;font-family:'+FONT+';font-size:11px;letter-spacing:.12em;color:'+MUTED+';text-transform:uppercase;">Referencia de cita</p><p style="margin:4px 0 0;text-align:center;font-family:'+FONT+';font-size:24px;letter-spacing:.15em;font-weight:600;color:'+FOREST+';">'+esc(reference)+'</p>','16px 28px 0');
- inner+=row(button(url,action,false))+rule(base)+row(noteBox(esc(disclaimer),icon(base,'shield','')),'16px 28px 26px');
+ inner+=(proposal?'':row(button(url,action,false)))+rule(base)+row(noteBox(esc(disclaimer),icon(base,'shield','')),'16px 28px 26px');
  const html=wrapEmail({subject,preheader:kicker+' · '+p.business_name,inner});
  return {subject,html,text:[title,'Hola, '+p.client_name+'.',lead,details,'Referencia: '+reference,action+': '+url,disclaimer].join('\n\n')};
 }

@@ -445,6 +445,8 @@ export function createSupabaseAdapter(config) {
     absenceLatestToken:token=>proRpc('absence_latest_token',{p_token:token}),
     absencePublicOffer:token=>proRpc('absence_public_offer',{p_token:token}),
     absenceAccept:(token,id)=>proRpc('absence_accept',{p_token:token,p_option:id}),
+    absenceOtherCandidates:(token,day)=>proRpc('absence_other_candidates',{p_token:token,p_day:day}),
+    absenceAcceptOther:(token,r)=>proRpc('absence_accept_other',{p_token:token,p_business:r.business_id,p_staff:r.staff_id,p_service:r.service_id,p_day:r.day,p_start:r.start_min,p_price:r.price}),
     absenceRequestOther:token=>proRpc('absence_request_other',{p_token:token}),
     proCommercialPreview: brand => proRpc('pro_commercial_preview',{p_brand:brand}),
     proCommercialApprove: (brand,fingerprint,accept) => proRpc('pro_commercial_approve',{p_brand:brand,p_fingerprint:fingerprint,p_accept:accept}),

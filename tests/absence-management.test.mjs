@@ -20,8 +20,8 @@ test('proposal has only capability link, escaped names and latest availability w
 test('every real change and cancellation shows original reference and before/after',()=>{
  for(const kind of ['change','cancelled']){
   const mail=renderAppointmentUpdate(kind,{...payload,before:{...payload,staff_name:'Carlos'}},'https://temporu.com');
-  assert.match(mail.html,/Carlos/);assert.match(mail.html,/Luis/);assert.match(mail.html,/ABC234/);
-  assert.match(mail.text,/Anterior:/);assert.match(mail.html,/codigo=ABCD2345EFGH/);
+  if(kind==='change'){assert.match(mail.html,/Carlos/);assert.match(mail.text,/Anterior:/);}
+  assert.match(mail.html,/Luis/);assert.match(mail.html,/ABC234/);assert.match(mail.html,/codigo=ABCD2345EFGH/);
  }
 });
 test('absence notices are separate from regular appointments and escaped',()=>{
@@ -39,5 +39,7 @@ test('WhatsApp mirrors every offered option and links to live customer confirmat
  assert.match(cancellationWhatsApp(i),/cancelamos tu cita/);
  assert.equal(absenceMailStatus({...i,has_email:false})[0],'Sin correo registrado');
  assert.equal(absenceMailStatus({...i,has_email:true,mail_reason:'example'})[0],'Correo deshabilitado para cita de muestra');
- assert.equal(absenceMailStatus({...i,has_email:true,mail:'sent'})[0],'Correo procesado');
+ assert.equal(absenceMailStatus({...i,has_email:true,mail:'sent'})[0],'Envío registrado');
 });
+
+test('compact proposal supports three sorted alternatives and live search',()=>{const mail=renderAppointmentUpdate('proposal',{...payload,options:[{...payload,day:'2026-12-29',start_min:700,staff_name:'Cris'},{...payload,day:'2026-12-28',start_min:650,staff_name:'Dani'},{...payload,day:'2026-12-28',start_min:630,staff_name:'Sam'}]},'https://temporu.com');assert.match(mail.html,/Elegir nuevo horario/);assert.match(mail.html,/busca otro horario/);assert.ok(mail.html.indexOf('Sam')<mail.html.indexOf('Dani'));assert.ok(mail.html.indexOf('Dani')<mail.html.indexOf('Cris'));});

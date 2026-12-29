@@ -2,23 +2,23 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from '../absence-management.js?v=20261229e1';
-import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=294b843507';
+import {openAbsenceManager} from '../absence-management.js?v=20261229g1';
+import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=20261229g1';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
 import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
 import { applyTheme, toast } from '../dom.js?v=dee1b89adc';
 import { getGiro } from '../giros/index.js?v=3251423e05';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js?v=561b849608';
-import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=294b843507';
-import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=294b843507';
-import { mountServiceManager, mayViewServices } from './services-panel.js?v=294b843507';
-import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=294b843507';
-import { mountClientManager } from './clients-panel.js?v=294b843507';
+import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=20261229g1';
+import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=20261229g1';
+import { mountServiceManager, mayViewServices } from './services-panel.js?v=20261229g1';
+import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=20261229g1';
+import { mountClientManager } from './clients-panel.js?v=20261229g1';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=6b97ab7283';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
-import {appointmentTimeAttributes,refreshElapsedCards} from '../agenda-time.js?v=20261229f1';
+import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from '../agenda-time.js?v=20261229f1';
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=20261229f5';
 
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=f0c1b998fa';
@@ -84,14 +84,14 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
   const rows=[];
   for(const a of agenda.appointments) {
     if(filter!=='all'&&a.staff_id!==filter)continue;
-    const ca=a.status==='cancelada';
+    const ca=a.status==='cancelada',ended=appointmentTimeEnded(a.date||date,a.end_min,a.status);
     let action='';
-    if(mayCancel(perms,agenda,a)){
+    if(!ended&&mayCancel(perms,agenda,a)){
       action=confirmId===a.id
         ? '<div class="btn-row"><button type="button" class="btn danger sm" data-team-cancel="'+esc(a.id)+'">Confirmar cancelación</button><button type="button" class="btn outline sm" data-team-back>Volver</button></div>'
         : '<button class="btn ghost sm" type="button" data-team-confirm="'+esc(a.id)+'">Cancelar cita</button>';
     }
-    if(confirmId!==a.id&&mayReschedule(perms,agenda,a))action+='<button class="btn ghost sm" type="button" data-team-move="'+esc(a.id)+'">Cambiar horario</button>';
+    if(!ended&&confirmId!==a.id&&mayReschedule(perms,agenda,a))action+='<button class="btn ghost sm" type="button" data-team-move="'+esc(a.id)+'">Cambiar horario</button>';
     const html='<div class="ap"><div class="tm">'+clock(a.start_min)+'</div><div class="ln"></div><div class="card'+(ca?' cancel':'')+'"'+appointmentTimeAttributes(a.date||date,a.end_min,a.status)+' style="border-left-color:'+color(a.staff_id)+'"><div><div class="c">'+esc(a.client_name)+'</div>'
       +(ca?'<span class="pill bad">Cancelada</span>':'')+(a.example?'<span class="pill">Ejemplo</span>':'')
       +'<div class="s">'+esc(a.service_name)+' · '+clock(a.start_min)+' a '+clock(a.end_min)+'</div>'+action+'</div><div class="who">'+roleAvatar('professional',giro.id,32)+esc(firstName(a.staff_name||staffName(a.staff_id)))+'</div></div></div>';

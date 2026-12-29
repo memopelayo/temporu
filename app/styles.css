@@ -1129,7 +1129,7 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 /* Absence management: one scrollable surface, six-stage indicator, compact alternatives. */
 .abs-steps {display:grid;gap:8px;color:#40584a;font-size:12px;}
 .abs-steps>div:first-child {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
-.abs-step-bars {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;}
+.abs-step-bars {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;}
 .abs-step-bars i {height:4px;border-radius:3px;background:#dce2dc;}
 .abs-step-bars i.filled {background:#274636;}
 .abs-case-state {display:grid;justify-items:start;gap:10px;}
@@ -1171,3 +1171,14 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .ap:has(>.card[data-agenda-ended="true"]) .ln:after { border-color:#aeb5aa; }
 .witem[data-agenda-ended="true"] { background:#f2f0eb; color:#505b53; }
 .witem[data-agenda-ended="true"] span { color:#5c645e; }
+
+/* Absence QA: fixed header/footer, no horizontal sheet overflow. */
+.absence-sheet,.abs-shell,.abs-selection-body,.abs-slot-group,.abs-field,.abs-scope{box-sizing:border-box;max-width:100%;min-width:0;overflow-x:hidden;}
+.abs-selection-sheet .abs-shell{width:100%;flex:1;min-height:0;}
+.abs-selection-body{display:flex;flex-direction:column;flex:1 1 auto;width:100%;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;}
+.abs-selection-sheet .abs-title,.abs-selection-sheet .abs-steps,.abs-selection-sheet .abs-sticky{flex:none;}
+.abs-field input[type=date]{display:block;min-inline-size:0;max-inline-size:100%;width:100%;box-sizing:border-box;-webkit-appearance:none;}
+.abs-title>div>.btn{display:flex;justify-content:flex-start;width:auto;margin-left:0;text-align:left;}
+.abs-scope{grid-template-columns:repeat(2,minmax(0,1fr));}
+.abs-secondary .btn{min-width:0;flex:1 1 132px;}
+.abs-slot{min-width:0;overflow-wrap:anywhere;}
