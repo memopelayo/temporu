@@ -152,12 +152,12 @@ function topbar() {
 function nav(active) {
   const items = [['agenda', 'calendar-dots', 'Agenda']];
   if (mod('resumen')) items.push(['resumen', 'chart-bar', 'Estadísticas']);
-  if (mod('recordatorios') || mod('yaTeToca')) items.push(['avisos', 'bell', 'Avisos']);
+  if (mod('recordatorios') || mod('yaTeToca')) items.push(['avisos', 'inbox', 'Avisos']);
   if (mod('clientes')) items.push(['clientes', 'users', v().clientMany]);
   items.push(['negocio', 'storefront', 'Mi negocio']);
   return '<nav class="ownernav" style="grid-template-columns:repeat(' + items.length + ',1fr)" data-testid="owner-nav">'
     + items.map((it) => '<button type="button" data-nav="' + it[0] + '" data-testid="nav-' + it[0] + '" class="' + (active === it[0] || (active === 'ajustes' && it[0] === 'negocio') ? 'on' : '') + '">'
-      + ic(it[1], 22) + '<span>' + esc(it[2]) + '</span></button>').join('') + '</nav>';
+      + (it[1]==='inbox'?'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l3-9h12l3 9v7H3zM3 13h5l2 3h4l2-3h5"/></svg>':ic(it[1], 22)) + '<span>' + esc(it[2]) + '</span></button>').join('') + '</nav>';
 }
 
 function shell(inner, opts) {
@@ -1325,3 +1325,4 @@ function bindAgendaRefresh() {
 }
 
 main().catch(()=>showBlocked('No se pudo abrir Temporu. Recarga la página para volver a intentar.'));
+
