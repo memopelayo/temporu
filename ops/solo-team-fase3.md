@@ -15,3 +15,11 @@ Incluye las pantallas compartidas de reserva interna (dueño y administrador), S
 - Publicar Edge Function appointment-updates y probar con destinatarios de prueba autorizados. Requiere APPOINTMENT_UPDATES_ENABLED=true además del permiso de envío CITA_EMAIL_ENABLED y credenciales existentes. Revisar ops/appointment-updates-dispatch.sql antes de cualquier ejecución; necesita secreto Vault y Edge coincidentes, y crea únicamente el cron dedicado. Los estados de entrega incierta no se reenvían automáticamente.
 - Verificar correo real de propuesta, aceptación, cambio y cancelación, mensaje WhatsApp manual y registro de respuesta del cliente, sin tocar los datos de QA PRO. No considerar comprobada la entrega por pruebas simuladas.
 - No fusionar ni publicar sin aprobación. No tocar OTP, reset, respaldos ni dashboard PRO.
+
+## Reanudación — 29 dic 2026
+
+- Preservar el hotfix público de main `defa44789b8ab06d909971396093c03dc06f01cd`, incluyendo validación reactiva y al confirmar, estados del botón y CSS específico.
+- Contacto en nueva cita manual: nombre y WhatsApp de 10 dígitos obligatorios; correo opcional, válido si se informa. En reserva pública los tres son obligatorios. En Sin cita los tres son opcionales y se validan cuando se informan.
+- El correo es opcional también en el RPC de administración y trigger de la candidata; la validación de correo obligatorio se limita a reservas web. Las citas históricas sin contacto no deben bloquear cambios no relacionados.
+- El buscador y comprobante de administrador utilizan RPCs restringidos por permisos; Solo y dueño Team usan su flujo local. La campana y recarga se conservan.
+- Pendiente ejecutar migraciones coordinadas en una base aislada, verificar visualmente los roles en Safari y recibir un correo real de prueba. No activar por separado frontend/RPCs incompatibles ni publicar sin aprobación.

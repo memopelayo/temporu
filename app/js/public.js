@@ -1,5 +1,5 @@
 import {mountAbsenceOffer} from './absence-management.js?v=df27637a61';
-import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=9161bdb5a6';
+import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
@@ -34,7 +34,7 @@ let appointmentBusy = false;
 async function appointmentAction(button, task) {
   if (appointmentBusy) return;
   appointmentBusy = true;
-  const finish=pendingButton(button,button.hasAttribute('data-confirm')?'Confirmando cita…':button.hasAttribute('data-cancel-yes')?'Cancelando cita…':'Guardando cambio…');
+  const finish=button.hasAttribute('data-confirm')?pendingButton(button,'Confirmando cita…'):pendingButton(button,button.hasAttribute('data-cancel-yes')?'Cancelando cita…':'Guardando cambio…');
   try { await task(); }
   catch (err) { toast(esc(err.message || 'No se confirmó el cambio. Revisa antes de repetir.')); }
   finally {
@@ -234,6 +234,7 @@ function updatePublicValidation(){
  if(!appointmentBusy)button.disabled=Object.values(err).some(Boolean);
 }
 document.getElementById('app').addEventListener('input',updatePublicValidation);
+document.getElementById('app').addEventListener('change',updatePublicValidation);
 document.getElementById('app').addEventListener('focusout',e=>{if(['c-name','c-phone','c-email'].includes(e.target.id)){e.target.dataset.touched='1';updatePublicValidation();}});
 function renderDatos() {
   const dur = durationFor(state, book.serviceId, 45);
@@ -350,6 +351,13 @@ async function confirmBooking() {
   const phone = document.getElementById('c-phone').value;
   const emailInput = document.getElementById('c-email');
   const email = bookingEmail(emailInput ? emailInput.value : '');
+  const validation=contactErrors(name,phone,emailInput?.value||'');
+  if(Object.values(validation).some(Boolean)){
+    fieldFeedback(document.getElementById('c-name'),validation.name,true);
+    fieldFeedback(document.getElementById('c-phone'),validation.phone,true);
+    fieldFeedback(emailInput,validation.email,true);
+    showErr(Object.values(validation).find(Boolean));return;
+  }
   if (!name) { showErr('Escribe tu nombre para apartar la cita.'); return; }
   if (!phoneOk(phone)) { showPhoneErr('Faltan números: el WhatsApp lleva 10 dígitos.'); return; }
   showPhoneErr('');

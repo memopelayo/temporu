@@ -2,7 +2,7 @@ import {esc,hhmm,t12,longDate,money} from './util.js?v=4eeeb7f0e3';
 import {ic} from './icons.js?v=9435651878';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {waHref} from './messages.js?v=5d6d731a5f';
-import {cityClock} from './team/agenda-editor.js?v=30ad8ede70';
+import {cityClock} from './team/agenda-editor.js?v=5cd7d37848';
 
 const text=(v)=>esc(String(v??''));
 const time=(m)=>t12(hhmm(Number(m)));

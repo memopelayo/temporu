@@ -1,5 +1,5 @@
 import {openAbsenceManager} from './absence-management.js?v=df27637a61';
-import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=9161bdb5a6';
+import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=11045699ca';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree,
@@ -8,7 +8,7 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=cca80c23fa';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=c08550c0aa';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -293,15 +293,19 @@ function readForm() {
   d.notes = document.getElementById('c-notes').value;
 }
 
+function ownerContactErrors(d, name, phone, email, walk=false){
+  const source=walk?'sincita':d?.source||'local';
+  return contactErrors(name,phone,email,{optional:source==='sincita',emailOptional:source!=='linea'||!!d?.id&&!d?.originalEmail,existingPhone:!!d?.id&&!d?.originalPhone});
+}
 function updateBookingForm(show=false){
   const form=ui?.screen==='form',walk=ui?.screen==='sincita';
   if(!form&&!walk)return;
   const prefix=form?'c-':'wi-',n=document.getElementById(prefix+'name'),p=document.getElementById(prefix+'phone'),e=document.getElementById(prefix+'email');
   if(!n||!p||!e)return;
-  const errs=contactErrors(n.value,p.value,e.value,{optional:walk||!!ui.draft?.id});
+  const errs=ownerContactErrors(ui.draft,n.value,p.value,e.value,walk);
   for(const [key,input] of [['name',n],['phone',p],['email',e]])fieldFeedback(input,errs[key],show);
   const button=document.querySelector(form?'[data-save-appt]':'[data-save-walk]');
-  if(button&&!saving)button.disabled=!!(reloadRequired||ro()||Object.values(errs).some(Boolean)||(form?(!ui.draft.start||!n.value.trim()):!nextWalkin(state,ui.walk.staffId,durationFor(state,ui.walk.serviceId,45))));
+  if(button&&!saving)button.disabled=!!(reloadRequired||ro()||Object.values(errs).some(Boolean)||(form?(!ui.draft.start):!nextWalkin(state,ui.walk.staffId,durationFor(state,ui.walk.serviceId,45))));
 }
 function updateClientSearch(){
  const q=document.getElementById('c-search'),list=document.getElementById('c-results');if(!q||!list)return;
@@ -349,7 +353,7 @@ function screenForm() {
     + '<div class="form"><div class="f"><label for="c-search">Buscar cliente</label><div class="inp"><input id="c-search" autocomplete="off" placeholder="Nombre o teléfono"></div><div id="c-results" class="list"></div><button type="button" class="btn outline sm" data-book-client="">Registrar nuevo cliente</button></div>'
     + '<div class="f2"><div class="f"><label for="c-name">Nombre</label><div class="inp"><input id="c-name" data-testid="appt-name" value="' + esc(d.clientName) + '" placeholder="Nombre"></div></div>'
     + '<div class="f"><label for="c-phone"><i>WhatsApp</i></label><div class="inp"><input id="c-phone" data-testid="appt-phone" inputmode="numeric" value="' + esc(d.whatsapp) + '" placeholder="10 dígitos"></div></div></div>'
-    + '<div class="f"><label for="c-email">Correo electrónico</label><div class="inp"><input id="c-email" type="email" autocomplete="email" value="' + esc(d.clientEmail || '') + '" placeholder="nombre@correo.com"></div></div>'
+    + '<div class="f"><label for="c-email">Correo electrónico'+(d.source==='linea'&&d.originalEmail?'':' (opcional)')+'</label><div class="inp"><input id="c-email" type="email" autocomplete="email" value="' + esc(d.clientEmail || '') + '" placeholder="nombre@correo.com"></div></div>'
     + '<div class="f"><label for="c-notes">Notas</label><div class="inp"><input id="c-notes" value="' + esc(d.notes || '') + '" placeholder="Opcional"></div></div></div>'
     + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
     + '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="chips">' + staffBtns + '</div>'
@@ -415,7 +419,7 @@ function screenWalk() {
     + '<div class="sec"><h3>¿Quién atiende?</h3></div><div class="staffs">' + staffBtns + '</div>'
     + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
     + preview
-    + '<div class="form"><div class="f"><label for="wi-name">Nombre</label><div class="inp"><input id="wi-name" data-testid="walkin-name" value="' + esc(w.name) + '" placeholder="Nombre"></div></div>'
+    + '<div class="form"><div class="f"><label for="wi-name">Nombre (opcional)</label><div class="inp"><input id="wi-name" data-testid="walkin-name" value="' + esc(w.name) + '" placeholder="Nombre"></div></div>'
     + '<div class="f"><label for="wi-phone"><i>WhatsApp</i> (opcional)</label><div class="inp"><span class="pre">+52</span><input id="wi-phone" data-testid="walkin-phone" inputmode="numeric" value="' + esc(w.phone) + '" placeholder="222 000 0000"></div></div><div class="f"><label for="wi-email">Correo (opcional)</label><div class="inp"><input type="email" id="wi-email" value="' + esc(w.email||'') + '" placeholder="nombre@correo.com"></div></div></div>'
     + '<p class="err" id="err" hidden></p></div>', { sub: v().walkInTitle, action, tab: 'agenda' });
 }
@@ -747,7 +751,7 @@ function openNew() {
   const staff = activeStaff(state)[0];
   if (!svc || !staff) { toast('Primero agrega un servicio y una persona en Ajustes.'); return; }
   ui.draft = {
-    id: null, clientId: '', clientName: '', clientEmail: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
+    id: null, source:'local', clientId: '', clientName: '', clientEmail: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
     date: ui.date < todayISO() ? todayISO() : ui.date, start: '', notes: '', durationMin: svc.durationMin, price: svc.price, serviceName: svc.name,
   };
   ui.back = 'agenda';
@@ -760,7 +764,7 @@ function openEdit(id) {
   const a = state.appointments.find((x) => x.id === id);
   if (!a) return;
   ui.draft = {
-    id: a.id, clientId: a.clientId, clientName: a.clientName, clientEmail: a.clientEmail || '', whatsapp: a.whatsapp, serviceId: a.serviceId,
+    id: a.id, source:a.source, originalEmail:a.clientEmail||'', originalPhone:a.whatsapp||'', clientId: a.clientId, clientName: a.clientName, clientEmail: a.clientEmail || '', whatsapp: a.whatsapp, serviceId: a.serviceId,
     staffId: a.staffId, date: a.date, start: a.start, notes: a.notes || '', durationMin: a.durationMin, price: a.price, serviceName: a.serviceName,
   };
   ui.back = 'detail';
@@ -772,10 +776,10 @@ async function saveAppt() {
   if (!writeOk()) return;
   readForm();
   const d = ui.draft;
-  if (!d.clientName.trim()) { showErr('Escribe el nombre.'); return; }
-  if ((!d.id || d.whatsapp) && !phoneOk(d.whatsapp)) { showErr('El WhatsApp debe tener 10 dígitos.'); return; }
+  const errors=ownerContactErrors(d,d.clientName,d.whatsapp,d.clientEmail);
+  if(Object.values(errors).some(Boolean)){updateBookingForm(true);showErr(Object.values(errors).find(Boolean));return;}
+  if(d.source==='sincita'&&!d.clientName.trim())d.clientName='Cliente sin cita';
   const email=String(d.clientEmail||'').trim().toLowerCase();
-  if ((!d.id || email) && (email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { showErr('Ingresa un correo electrónico válido.'); return; }
   if (!d.start) { showErr('Elige una hora de inicio.'); return; }
   const dur = durationFor(state, d.serviceId, d.durationMin);
   const staffId = assignStaff(state, d.staffId, d.date, d.start, dur, d.id);
@@ -848,7 +852,8 @@ async function saveWalk() {
   w.name = document.getElementById('wi-name').value;
   w.phone = document.getElementById('wi-phone').value;
   w.email = document.getElementById('wi-email')?.value || '';
-  if (w.phone && !phoneOk(w.phone)) { showErr('El WhatsApp lleva 10 dígitos.'); return; }
+  const errors=ownerContactErrors(null,w.name,w.phone,w.email,true);
+  if(Object.values(errors).some(Boolean)){updateBookingForm(true);showErr(Object.values(errors).find(Boolean));return;}
   const email=String(w.email||'').trim().toLowerCase();
   if (email && (email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { showErr('Revisa el correo.'); return; }
   w.name=w.name.trim()||'Cliente sin cita';

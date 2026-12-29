@@ -132,7 +132,8 @@ test('existing client is selected by ID, not duplicate name or phone; no private
  assert.equal(payload.clientId,id(9));assert.equal(payload.name,null);assert.equal(payload.phone,null);
  assert.equal(validateEditor({...d,source:'sincita',clientHasPhone:false},a(),all,now).source,'sincita');
  assert.throws(()=>validateEditor({...d,clientHasPhone:false},a(),all,now));
- assert.throws(()=>validateEditor({...d,email:''},a(),all,now));
+ assert.equal(validateEditor({...d,email:''},a(),all,now).email,null);
+ assert.throws(()=>validateEditor({...d,email:'bad'},a(),all,now));
  assert.throws(()=>validateEditor(d,a(),manage,now));
  assert.throws(()=>clientPageProjection([{id:'invalid',name:'x',whatsapp:''}]));
 });
@@ -193,4 +194,15 @@ test('confirmed Team booking renders receipt, sends once by saved capability, an
   assert.equal(writes.length,1);assert.deepEqual(sent,['ABCDEF234567']);assert.match(root.innerHTML,/Cita generada/);assert.match(root.innerHTML,/ABC123/);assert.match(root.innerHTML,/Confirmación enviada por correo/);
   await click('data-team-created-close');await flush();assert.match(root.innerHTML,/data-team-new/);
  }finally{globalThis.document=oldDoc;}
+});
+test('contact rules for new local and anonymous walk-in bookings',()=>{
+ const draft={...newEditor(a(),date,'local',id(8)),name:'Persona',phone:'1234567890',startMin:'565'};
+ assert.equal(validateEditor(draft,a(),all,now).email,null);
+ assert.throws(()=>validateEditor({...draft,phone:''},a(),all,now));
+ assert.throws(()=>validateEditor({...draft,name:''},a(),all,now));
+ assert.throws(()=>validateEditor({...draft,email:'invalid'},a(),all,now));
+ const walk={...draft,source:'sincita',name:'',phone:'',email:''};
+ const saved=validateEditor(walk,a(),all,now);
+ assert.equal(saved.name,'Cliente sin cita');assert.equal(saved.phone,'');assert.equal(saved.email,null);
+ assert.throws(()=>validateEditor({...walk,phone:'123'},a(),all,now));
 });

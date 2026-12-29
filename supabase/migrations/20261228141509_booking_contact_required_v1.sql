@@ -1,12 +1,11 @@
--- QA: new scheduled bookings require valid contact details; walk-ins today and explicit samples are exceptions.
+-- Public booking requires name, WhatsApp and email. Internal booking requires name/WhatsApp only; walk-in contact is optional.
 create function temporu_team_private.require_booking_contact() returns trigger
 language plpgsql set search_path='' as $$
 begin
  if new.example then return new;end if;
  if tg_op='UPDATE' then
   if new.source is not distinct from old.source and new.client_email is not distinct from old.client_email and new.whatsapp is not distinct from old.whatsapp and new.client_name is not distinct from old.client_name then return new;end if;
-  -- Existing incomplete appointments are not forcibly blocked by unrelated updates.
-  if new.source=old.source and old.source<>'sincita' and (nullif(btrim(old.client_email),'') is null or old.whatsapp!~'^[0-9]{10}$') then return new;end if;
+  -- Unchanged historical contact fields are tolerated; changed fields are still validated.
  end if;
  if new.source='sincita' then
   if tg_op='INSERT' and new.date<>public.city_today() then raise exception 'Sin cita solo se registra para hoy.';end if;
@@ -15,8 +14,15 @@ begin
   return new;
  end if;
  if nullif(btrim(new.client_name),'') is null then raise exception 'El nombre es obligatorio para reservar.';end if;
- if coalesce(new.whatsapp,'')!~'^[0-9]{10}$' then raise exception 'El WhatsApp es obligatorio para reservar.';end if;
- if nullif(btrim(new.client_email),'') is null or length(new.client_email)>320 or new.client_email!~'^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'El correo electrónico válido es obligatorio para reservar.';end if;
+ if coalesce(new.whatsapp,'')!~'^[0-9]{10}$' then
+  if tg_op='INSERT' then raise exception 'El WhatsApp es obligatorio para reservar.';
+  elsif new.source is distinct from old.source or new.whatsapp is distinct from old.whatsapp then raise exception 'El WhatsApp es obligatorio para reservar.';end if;
+ end if;
+ if nullif(btrim(new.client_email),'') is not null and (length(new.client_email)>320 or new.client_email!~'^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then raise exception 'Revisa el correo electrónico.';end if;
+ if new.source='linea' and nullif(btrim(new.client_email),'') is null then
+  if tg_op='INSERT' then raise exception 'El correo electrónico válido es obligatorio para reservar.';
+  elsif new.source is distinct from old.source or new.client_email is distinct from old.client_email then raise exception 'El correo electrónico válido es obligatorio para reservar.';end if;
+ end if;
  return new;
 end $$;
 revoke all on function temporu_team_private.require_booking_contact() from public,anon,authenticated;
@@ -33,7 +39,6 @@ begin
  if p_request is null or p_source is null or p_source not in ('local','sincita') or p_date is null or p_date<public.city_today() or p_start is null or p_start not between 0 and 1439 or (p_source='sincita' and p_date<>public.city_today()) then raise exception 'Revisa los datos de la cita.'; end if;
  em:=nullif(lower(btrim(coalesce(p_email,''))),'');
  if em is not null and (length(em)>320 or em !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then raise exception 'Revisa el correo electrónico.';end if;
- if p_source='local' and em is null then raise exception 'El correo electrónico es obligatorio para reservar.';end if;
  if exists(select 1 from public.appointments where id=p_request) then raise exception 'Solicitud ya registrada o no disponible. Recarga la agenda.' using errcode='40001'; end if;
  select * into s from public.services where id=p_service and business_id=p_bid and active;
  if not found then raise exception 'El servicio no está disponible.'; end if;
