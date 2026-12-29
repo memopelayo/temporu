@@ -7,10 +7,10 @@
 import {
   authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
-} from './map.js?v=e97f2cf2c3';
-import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=e9ac4a870d';
+} from './map.js?v=9635d3b3b8';
+import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=900aed9688';
 import { normalizeBookingOrigin } from '../booking-origin.js?v=beee3d9696';
-import { createTeamAccess } from '../team/connection.js?v=90f2bdc080';
+import { createTeamAccess } from '../team/connection.js?v=27a57fc9ee';
 import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js?v=0e4ed20c92';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
@@ -169,6 +169,7 @@ export function createSupabaseAdapter(config) {
   async function bookPublic(input) {
     const client = await ensure();
     const email = cleanBookingEmail(input && input.email);
+    if (!email || email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("El correo electrónico válido es obligatorio para reservar.");
     const args = {
       p_slug: input.slug,
       p_service_id: input.serviceId,
@@ -189,26 +190,10 @@ export function createSupabaseAdapter(config) {
       }
       if(attributed.error.code!=='PGRST202')throw fail(attributed.error);
     }
-    // Sin correo no se manda p_email: la función que ya está en línea no lo conoce.
-    if (!email) {
-      const { data, error } = await client.rpc('public_book', args);
-      if (error) throw fail(error);
-      if (!data) throw new Error('No se pudo apartar ese horario.');
-      return data;
-    }
-    const first = await client.rpc('public_book', Object.assign({ p_email: email }, args));
-    if (!first.error) {
-      if (!first.data) throw new Error('No se pudo apartar ese horario.');
-      return first.data;
-    }
-    // La migración del correo todavía no está en la base. La cita se aparta igual.
-    const raw = [first.error.message, first.error.details, first.error.hint, first.error.code].join(' ');
-    if (!/could not find the function|schema cache|PGRST202/i.test(raw)) throw fail(first.error);
-    const again = await client.rpc('public_book', args);
-    if (again.error) throw fail(again.error);
-    if (!again.data) throw new Error('No se pudo apartar ese horario.');
-    again.data.emailDropped = true;
-    return again.data;
+    const result=await client.rpc('public_book', {...args,p_email:email});
+    if(result.error)throw fail(result.error);
+    if(!result.data)throw new Error('No se pudo apartar ese horario.');
+    return result.data;
   }
 
   async function sendCitaConfirmacion(code) {
@@ -231,6 +216,7 @@ export function createSupabaseAdapter(config) {
     });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cambiar el horario.');
+    void sendAppointmentUpdate({code:input.code});
     return data;
   }
 
@@ -239,6 +225,7 @@ export function createSupabaseAdapter(config) {
     const { data, error } = await client.rpc('public_cancel', { p_code: code });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cancelar la cita.');
+    void sendAppointmentUpdate({code});
     return data;
   }
 
@@ -430,7 +417,34 @@ export function createSupabaseAdapter(config) {
     if (error) throw fail(error);
   }
 
+  async function absenceRpc(name, args = {}) {
+    const client = await ensure();
+    const { data, error } = await client.rpc(name, args);
+    if (error) {
+      throw fail(error);
+    }
+    return data;
+  }
+
+  async function sendAppointmentUpdate(input={}) {
+    try {
+      const client=await ensure();const r=await client.functions.invoke('appointment-updates',{body:input});
+      const parsed=await readFunction(r.data,r.error);
+      return parsed||{ok:false,reason:'pending'};
+    } catch {return {ok:false,reason:'pending'};}
+  }
   return {
+    sendAppointmentUpdate,
+    absenceList:bid=>absenceRpc('absence_list',{p_bid:bid}),
+    absenceRegister:args=>absenceRpc('absence_register',args),
+    absenceRelease:(bid,id)=>absenceRpc('absence_release',{p_bid:bid,p_case:id}),
+    absenceCandidates:(bid,item,day)=>absenceRpc('absence_candidates',{p_bid:bid,p_item:item,p_day:day}),
+    absenceOfferCreate:(bid,item,options,id)=>absenceRpc('absence_offer_create',{p_bid:bid,p_item:item,p_options:options,p_request:id}),
+    absenceManual:args=>absenceRpc('absence_manual',args),
+    absenceLatestToken:token=>absenceRpc('absence_latest_token',{p_token:token}),
+    absencePublicOffer:token=>absenceRpc('absence_public_offer',{p_token:token}),
+    absenceAccept:(token,id)=>absenceRpc('absence_accept',{p_token:token,p_option:id}),
+    absenceRequestOther:token=>absenceRpc('absence_request_other',{p_token:token}),
     kind: 'supabase',
     connected: true,
     team: createTeamAccess(ensure,url),

@@ -24,7 +24,7 @@ test('public UI uses live feedback and submit guard',()=>{
 test('two public entrypoints load the scoped stylesheet and new module',()=>{
  for(const name of ['../reservar.html','../app/reservar.html']){
   const s=readFileSync(new URL(name,import.meta.url),'utf8');
-  assert.match(s,/booking-validation\.css\?v=/);assert.match(s,/public\.js\?v=00f75c03f0/);
+  assert.match(s,/booking-validation\.css\?v=/);assert.match(s,/public\.js\?v=[a-f0-9]{10}/);
  }
 });
 

@@ -8,12 +8,12 @@ import { makeCode } from '../util.js?v=4eeeb7f0e3';
 import {
   appointmentToRow, blockToRow, businessPatch, clientToRow, isUuid,
   publicErrorMessage, serviceToRow, staffToRow,
-} from './map.js?v=e97f2cf2c3';
+} from './map.js?v=9635d3b3b8';
 
 const TABLES = ['staff', 'services', 'clients', 'appointments', 'blocks'];
 const APPT_FIELDS = ['date', 'start_min', 'end_min', 'duration_min', 'staff_id', 'service_id', 'client_id', 'status'];
 // No incluir nombres, teléfonos, notas ni direcciones anteriores en filtros de URL.
-const PRIVATE_FIELDS = new Set(['name', 'client_name', 'whatsapp', 'notes', 'note', 'address', 'lat', 'lng', 'staff_name', 'service_name']);
+const PRIVATE_FIELDS = new Set(['name', 'client_name', 'whatsapp', 'client_email', 'notes', 'note', 'address', 'lat', 'lng', 'staff_name', 'service_name']);
 
 function fail(error) {
   return new Error(publicErrorMessage(error));

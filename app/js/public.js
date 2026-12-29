@@ -1,3 +1,4 @@
+import {mountAbsenceOffer} from './absence-management.js?v=df27637a61';
 import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
@@ -33,20 +34,12 @@ let appointmentBusy = false;
 async function appointmentAction(button, task) {
   if (appointmentBusy) return;
   appointmentBusy = true;
-  const booking=button.hasAttribute('data-confirm');
-  const wasDisabled = button.disabled;
-  const finish=booking?pendingButton(button,'Confirmando cita…'):null;
-  button.disabled = true;
-  button.setAttribute('aria-busy', 'true');
+  const finish=button.hasAttribute('data-confirm')?pendingButton(button,'Confirmando cita…'):pendingButton(button,button.hasAttribute('data-cancel-yes')?'Cancelando cita…':'Guardando cambio…');
   try { await task(); }
   catch (err) { toast(esc(err.message || 'No se confirmó el cambio. Revisa antes de repetir.')); }
   finally {
     appointmentBusy = false;
-    if(finish){finish();updatePublicValidation();}
-    else if (button.isConnected) {
-      button.disabled = wasDisabled;
-      button.removeAttribute('aria-busy');
-    }
+    finish();updatePublicValidation();
   }
 }
 
@@ -337,7 +330,7 @@ function emailNote() {
       + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu referencia y tu liga.</span></p>';
   }
   const reason = book.mail && book.mail.reason;
-  if (reason === 'not_configured') {
+  if (reason === 'not_configured' || reason === 'qa_delivery_disabled') {
     return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
       + '<span>Guardamos <b>' + esc(book.email) + '</b>. El envío de correo está desactivado en este momento. Guarda tu referencia y tu liga.</span></p>';
   }
@@ -569,6 +562,7 @@ function bootBook() {
 }
 
 document.getElementById('app').addEventListener('click', (e) => {
+  if (page === 'cita' && location.hash.startsWith('#ausencia=')) return;
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
   if (appointmentBusy) { e.preventDefault(); return; }
@@ -654,6 +648,8 @@ async function main() {
 
 async function openPage() {
   if (page === 'cita') {
+    const offerToken=new URLSearchParams(location.hash.slice(1)).get('ausencia');
+    if(offerToken&&data.absencePublicOffer){mountAbsenceOffer(data,offerToken,document.getElementById('app'));return;}
     const code = (qs('codigo') || '').trim().toUpperCase();
     if (!code) { missing('Falta la liga de la cita.'); return; }
     if(data.kind==='supabase'&&!codeOk(code)){missing('Esta referencia no permite abrir la cita. Pide al negocio una liga personal actualizada.');return;}

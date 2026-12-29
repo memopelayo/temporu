@@ -1,3 +1,5 @@
+import {openAbsenceManager} from './absence-management.js?v=df27637a61';
+import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=11045699ca';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree,
@@ -6,7 +8,7 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=21c3438d22';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=c08550c0aa';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -31,7 +33,7 @@ import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=a649316c5b';
 
-import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=61406ca076';
+import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=9a6e352680';
 
 const data = createData();
 const statsLoader=createStatisticsLoader(args=>data.team.bookingStatistics(args),()=>render());
@@ -64,7 +66,7 @@ function writeOk() {
 async function persist(options) {
   if (!writeOk()) return false;
   saving = true;
-  agendaEpoch++;
+  agendaEpoch++; // invalidate a response that began before this write
   try {
     state = await data.save(state, options);
     return true;
@@ -79,9 +81,13 @@ async function persist(options) {
         state = fresh;
         giro = getGiro(state.business.giroId);
         applyTheme(giro, state.business.brandColor);
-        ui = freshUi();
-        render();
-        toast(esc(message + ' Se actualizó la agenda; revisa antes de repetir.'));
+        if (options?.recoverDraft) {
+          const made=options.createdCode&&state.appointments.find(a=>a.code===options.createdCode);
+          if(made)return true;
+          ui.screen=options.recoverScreen;ui.draft=options.recoverDraft;ui.walk=options.recoverWalk||ui.walk;
+          reloadRequired=!/campos no permitidos|horario|agenda cambió|correo|WhatsApp|nombre|no disponible|permiso/i.test(message);
+          render();showErr(reloadRequired?'No pudimos comprobar el resultado. Recarga la agenda antes de repetir.':'No se pudo generar la cita. Revisa el horario y los datos antes de volver a intentar.');
+        } else {ui = freshUi();render();toast(esc(message + ' Se actualizó la agenda; revisa antes de repetir.'));}
       } catch (reloadErr) {
         reloadRequired = true;
         toast(esc(message + ' Recarga la página antes de volver a guardar.'));
@@ -171,6 +177,7 @@ function showErr(msg) {
 }
 
 function go(screen, extra) {
+  if(screen!=='detail')ui.created=false;
   if (extra) Object.assign(ui, extra);
   ui.screen = screen;
   render();
@@ -232,6 +239,7 @@ function screenAgenda() {
     body = '<div class="hd-row"><div><div class="eyebrow">Semana</div><h1 class="h1" style="font-size:26px">' + monthLabel + '</h1></div>'
       + '<div class="datenav"><button type="button" data-shift="-7" aria-label="Semana anterior">' + ic('caret-left', 16) + '</button>'
       + '<button type="button" data-shift="7" aria-label="Semana siguiente">' + ic('caret-right', 16) + '</button></div></div>'
+      + (data.kind==='supabase'&&data.absenceList?'<button type="button" class="btn outline sm abs-entry" data-owner-absence>'+ic('calendar-x',18)+'Gestionar ausencias</button>':'')
       + view + filters + '<div class="week" style="margin-top:12px">' + cols.join('') + '</div>';
   } else {
     const blocks = (state.blocks || []).filter((b) => {
@@ -264,6 +272,7 @@ function screenAgenda() {
       + '<div class="stats"><div class="st dark"><div class="k">' + ic('coins', 14) + ' Estimado</div><div class="v">' + money(income) + '</div><div class="s">Citas del día</div></div>'
       + '<div class="st"><div class="k">' + ic('calendar-check', 14) + ' Citas</div><div class="v">' + live.length + '</div><div class="s">activas</div></div>'
       + '<div class="st staff-stat"><div class="k">' + ic('users', 14) + ' ' + esc(soloOne && people[0] ? people[0].name : v().staffMany) + '</div><div class="v">' + people.length + '</div><div class="s">' + (people.length === 1 ? 'activo' : 'activos') + '</div></div></div>'
+      + (data.kind==='supabase'&&data.absenceList?'<button type="button" class="btn outline sm abs-entry" data-owner-absence>'+ic('calendar-x',18)+'Gestionar ausencias</button>':'')
       + view + filters
       + (rows.length ? '<div class="tl" data-tour="appt-card" style="margin-top:12px">' + rows.map((r) => r.html).join('') + '</div>'
         : '<div class="empty with-mascot" data-testid="empty-day">' + mascotHtml(76, 'mascot-empty', 'poses/general-cafe-laptop.webp')
@@ -280,9 +289,46 @@ function readForm() {
   if (!n) return;
   d.clientName = n.value;
   d.whatsapp = document.getElementById('c-phone').value;
+  d.clientEmail = document.getElementById('c-email')?.value || '';
   d.notes = document.getElementById('c-notes').value;
 }
 
+function ownerContactErrors(d, name, phone, email, walk=false){
+  const source=walk?'sincita':d?.source||'local';
+  return contactErrors(name,phone,email,{optional:source==='sincita',emailOptional:source!=='linea'||!!d?.id&&!d?.originalEmail,existingPhone:!!d?.id&&!d?.originalPhone});
+}
+function updateBookingForm(show=false){
+  const form=ui?.screen==='form',walk=ui?.screen==='sincita';
+  if(!form&&!walk)return;
+  const prefix=form?'c-':'wi-',n=document.getElementById(prefix+'name'),p=document.getElementById(prefix+'phone'),e=document.getElementById(prefix+'email');
+  if(!n||!p||!e)return;
+  const errs=ownerContactErrors(ui.draft,n.value,p.value,e.value,walk);
+  for(const [key,input] of [['name',n],['phone',p],['email',e]])fieldFeedback(input,errs[key],show);
+  const button=document.querySelector(form?'[data-save-appt]':'[data-save-walk]');
+  if(button&&!saving)button.disabled=!!(reloadRequired||ro()||Object.values(errs).some(Boolean)||(form?(!ui.draft.start):!nextWalkin(state,ui.walk.staffId,durationFor(state,ui.walk.serviceId,45))));
+}
+function updateClientSearch(){
+ const q=document.getElementById('c-search'),list=document.getElementById('c-results');if(!q||!list)return;
+ const term=q.value.trim().toLocaleLowerCase('es');
+ const found=term?(state.clients||[]).filter(c=>c.name.toLocaleLowerCase('es').includes(term)||(digits(term)&&digits(c.whatsapp).includes(digits(term)))).slice(0,8):[];
+ list.innerHTML=found.map(c=>'<button type="button" class="row" data-book-client="'+esc(c.id)+'"><span class="t"><b>'+esc(c.name)+'</b><small>'+esc(c.whatsapp||'')+'</small></span></button>').join('')+(term&&!found.length?'<p class="helper">No encontramos clientes. Puedes registrar uno nuevo.</p>':'');
+}
+function selectBookingClient(id){
+ readForm();const c=state.clients.find(x=>x.id===id);ui.draft.clientId=c?c.id:'';
+ if(c){ui.draft.clientName=c.name;ui.draft.whatsapp=c.whatsapp||'';ui.draft.clientEmail=(state.appointments||[]).filter(a=>a.clientId===c.id&&a.clientEmail&&!a.example&&digits(a.whatsapp)===digits(c.whatsapp)).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.clientEmail||'';}
+ else{ui.draft.clientName='';ui.draft.whatsapp='';ui.draft.clientEmail='';}
+ render();
+}
+function showCreated(made){
+ if(!made)return;
+ ui.draft=made.id;ui.date=made.date;ui.screen='detail';ui.created=true;ui.mailResult=made.clientEmail?'Enviando confirmación por correo…':'No se registró correo.';
+ render();
+ if(made.clientEmail&&data.sendCitaConfirmacion){
+   const target=made.id;Promise.resolve(data.sendCitaConfirmacion(made.code)).then(result=>{
+     if(ui?.draft===target&&ui.created){ui.mailResult=mailStatus(result);const status=document.getElementById('booking-email-status');if(status)status.textContent=ui.mailResult;}
+   }).catch(()=>{if(ui?.draft===target&&ui.created){ui.mailResult=mailStatus(null);const status=document.getElementById('booking-email-status');if(status)status.textContent=ui.mailResult;}});
+ }else if(made.clientEmail){ui.mailResult=mailStatus(null);const status=document.getElementById('booking-email-status');if(status)status.textContent=ui.mailResult;}
+}
 function screenForm() {
   const d = ui.draft;
   const dur = durationFor(state, d.serviceId, d.durationMin || 45);
@@ -297,17 +343,17 @@ function screenForm() {
   const dayBtns = days.map((ds) => '<button type="button" class="day' + (d.date === ds ? ' on' : '') + '" data-pick-date="' + ds + '" data-testid="pick-date"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + Number(ds.slice(8)) + '</span></button>').join('');
   const slotData = listSlots(d);
   const slotBtns = slotData.map((s) => '<button type="button" class="slot' + (d.start === s.start && s.free ? ' on' : '') + '" data-pick-slot="' + s.start + '" data-testid="pick-slot" data-start="' + s.start + '" data-end="' + s.end + '"' + (s.free ? '' : ' disabled') + '>' + t12(s.start) + '</button>').join('');
-  const clients = (state.clients || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const opts = '<option value="">Escribir otro nombre</option>' + clients.map((c) => '<option value="' + c.id + '"' + (d.clientId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
+
   const action = '<div class="actionbar"><div class="sum"><span data-testid="appt-end" data-end="' + esc(end) + '" data-duration="' + dur + '">'
     + (end ? 'Termina a las ' + t12(end) : 'Elige una hora') + '</span><b>' + durTxt(dur) + '</b></div>'
-    + '<button type="button" class="btn primary" data-save-appt data-testid="save-appt" data-check-visible="1"' + (d.start && !ro() ? '' : ' disabled') + '>' + ic('check', 18) + 'Guardar</button></div>';
+    + '<button type="button" class="btn primary" data-save-appt data-testid="save-appt" data-check-visible="1" disabled>' + ic('check', 18) + (d.id?'Guardar cambio':'Generar cita') + '</button></div>';
   return shell('<div class="pad"><div class="eyebrow">' + (d.id ? 'Cambiar horario' : esc(v().newAppointment)) + '</div>'
     + '<h1 class="h1" style="font-size:28px;margin-top:6px">' + (d.id ? 'La salida se calcula sola' : 'Aparta el horario') + '</h1>'
     + '<p class="sub">La hora de fin sale de la duración del servicio. No se teclea a mano.</p>'
-    + '<div class="form"><div class="f"><label for="c-pick">' + esc(v().clientOne) + '</label><div class="inp"><select id="c-pick">' + opts + '</select></div></div>'
+    + '<div class="form"><div class="f"><label for="c-search">Buscar cliente</label><div class="inp"><input id="c-search" autocomplete="off" placeholder="Nombre o teléfono"></div><div id="c-results" class="list"></div><button type="button" class="btn outline sm" data-book-client="">Registrar nuevo cliente</button></div>'
     + '<div class="f2"><div class="f"><label for="c-name">Nombre</label><div class="inp"><input id="c-name" data-testid="appt-name" value="' + esc(d.clientName) + '" placeholder="Nombre"></div></div>'
     + '<div class="f"><label for="c-phone"><i>WhatsApp</i></label><div class="inp"><input id="c-phone" data-testid="appt-phone" inputmode="numeric" value="' + esc(d.whatsapp) + '" placeholder="10 dígitos"></div></div></div>'
+    + '<div class="f"><label for="c-email">Correo electrónico'+(d.source==='linea'&&d.originalEmail?'':' (opcional)')+'</label><div class="inp"><input id="c-email" type="email" autocomplete="email" value="' + esc(d.clientEmail || '') + '" placeholder="nombre@correo.com"></div></div>'
     + '<div class="f"><label for="c-notes">Notas</label><div class="inp"><input id="c-notes" value="' + esc(d.notes || '') + '" placeholder="Opcional"></div></div></div>'
     + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
     + '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="chips">' + staffBtns + '</div>'
@@ -338,7 +384,7 @@ function screenDetail() {
   if (!a) return screenAgenda();
   const manage = citaUrl(a.code);
   const confirmHref = a.whatsapp ? waHref(a.whatsapp, msgConfirm(state.business, a, a.serviceName, a.staffName, manage)) : '';
-  return shell('<div class="pad"><div class="eyebrow">Cita ' + esc(appointmentReference(a)||'') + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
+  return shell('<div class="pad">' + (ui.created?'<div class="booking-success">'+ic('check',22)+' Cita generada</div><p class="note" id="booking-email-status" role="status">'+esc(ui.mailResult)+'</p>':'') + '<div class="eyebrow">Cita ' + esc(appointmentReference(a)||'') + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(a.clientName) + '</h1>'
     + '<div class="ticket"><div class="hd"><b>' + esc(a.serviceName) + '</b><span class="price">' + money(a.price) + '</span></div><div class="dl">'
     + '<div class="r"><span class="k">Día</span><span class="v">' + esc(cap(longDate(a.date))) + '</span></div>'
     + '<div class="r"><span class="k">Hora</span><span class="v" data-testid="detail-end" data-start="' + a.start + '" data-end="' + a.end + '" data-duration="' + a.durationMin + '">' + t12(a.start) + ' a ' + t12(a.end) + '</span></div>'
@@ -351,7 +397,7 @@ function screenDetail() {
     + (confirmHref && a.status !== 'cancelada' ? '<a class="btn primary" data-tour="wa-confirm" data-testid="wa-confirm" href="' + esc(confirmHref) + '" target="_blank" rel="noopener">' + ic('whatsapp-logo', 18) + 'Mandar confirmación</a>' : '')
     + (a.status !== 'cancelada' ? '<button type="button" class="btn outline" data-edit="' + a.id + '" data-testid="edit-appt"' + (ro() ? ' disabled' : '') + '>' + ic('arrows-clockwise', 18) + 'Cambiar horario</button>' : '')
     + (a.status !== 'cancelada' ? '<button type="button" class="btn danger" data-ask-cancel="' + a.id + '" data-testid="cancel-appt"' + (ro() ? ' disabled' : '') + '>' + ic('x-circle', 18) + esc(v().cancelAppointment) + '</button>' : '')
-    + '</div></div>', { sub: 'Detalle', tab: 'agenda' });
+    + (ui.created?'<button type="button" class="btn primary" data-close-created>Cerrar</button>':'') + '</div></div>', { sub: 'Detalle', tab: 'agenda' });
 }
 
 function screenWalk() {
@@ -367,14 +413,14 @@ function screenWalk() {
   const preview = spot
     ? '<div class="endline" data-testid="walkin-slot" data-start="' + spot.start + '" data-end="' + spot.end + '" data-staff="' + spot.staffId + '">Se aparta de <b>' + t12(spot.start) + '</b> a <b>' + t12(spot.end) + '</b> con ' + esc((staffById(state, spot.staffId) || {}).name || '') + '. Nadie más puede agendar ese hueco.</div>'
     : '<div class="empty" data-testid="walkin-slot">Hoy ya no hay un hueco libre para este servicio.</div>';
-  const action = '<div class="actionbar"><button type="button" class="btn primary" data-save-walk data-testid="walkin-save" data-check-visible="1"' + (spot && !ro() ? '' : ' disabled') + '>' + ic('check', 18) + esc(v().walkInShort === 'Sin cita' ? 'Anotar en la agenda' : v().walkInShort) + '</button></div>';
+  const action = '<div class="actionbar"><button type="button" class="btn primary" data-save-walk data-testid="walkin-save" data-check-visible="1"' + (spot && !ro() ? '' : ' disabled') + '>' + ic('check', 18) + 'Generar cita' + '</button></div>';
   return shell('<div class="pad"><div class="eyebrow">' + esc(v().walkInShort) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().walkInTitle) + '</h1>'
     + '<p class="sub">' + esc(v().walkInHelp) + '</p>'
     + '<div class="sec"><h3>¿Quién atiende?</h3></div><div class="staffs">' + staffBtns + '</div>'
     + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
     + preview
-    + '<div class="form"><div class="f"><label for="wi-name">Nombre</label><div class="inp"><input id="wi-name" data-testid="walkin-name" value="' + esc(w.name) + '" placeholder="Nombre"></div></div>'
-    + '<div class="f"><label for="wi-phone"><i>WhatsApp</i></label><div class="inp"><span class="pre">+52</span><input id="wi-phone" data-testid="walkin-phone" inputmode="numeric" value="' + esc(w.phone) + '" placeholder="222 000 0000"></div></div></div>'
+    + '<div class="form"><div class="f"><label for="wi-name">Nombre (opcional)</label><div class="inp"><input id="wi-name" data-testid="walkin-name" value="' + esc(w.name) + '" placeholder="Nombre"></div></div>'
+    + '<div class="f"><label for="wi-phone"><i>WhatsApp</i> (opcional)</label><div class="inp"><span class="pre">+52</span><input id="wi-phone" data-testid="walkin-phone" inputmode="numeric" value="' + esc(w.phone) + '" placeholder="222 000 0000"></div></div><div class="f"><label for="wi-email">Correo (opcional)</label><div class="inp"><input type="email" id="wi-email" value="' + esc(w.email||'') + '" placeholder="nombre@correo.com"></div></div></div>'
     + '<p class="err" id="err" hidden></p></div>', { sub: v().walkInTitle, action, tab: 'agenda' });
 }
 
@@ -680,6 +726,7 @@ function render() {
   const fn = map[ui.screen] || screenAgenda;
   destroyMap();
   document.getElementById('app').innerHTML = fn();
+  updateBookingForm();
   if(ui.screen==='imagenes'&&data.media){
     const bid=state.business.id;
     mediaDispose=mountBusinessMedia({root:document.getElementById('business-media-root'),media:data.media,bid,legacyLogo:state.business.logoDataUrl,onBack:()=>{ui.screen='ajustes';render();},onChanged:async()=>{const fresh=await data.load(bid);if(fresh&&state.business.id===bid&&ui.screen==='imagenes')state=fresh;}});
@@ -698,12 +745,13 @@ function render() {
 }
 
 function openNew() {
+  ui.created=false;
   if (!writeOk()) return;
   const svc = activeServices(state)[0];
   const staff = activeStaff(state)[0];
   if (!svc || !staff) { toast('Primero agrega un servicio y una persona en Ajustes.'); return; }
   ui.draft = {
-    id: null, clientId: '', clientName: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
+    id: null, source:'local', clientId: '', clientName: '', clientEmail: '', whatsapp: '', serviceId: svc.id, staffId: staff.id,
     date: ui.date < todayISO() ? todayISO() : ui.date, start: '', notes: '', durationMin: svc.durationMin, price: svc.price, serviceName: svc.name,
   };
   ui.back = 'agenda';
@@ -711,11 +759,12 @@ function openNew() {
 }
 
 function openEdit(id) {
+  ui.created=false;
   if (!writeOk()) return;
   const a = state.appointments.find((x) => x.id === id);
   if (!a) return;
   ui.draft = {
-    id: a.id, clientId: a.clientId, clientName: a.clientName, whatsapp: a.whatsapp, serviceId: a.serviceId,
+    id: a.id, source:a.source, originalEmail:a.clientEmail||'', originalPhone:a.whatsapp||'', clientId: a.clientId, clientName: a.clientName, clientEmail: a.clientEmail || '', whatsapp: a.whatsapp, serviceId: a.serviceId,
     staffId: a.staffId, date: a.date, start: a.start, notes: a.notes || '', durationMin: a.durationMin, price: a.price, serviceName: a.serviceName,
   };
   ui.back = 'detail';
@@ -727,8 +776,10 @@ async function saveAppt() {
   if (!writeOk()) return;
   readForm();
   const d = ui.draft;
-  if (!d.clientName.trim()) { showErr('Escribe el nombre.'); return; }
-  if (d.whatsapp && !phoneOk(d.whatsapp)) { showErr('El WhatsApp lleva 10 dígitos, o déjalo vacío.'); return; }
+  const errors=ownerContactErrors(d,d.clientName,d.whatsapp,d.clientEmail);
+  if(Object.values(errors).some(Boolean)){updateBookingForm(true);showErr(Object.values(errors).find(Boolean));return;}
+  if(d.source==='sincita'&&!d.clientName.trim())d.clientName='Cliente sin cita';
+  const email=String(d.clientEmail||'').trim().toLowerCase();
   if (!d.start) { showErr('Elige una hora de inicio.'); return; }
   const dur = durationFor(state, d.serviceId, d.durationMin);
   const staffId = assignStaff(state, d.staffId, d.date, d.start, dur, d.id);
@@ -748,6 +799,7 @@ async function saveAppt() {
   const patch = {
     clientId: client.id,
     clientName: client.name,
+    clientEmail: email,
     whatsapp: client.whatsapp || '',
     staffId,
     staffName: st ? st.name : '',
@@ -779,11 +831,14 @@ async function saveAppt() {
     createdCode = created.code;
     ui.draft = created.id;
   }
-  if (!await persist()) return;
+  const restore={recoverDraft:{...d},recoverScreen:'form',createdCode};
+  const finish=pendingButton(document.querySelector('[data-save-appt]'),d.id?'Guardando cambio…':'Generando cita…');
+  const ok=await persist(restore);finish();if(!ok){updateBookingForm();return;}
+  if(d.id&&data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:state.business.id,appointment:d.id});
   if (createdCode) {
-    const made = state.appointments.find((a) => a.code === createdCode)
-      || state.appointments.find((a) => a.date === patch.date && a.start === patch.start && a.clientName === patch.clientName);
-    if (made) ui.draft = made.id;
+    const made = state.appointments.find((a) => a.code === createdCode);
+    if (made) {showCreated(made);return;}
+    toast('Revisa la agenda para confirmar la cita.');ui.screen='agenda';render();return;
   }
   ui.date = patch.date;
   ui.screen = 'detail';
@@ -796,24 +851,30 @@ async function saveWalk() {
   const w = ui.walk;
   w.name = document.getElementById('wi-name').value;
   w.phone = document.getElementById('wi-phone').value;
-  if (!w.name.trim()) { showErr('Escribe el nombre.'); return; }
-  if (!phoneOk(w.phone)) { showErr('El WhatsApp lleva 10 dígitos.'); return; }
+  w.email = document.getElementById('wi-email')?.value || '';
+  const errors=ownerContactErrors(null,w.name,w.phone,w.email,true);
+  if(Object.values(errors).some(Boolean)){updateBookingForm(true);showErr(Object.values(errors).find(Boolean));return;}
+  const email=String(w.email||'').trim().toLowerCase();
+  if (email && (email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { showErr('Revisa el correo.'); return; }
+  w.name=w.name.trim()||'Cliente sin cita';
   const dur = durationFor(state, w.serviceId, 45);
   const spot = nextWalkin(state, w.staffId, dur);
   if (!spot) { showErr('Ya no hay hueco hoy.'); return; }
   const svc = serviceById(state, w.serviceId);
   const st = staffById(state, spot.staffId);
-  let client = state.clients.find((c) => digits(c.whatsapp) === digits(w.phone));
+  let client = phoneOk(w.phone)?state.clients.find((c) => digits(c.whatsapp) === digits(w.phone)):null;
   if (!client) {
     client = { id: uid('cli'), name: w.name.trim(), whatsapp: digits(w.phone), notes: 'Llegó sin cita.', freqWeeks: giro.returnWeeks, createdAt: new Date().toISOString() };
     state.clients.push(client);
   } else client.name = w.name.trim();
+  const createdCode=uniqueCode(state.appointments.map((a) => a.code));
   state.appointments.push({
     id: uid('cit'),
-    code: uniqueCode(state.appointments.map((a) => a.code)),
+    code: createdCode,
     ...(data.kind==='local'?{referenceCode:makeReferenceCode()}:{}),
     clientId: client.id,
     clientName: client.name,
+    clientEmail: email,
     whatsapp: digits(w.phone),
     staffId: spot.staffId,
     staffName: st ? st.name : '',
@@ -829,7 +890,9 @@ async function saveWalk() {
     notes: 'Sin cita',
     createdAt: new Date().toISOString(),
   });
-  if (!await persist()) return;
+  const finish=pendingButton(document.querySelector('[data-save-walk]'),'Generando cita…');
+  const ok=await persist({recoverDraft:{},recoverWalk:{...w},recoverScreen:'sincita',createdCode});finish();if(!ok){updateBookingForm();return;}
+  const made=state.appointments.find(a=>a.code===createdCode);if(made){showCreated(made);return;}
   ui.date = spot.date;
   ui.mode = 'day';
   ui.screen = 'agenda';
@@ -889,6 +952,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     data.signOut().then(() => location.reload()).catch((err) => toast(esc(err.message || 'No se pudo salir.')));
     return;
   }
+  if(t.hasAttribute('data-owner-absence')&&data.absenceList){openAbsenceManager({data,bid:state.business.id,staff:activeStaff(state),canWrite:!ro(),onClose:()=>{void refreshAgenda();}});return;}
   if (t.hasAttribute('data-notifications-open')) { ownerNotifications?.show(); return; }
   if (t.hasAttribute('data-agenda-refresh')) { void refreshAgenda(true); return; }
   if (t.dataset.nav) { statsLoader.clear(); ui.screen = t.dataset.nav; render(); return; }
@@ -930,7 +994,7 @@ document.getElementById('app').addEventListener('click', (e) => {
     if (!writeOk()) return;
     const svc = activeServices(state)[0];
     const only = activeStaff(state);
-    ui.walk = { staffId: (only.length <= 1 || state.business.plan === 'solo') && only[0] ? only[0].id : 'any', serviceId: svc ? svc.id : '', name: '', phone: '' };
+    ui.walk = { staffId: (only.length <= 1 || state.business.plan === 'solo') && only[0] ? only[0].id : 'any', serviceId: svc ? svc.id : '', name: '', phone: '', email: '' };
     ui.back = 'agenda';
     ui.screen = 'sincita';
     render();
@@ -948,6 +1012,8 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.dataset.pickStaff) { readForm(); ui.draft.staffId = t.dataset.pickStaff; ui.draft.start = ''; render(); return; }
   if (t.dataset.pickDate) { readForm(); ui.draft.date = t.dataset.pickDate; ui.draft.start = ''; render(); return; }
   if (t.dataset.pickSlot) { readForm(); ui.draft.start = t.dataset.pickSlot; render(); return; }
+  if(t.hasAttribute('data-book-client')){selectBookingClient(t.dataset.bookClient);return;}
+  if(t.hasAttribute('data-close-created')){ui.created=false;go('agenda');return;}
   if (t.hasAttribute('data-save-appt')) { saveAppt(); return; }
   if (t.dataset.edit) { openEdit(t.dataset.edit); return; }
   if (t.dataset.askCancel) {
@@ -955,8 +1021,8 @@ document.getElementById('app').addEventListener('click', (e) => {
     openSheet('<h3>¿Cancelar esta cita?</h3><p>El horario queda libre para alguien más. La cita sigue visible, marcada como cancelada.</p><div class="btn-row"><button type="button" class="btn danger" data-cancel-yes="' + t.dataset.askCancel + '" data-testid="confirm-cancel">Sí, cancelar</button><button type="button" class="btn outline" data-sheet-no>No, dejarla</button></div>');
     return;
   }
-  if (t.dataset.wiStaff) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.staffId = t.dataset.wiStaff; render(); return; }
-  if (t.dataset.wiSvc) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.serviceId = t.dataset.wiSvc; render(); return; }
+  if (t.dataset.wiStaff) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.email = document.getElementById('wi-email')?.value || ''; ui.walk.staffId = t.dataset.wiStaff; render(); return; }
+  if (t.dataset.wiSvc) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.email = document.getElementById('wi-email')?.value || ''; ui.walk.serviceId = t.dataset.wiSvc; render(); return; }
   if (t.hasAttribute('data-save-walk')) { saveWalk(); return; }
   if (t.dataset.seg) { ui.seg = t.dataset.seg; render(); return; }
   if (t.dataset.client) { ui.clientId = t.dataset.client; ui.back = 'clientes'; ui.screen = 'ficha'; render(); return; }
@@ -1016,7 +1082,7 @@ document.getElementById('app').addEventListener('change', async (e) => {
     readForm();
     const c = state.clients.find((x) => x.id === e.target.value);
     ui.draft.clientId = c ? c.id : '';
-    if (c) { ui.draft.clientName = c.name; ui.draft.whatsapp = c.whatsapp || ''; }
+    if (c) { ui.draft.clientName = c.name; ui.draft.whatsapp = c.whatsapp || ''; ui.draft.clientEmail = (state.appointments||[]).filter(a=>a.clientId===c.id&&a.clientEmail&&!a.example&&digits(a.whatsapp)===digits(c.whatsapp)).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.clientEmail||''; }
     render();
   }
   if (!data.media && e.target.id === 'set-logo' && e.target.files && e.target.files[0]) {
@@ -1040,7 +1106,10 @@ document.getElementById('app').addEventListener('change', async (e) => {
   }
 });
 
+document.getElementById('app').addEventListener('focusout', e=>{if(['c-name','c-phone','c-email','wi-name','wi-phone','wi-email'].includes(e.target.id)){e.target.dataset.touched='1';updateBookingForm();}});
 document.getElementById('app').addEventListener('input', (e) => {
+  if(e.target.id==='c-search'){updateClientSearch();return;}
+  if(['c-name','c-phone','c-email','wi-name','wi-phone','wi-email'].includes(e.target.id))updateBookingForm();
   if (ui && e.target.id === 'cq') {
     ui.query = e.target.value;
     const pos = e.target.selectionStart;
@@ -1143,6 +1212,7 @@ bindSheet(async (btn) => {
     a.status = 'cancelada';
     a.updatedAt = new Date().toISOString();
     if (!await persist()) return;
+    if(data.sendAppointmentUpdate)void data.sendAppointmentUpdate({business:state.business.id,appointment:a.id});
     toast('Cita cancelada. El horario quedó libre.');
     ui.screen = 'detail';
     ui.draft = a.id;
@@ -1259,4 +1329,4 @@ function bindAgendaRefresh() {
   bindAgendaPolling(agendaRefresh);
 }
 
-main();
+main().catch(()=>showBlocked('No se pudo abrir Temporu. Recarga la página para volver a intentar.'));
