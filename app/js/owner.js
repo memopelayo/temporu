@@ -10,12 +10,12 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=e87d9c5048';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261229e3';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261229f3';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261229e5';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261229f4';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
@@ -37,7 +37,8 @@ import {
 } from './util.js?v=4eeeb7f0e3';
 import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
-import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=a649316c5b';
+import {appointmentTimeAttributes,refreshElapsedCards} from './agenda-time.js?v=20261229f1';
+import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=20261229f5';
 
 import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=f0c1b998fa';
 // The notification feed excludes activity by the signed-in actor on the server.
@@ -216,7 +217,7 @@ function apptCard(a) {
     + (a.source === 'linea' ? '<span class="pill">' + esc(originLabel || 'Cita web') + '</span>' : '')
     + (cx ? '<span class="pill bad">Cancelada</span>' : '')
     + (a.example ? '<span class="pill">Ejemplo</span>' : '');
-  return '<button type="button" class="card' + (cx ? ' cancel' : '') + (a.source === 'sincita' ? ' walk' : '') + '" data-tour="appt-card" data-appt="' + a.id
+  return '<button type="button" class="card' + (cx ? ' cancel' : '') + (a.source === 'sincita' ? ' walk' : '') + '"' + appointmentTimeAttributes(a.date,a.end,a.status) + ' data-tour="appt-card" data-appt="' + a.id
     + '" data-testid="appt" data-start="' + a.start + '" data-end="' + a.end + '" data-status="' + (a.status || 'confirmada')
     + '" data-client="' + esc(a.clientName) + '" style="border-left-color:' + staffColor(a.staffId) + '"><div><div class="c">'
     + esc(a.clientName) + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '')
@@ -249,7 +250,7 @@ function screenAgenda() {
       const ds = addDays(start, i);
       const items = list.filter((a) => a.date === ds && a.status !== 'cancelada').sort((a, b) => minutes(a.start) - minutes(b.start));
       cols.push('<div class="wcol' + (ds === todayISO() ? ' today' : '') + '"><header><b>' + DOW_S[dow(ds)] + ' ' + ds.slice(8) + '</b><span>' + items.length + '</span></header>'
-        + (items.map((a) => '<button type="button" class="witem" data-appt="' + a.id + '" data-testid="appt" data-start="' + a.start + '" data-end="' + a.end + '" data-status="' + a.status + '" data-client="' + esc(a.clientName) + '"><b>' + esc(a.clientName) + '</b><span>' + t12(a.start) + ' · ' + esc(a.serviceName) + '</span></button>').join('')
+        + (items.map((a) => '<button type="button" class="witem"' + appointmentTimeAttributes(a.date,a.end,a.status) + ' data-appt="' + a.id + '" data-testid="appt" data-start="' + a.start + '" data-end="' + a.end + '" data-status="' + a.status + '" data-client="' + esc(a.clientName) + '"><b>' + esc(a.clientName) + '</b><span>' + t12(a.start) + ' · ' + esc(a.serviceName) + '</span></button>').join('')
           || '<div class="s" style="color:var(--muted);font-size:12px">Sin citas</div>')
         + '</div>');
     }
@@ -291,7 +292,7 @@ function screenAgenda() {
       + '</div>'
       + (state.exampleLoaded ? '<p class="example-flag" style="margin-top:12px">' + ic('info', 14) + ' Hay datos de ejemplo. No son clientes reales.</p>' : '')
       + '<div class="stats"><div class="st dark"><div class="k">' + ic('coins', 14) + ' Estimado</div><div class="v">' + money(income) + '</div><div class="s">Citas del día</div></div>'
-      + '<div class="st"><div class="k">' + ic('calendar-check', 14) + ' Citas</div><div class="v">' + live.length + '</div><div class="s">activas</div></div>'
+      + '<div class="st"><div class="k">' + ic('calendar-check', 14) + ' Citas</div><div class="v">' + live.length + '</div><div class="s">no canceladas</div></div>'
       + '<div class="st staff-stat"><div class="k">' + ic('users', 14) + ' ' + esc(soloOne && people[0] ? people[0].name : v().staffMany) + '</div><div class="v">' + people.length + '</div><div class="s">' + (people.length === 1 ? 'activo' : 'activos') + '</div></div></div>'
       + (data.kind==='supabase'&&data.absenceList?'<button type="button" class="btn outline sm abs-entry" data-owner-absence>'+ic('calendar-x',18)+'Gestionar ausencias</button>':'')
       + view + filters
@@ -1401,11 +1402,11 @@ const agendaRefresh=createAgendaRefresh({
   onBusy:busy=>setRefreshBusy(document.getElementById('app'),busy),
   onManual:ok=>toast(ok?'Agenda actualizada':'No se pudo actualizar. Intenta de nuevo.'),
 });
-function refreshAgenda(manual=false){return agendaRefresh.run(manual);}
+function refreshAgenda(manual=false){refreshElapsedCards(document.getElementById('app'));return agendaRefresh.run(manual);}
 function bindAgendaRefresh() {
   if(bindAgendaRefresh.done)return;
   bindAgendaRefresh.done=true;
-  bindAgendaPolling(agendaRefresh);
+  bindAgendaPolling(agendaRefresh,{onWake:()=>refreshElapsedCards(document.getElementById('app'))});
 }
 
 main().catch(()=>showBlocked('No se pudo abrir Temporu. Recarga la página para volver a intentar.'));

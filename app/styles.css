@@ -1158,3 +1158,16 @@ body.tour-open .pad-action { padding-bottom: 340px; }
 .abs-history summary svg {vertical-align:middle;margin-right:4px;}
 .abs-history-row {display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;min-height:44px;gap:8px;background:transparent;color:#40584a;border:0;border-bottom:1px solid #e3e8e3;padding:10px 0;font:inherit;}
 .abs-history-row small {display:block;color:#617069;font-size:12px;margin-top:3px;}
+
+/* Elapsed agenda slots: subdued, still readable, never styled as cancellation. */
+.card[data-agenda-ended="true"] {
+  background:#f2f0eb; color:#505b53; border-color:#dedcd5;
+  border-left-color:#aeb5aa !important;
+}
+.card[data-agenda-ended="true"] .c { color:#505b53; }
+.card[data-agenda-ended="true"] .s, .card[data-agenda-ended="true"] .who { color:#5c645e; }
+.card[data-agenda-ended="true"] .who img { filter:saturate(.35); }
+.ap:has(>.card[data-agenda-ended="true"]) .tm { color:#667068; }
+.ap:has(>.card[data-agenda-ended="true"]) .ln:after { border-color:#aeb5aa; }
+.witem[data-agenda-ended="true"] { background:#f2f0eb; color:#505b53; }
+.witem[data-agenda-ended="true"] span { color:#5c645e; }

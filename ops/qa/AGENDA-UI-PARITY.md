@@ -1,0 +1,3 @@
+# Agenda UI parity — Solo, Team and Pro
+
+29 December 2026: shared appointment-time styling tested in Pro QA before production rollout. An elapsed scheduled slot is determined by the end time in America/Mexico_City; it is a visual state only, never a claim of attendance or cancellation. Applies to daily and weekly owner agendas and administrator agenda, including automatic clock refresh. Keep cancelled appointments distinctly styled. Roll out to Solo and Team production together with compatible shared appointment improvements only after their own regression and release review; do not copy Pro-only absence features blindly.

@@ -59,6 +59,7 @@ try{
   await skipTour.waitFor({timeout:4000});
   await skipTour.click();
   assert(await page.getByText(label,{exact:true}).isVisible());
+  assert.equal(await page.locator('.card[data-agenda-date][data-agenda-end="630"]').count(),1);
   assert(!(await page.locator('#app').innerText()).includes('987654'));
   assert(!(await page.locator('#app').innerHTML()).includes('PRIVATE-CODE'));
   if(giro==='barberia'){
@@ -92,6 +93,7 @@ try{
   }
   await page.getByRole('button',{name:'Confirmar cancelación',exact:true}).click();
   await page.getByText('Cancelada',{exact:true}).waitFor();
+  assert.equal(await page.locator('.card.cancel[data-agenda-ended]').count(),0);
   assert.equal(await page.evaluate(()=>window.qa.ownerReads),0);
   await page.evaluate(()=>{window.qa.revoked=true});
   await page.getByRole('button',{name:'Actualizar agenda',exact:true}).click();
@@ -101,6 +103,30 @@ try{
   await page.close();
  }
 
+ // Shared elapsed styling: past, ongoing, future and cancelled are distinct; no status change.
+ const tp=await browser.newPage({viewport:{width:390,height:844}});
+ await tp.route(base+'/time-fixture',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><link rel="stylesheet" href="/app/styles.css"><main id="time-test"></main>'}));
+ await tp.goto(base+'/time-fixture');
+ const timeTest=await tp.evaluate(async()=>{
+  const {appointmentTimeEnded,appointmentTimeAttributes,refreshElapsedCards}=await import('/app/js/agenda-time.js');
+  const now={date:'2026-12-29',minute:840};
+  const root=document.getElementById('time-test');
+  const row=(id,end,status,cls='card')=>'<button id="'+id+'" class="'+cls+(status==='cancelada'?' cancel':'')+'" data-status="'+status+'"'+appointmentTimeAttributes('2026-12-29',end,status,now)+'><span class="c">Cita</span></button>';
+  root.innerHTML=row('past','11:00','confirmada')+row('ongoing',870,'confirmada')+row('future',960,'confirmada')+row('cancelled',630,'cancelada')+row('weekly',660,'confirmada','witem');
+  const el=id=>document.getElementById(id);
+  const before=[...root.children].map(x=>x.dataset.agendaEnded||null);
+  const bgcolor=getComputedStyle(el('past')).backgroundColor;
+  const futurecolor=getComputedStyle(el('future')).backgroundColor;
+  const underline=getComputedStyle(el('past').querySelector('.c')).textDecorationLine;
+  refreshElapsedCards(root,{date:'2026-12-29',minute:870});
+  return {before,distinct:bgcolor!==futurecolor,underline,after:el('ongoing').dataset.agendaEnded,unchanged:el('past').dataset.status,prev:appointmentTimeEnded('2026-12-28',1440,'confirmada',now),next:appointmentTimeEnded('2026-12-30',1,'confirmada',now),edge:appointmentTimeEnded(now.date,'14:00','confirmada',now)};
+ });
+ assert.deepEqual(timeTest.before,['true','false','false',null,'true']);
+ assert.equal(timeTest.distinct,true);assert.equal(timeTest.underline,'none');
+ assert.equal(timeTest.after,'true');assert.equal(timeTest.unchanged,'confirmada');
+ assert.equal(timeTest.prev,true);assert.equal(timeTest.next,false);assert.equal(timeTest.edge,true);
+ await tp.close();
+ console.log('PASS browser: elapsed cards and weekly appointments, cancelled distinct, time-only refresh');
  // Absence workflow: one decision at a time; no real email or WhatsApp calls.
  const page=await browser.newPage({viewport:{width:390,height:844}});
  await page.route(base+'/absence-fixture',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app/styles.css"><body><div id="sheetbg" class="sheetbg" hidden></div></body></html>'}));
