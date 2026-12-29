@@ -15,6 +15,12 @@ function mins(s){
  if(typeof s!=='string'||!/^\d{2}:\d{2}$/.test(s))return -1;
  const [h,m]=s.split(':').map(Number);return (h<=23&&m<=59||h===24&&m===0)?h*60+m:-1;
 }
+export function startsInMinutes(date,start,now=cityClock()){
+ if(date!==now.date||start===''||start==null)return null;
+ const at=typeof start==='number'||/^\d+$/.test(String(start))?Number(start):mins(start);
+ const delta=at-now.minute;return Number.isInteger(at)&&at>=0&&delta>=0&&delta<=15?delta:null;
+}
+export function nearStartText(date,start,now=cityClock()){const m=startsInMinutes(date,start,now);return m===null?'':m===0?'La cita comienza ahora.':'La cita comienza en '+m+(m===1?' minuto.':' minutos.');}
 const overlap=(a,b,c,d)=>[a,b,c,d].every(Number.isInteger)&&a<d&&c<b;
 export function availableStarts(agenda,date,staffId,duration,ignoreId=null,now=cityClock()){
  if(!validDate(date)||date<now.date||agenda.business.read_only||!Number.isInteger(duration)||duration<1||duration>480)return [];
@@ -77,6 +83,7 @@ export function renderEditor(editor,agenda,message='',now=cityClock()){
   +select('team-ed-staff',giro.vocab.staffOne,(move?option('','Selecciona',editor.staffId):option('any','Quien esté libre',editor.staffId))+staff.map(s=>option(s.id,s.name,editor.staffId)).join(''))
   +'<div class="f"><label for="team-ed-date">Fecha</label><div class="inp"><input type="date" id="team-ed-date" min="'+now.date+'" value="'+esc(editor.date)+'"'+(editor.source==='sincita'?' disabled':'')+'></div></div>'
   +select('team-ed-start','Horario',option('','Selecciona',editor.startMin)+slots.map(t=>option(t,t12(hhmm(t))+' a '+t12(hhmm(t+duration)),editor.startMin)).join(''))
+  +'<p id="team-near-start" class="note"'+(nearStartText(editor.date,editor.startMin,now)?'':' hidden')+'>'+esc(nearStartText(editor.date,editor.startMin,now))+'</p>'
   +(!slots.length?'<p class="helper">No hay horarios libres para esta selección.</p>':'')
   +(!move?(editor.clientId?'<div class="hcard"><div class="hh">'+esc(editor.clientLabel)+'</div><button type="button" class="btn outline sm" data-team-client-clear>Usar otro cliente</button></div>':'<button type="button" class="btn outline" data-team-clients>Elegir cliente existente</button><div class="f"><label for="team-ed-name">Nombre del cliente'+(editor.source==='sincita'?' (opcional)':'')+'</label><div class="inp"><input id="team-ed-name" maxlength="80" autocomplete="off" value="'+esc(editor.name)+'"></div></div>')+(editor.clientId&&editor.clientHasPhone?'':'<div class="f"><label for="team-ed-phone">WhatsApp'+(editor.source==='sincita'?' (opcional)':'')+'</label><div class="inp"><span class="pre">+52</span><input id="team-ed-phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" value="'+esc(editor.phone)+'"></div></div>')+'<div class="f"><label for="team-ed-email">Correo electrónico (opcional)</label><div class="inp"><input id="team-ed-email" type="email" autocomplete="email" maxlength="320" value="'+esc(editor.email||'')+'" placeholder="nombre@correo.com"></div></div><p class="helper">'+(editor.source==='sincita'?'Los datos de contacto son recomendables para futuros avisos.':'El correo es opcional; WhatsApp es necesario para contactar al cliente.')+'</p>':'')
   +'</div>'+(message?'<p class="err" role="status">'+esc(message)+'</p>':'')+'<button type="button" class="btn outline" data-team-editor-back>Volver</button></div></div>'

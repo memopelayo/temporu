@@ -6,7 +6,7 @@ import {renderAdminAgenda} from '../app/js/team/panel.js';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const owner={id:id(1),slug:'owner-a',name:'Dueño A',role:'owner',suspended:false};
 const admin={id:id(2),slug:'admin-b',name:'Admin B',role:'admin',suspended:false};
-const date='2026-12-24';
+const date='2099-12-24';
 function payload(giro='barberia',read_only=false){
   return {business:{id:admin.id,name:'Negocio <script>',giro_id:giro,read_only},appointments:[
     {id:id(4),client_name:'<img src=x onerror=alert(1)>',staff_id:id(3),staff_name:'Persona',service_name:'Servicio',
@@ -61,6 +61,9 @@ for(const [giro,vocab] of [['barberia','Barberos'],['salon','Estilistas'],['unas
     assert(!html.includes('<img src=x'));assert(!html.includes('987654'));assert(!html.includes('data-team-confirm'));
     const edit=renderAdminAgenda({member:admin,agenda:a,date,filter:'all',perms:both,confirmId:id(4)});
     assert(edit.includes('Confirmar cancelación'));
+    const past=agendaProjection({...payload(giro),appointments:payload(giro).appointments.map(a=>({...a,date:'2000-01-01'}))},admin.id,'2000-01-01');
+    const historical=renderAdminAgenda({member:admin,agenda:past,date:'2000-01-01',filter:'all',perms:both,confirmId:id(4)});
+    assert(!historical.includes('Confirmar cancelación'));
  });
 }
 test('adapter uses same client factory and exact scoped RPC arguments',async()=>{

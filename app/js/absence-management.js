@@ -2,7 +2,7 @@ import {esc,hhmm,t12,longDate,money} from './util.js?v=4eeeb7f0e3';
 import {ic} from './icons.js?v=9435651878';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {waHref} from './messages.js?v=5d6d731a5f';
-import {cityClock} from './team/agenda-editor.js?v=6b97ab7283';
+import {cityClock,nearStartText} from './team/agenda-editor.js?v=20261229a2';
 
 const text=(v)=>esc(String(v??''));
 const time=(m)=>t12(hhmm(Number(m)));
@@ -245,6 +245,9 @@ export function mountAbsenceOffer(data,token,root){
    +(offer.options.some(x=>!x.available)?'<p class="abs-note">'+ic('info',18)+' La disponibilidad cambió. Selecciona una alternativa que siga libre.</p>':'')
    +'<div class="abs-options">'+offer.options.map(x=>'<label class="abs-option'+(!x.available?' unavailable':'')+'"><input type="radio" name="offer-choice" value="'+text(x.id)+'"'+(selection===x.id?' checked':'')+(!x.available?' disabled':'')+'><span><b>'+text(day(x.day))+' · '+text(time(x.start_min))+'</b><small>'+text(x.staff_name)+' · '+text(x.business_name)+' · '+text(money(x.price))+'</small>'+(!x.available?pill('Ya no disponible','wait'):'')+'</span></label>').join('')+'</div>'
    +btn(busy&&activeAction==='public_accept'?'Confirmando nueva cita…':'Confirmar nueva cita','public_accept','primary',!selection||busy?'disabled':'')+btn('Ver otros horarios disponibles','public_other','outline',busy?'disabled':'')+btn('Actualizar disponibilidad','public_refresh','ghost sm',busy?'disabled':'');}
+  const picked=offer?.status==='open'&&selection?(selection.startsWith('other:')?otherRows[Number(selection.slice(6))]:offer.options.find(x=>x.id===selection)):null;
+  const warning=picked&&nearStartText(picked.day||otherDay,picked.start_min);
+  if(warning)body=body.replace(/(<button[^>]*data-absence-action="public_accept")/,'<p class="abs-note" role="status">'+text(warning)+' Confirma solo si puedes llegar a tiempo.</p>$1');
   root.innerHTML='<div class="abs-public"><div class="abs-public-brand">temporu</div><main class="abs-public-main">'+body+(error?'<p class="abs-error" role="alert">'+text(error)+'</p>':'')+'</main></div>';
  };
  async function run(task){if(busy)return;busy=true;error='';render();try{await task();}catch(e){error=e.message||'No se pudo completar.';try{await refresh();selection='';}catch{}}finally{busy=false;render();}}

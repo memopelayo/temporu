@@ -47,6 +47,7 @@ try{
   await page.addInitScript(g=>{window.qa={giro:g,manage:true,revoked:false,cancelled:false,calls:[],ownerReads:0};
    const interval=window.setInterval.bind(window);
    window.setInterval=(fn,ms,...args)=>{if(ms===45000)window.qa.tick=fn;return interval(fn,ms,...args);};},giro);
+  await page.clock.setFixedTime(new Date('2026-12-29T14:00:00Z'));
   await page.route('**/*',route=>{
    const url=route.request().url();
    if(url.startsWith(base+'/'))return route.continue();
@@ -150,21 +151,20 @@ try{
    openTest();
  });
  const manager=page.locator('[data-absence-manager]');
- await manager.getByRole('button',{name:'Resolver cita',exact:true}).click();
- await manager.getByRole('button',{name:'Proponer alternativas',exact:true}).click();
- await manager.getByText('Paso 3 de 6',{exact:true}).waitFor();
+ await manager.getByRole('button',{name:'Reasignar manualmente',exact:true}).click();
+ await manager.getByText('Paso 3 de 4',{exact:true}).waitFor();
  await manager.locator('[data-absence-action="pick"]').click();
  assert.equal(await manager.locator('[data-absence-action="pick"]').getAttribute('aria-pressed'),'true');
- await manager.getByRole('button',{name:'Revisar propuesta',exact:true}).click();
- await manager.getByText('Paso 4 de 6',{exact:true}).waitFor();
+ await manager.getByRole('button',{name:'Continuar',exact:true}).click();
+ await manager.getByText('Paso 4 de 4',{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(()=>actions),[]);
- await manager.getByRole('button',{name:'Enviar propuesta',exact:true}).click();
+ await manager.getByRole('button',{name:'Enviar opciones al cliente',exact:true}).click();
  await manager.getByRole('link',{name:'Enviar por WhatsApp'}).waitFor();
  assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/Luis · Centro · \$450/);
  assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/cita.html#ausencia=/);
- assert(await manager.getByText('Correo procesado',{exact:true}).isVisible());
+ assert(await manager.getByText('Envío registrado',{exact:true}).isVisible());
  assert.equal(await manager.getByText('Confirmar contacto',{exact:true}).count(),0);
- await manager.getByRole('button',{name:'Registrar aceptación manual'}).click();
+ await manager.getByRole('button',{name:'Registrar aceptación'}).click();
  await manager.locator('#abs-manual-method').selectOption('phone');
  await manager.getByRole('button',{name:'Confirmar aceptación y cambio'}).click();
  await manager.getByRole('button',{name:'Finalizar incidencia'}).waitFor();
@@ -172,11 +172,10 @@ try{
  await manager.getByRole('button',{name:'Finalizar incidencia'}).click();
  await manager.getByText('Finalizada',{exact:true}).waitFor();
  await page.evaluate(()=>openTest());
- await manager.getByRole('button',{name:'Resolver cita',exact:true}).click();
- await manager.getByRole('button',{name:'Cancelar cita por ausencia'}).click();
+ await manager.getByRole('button',{name:'Cancelar cita',exact:true}).click();
  await manager.getByRole('button',{name:'Volver sin cancelar'}).click();
  assert.equal(await page.evaluate(()=>actions.includes('cancel')),false);
- await manager.getByRole('button',{name:'Cancelar cita por ausencia'}).click();
+ await manager.getByRole('button',{name:'Cancelar cita',exact:true}).click();
  await manager.getByRole('button',{name:'Confirmar cancelación'}).click();
  await manager.getByRole('link',{name:'Enviar por WhatsApp'}).waitFor();
  assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/cancelamos tu cita/);
@@ -194,7 +193,7 @@ try{
  await manager.locator('.abs-history summary').click();
  await manager.locator('.abs-history-row').click();
  await manager.getByText('Cita original conservada',{exact:true}).waitFor();
- assert.equal(await manager.getByRole('button',{name:'Resolver cita',exact:true}).count(),0);
+ assert.equal(await manager.getByRole('button',{name:'Reasignar manualmente',exact:true}).count(),0);
  await page.evaluate(()=>openElapsedTest());
  await manager.getByText('No hay ausencias pendientes',{exact:true}).waitFor();
  assert.equal(await manager.getByText('Gestiones pendientes',{exact:false}).count(),0);
@@ -202,7 +201,7 @@ try{
  await manager.locator('.abs-history-row').click();
  await manager.getByText('Archivada · horario transcurrido',{exact:true}).waitFor();
  assert.equal(await manager.getByText('Falta avisar al cliente',{exact:false}).count(),0);
- assert.equal(await manager.getByRole('button',{name:'Resolver cita',exact:true}).count(),0);
+ assert.equal(await manager.getByRole('button',{name:'Reasignar manualmente',exact:true}).count(),0);
  await manager.getByRole('button',{name:'Consultar detalle',exact:true}).click();
  assert.equal(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).count(),0);
  assert.equal(await manager.getByRole('button',{name:'Finalizar incidencia'}).count(),0);

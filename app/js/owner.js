@@ -1,6 +1,7 @@
+import {nearStartText} from './team/agenda-editor.js?v=20261229a2';
 // Absence return history release.
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from './absence-management.js?v=20261229g1';
+import {openAbsenceManager} from './absence-management.js?v=20261229a2';
 import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
@@ -8,18 +9,18 @@ import {
 } from './availability.js?v=1e4c457e45';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261229g1';
+import { createData } from './data/index.js?v=20261229a2';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261229g1';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261229a2';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261229g1';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261229a2';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
-import { mountOwnerTeam } from './team/owner-panel.js?v=20261229g1';
+import { mountOwnerTeam } from './team/owner-panel.js?v=20261229a2';
 import {mountBusinessMedia} from './team/business-media.js?v=0e4ed20c92';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
@@ -37,7 +38,7 @@ import {
 } from './util.js?v=4eeeb7f0e3';
 import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
-import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from './agenda-time.js?v=20261229f1';
+import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from './agenda-time.js?v=20261229a2';
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=20261229f5';
 
 import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=f0c1b998fa';
@@ -377,6 +378,7 @@ function screenForm() {
     + '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="chips">' + staffBtns + '</div>'
     + '<div class="sec"><h3>Día</h3></div><div class="days">' + dayBtns + '</div>'
     + '<div class="sec"><h3>Hora de inicio</h3></div>'
+    + (nearStartText(d.date,d.start)?'<p class="note">'+ic('clock',16)+'<span>'+esc(nearStartText(d.date,d.start))+' Confirma que el cliente pueda llegar a tiempo.</span></p>':'')
     + (slotBtns ? '<div class="slots">' + slotBtns + '</div>' : '<div class="empty">Este día está cerrado o no hay hueco para este servicio.</div>')
     + '<p class="err" id="err" hidden></p></div>', { sub: d.id ? 'Cambiar cita' : v().newAppointment, action, tab: 'agenda' });
 }

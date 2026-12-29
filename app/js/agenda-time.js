@@ -1,5 +1,5 @@
 // Shared visual lifecycle for Solo, Team and Pro. A past time is not attendance.
-import { cityClock } from './team/agenda-editor.js?v=6b97ab7283';
+import { cityClock } from './team/agenda-editor.js?v=20261229a2';
 function endMinute(end) {
   if (Number.isInteger(end)) return end>=0&&end<=1440?end:null;
   if (typeof end!=='string'||!/^\d{2}:\d{2}$/.test(end)) return null;

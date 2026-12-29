@@ -38,3 +38,6 @@ test('released and finished incidents appear only in compact history bucket',asy
 });
 
 test('automatic suggestions preserve a maximum of three diverse choices',async()=>{const {rankAbsenceChoices,MAX_ABSENCE_OPTIONS}=await import('../app/js/absence-management.js');const base={day:'2026-12-29',service_id:'s',staff_id:'a',business_id:'local',load:0};const rows=[{...base,start_min:600},{...base,start_min:630},{...base,business_id:'other',start_min:600},{...base,start_min:660}];const r=rankAbsenceChoices(rows,'local',600);assert.equal(MAX_ABSENCE_OPTIONS,3);assert.equal(r.length,3);assert.equal(r[2].business_id,'other');});
+
+import {startsInMinutes,nearStartText} from '../app/js/team/agenda-editor.js';
+test('near appointment warning uses actual minutes, not past or distant times',()=>{const clock={date:'2026-12-29',minute:960};assert.equal(startsInMinutes(clock.date,'16:15',clock),15);assert.equal(startsInMinutes(clock.date,'16:00',clock),0);assert.equal(startsInMinutes(clock.date,'15:59',clock),null);assert.equal(startsInMinutes(clock.date,'16:16',clock),null);assert.equal(startsInMinutes(clock.date,'',clock),null);assert.match(nearStartText(clock.date,961,clock),/1 minuto/);});

@@ -2,23 +2,23 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from '../absence-management.js?v=20261229g1';
-import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=20261229g1';
+import {openAbsenceManager} from '../absence-management.js?v=20261229a2';
+import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=20261229a2';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
 import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
 import { applyTheme, toast } from '../dom.js?v=dee1b89adc';
 import { getGiro } from '../giros/index.js?v=3251423e05';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js?v=561b849608';
-import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=20261229g1';
-import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=20261229g1';
-import { mountServiceManager, mayViewServices } from './services-panel.js?v=20261229g1';
-import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=20261229g1';
-import { mountClientManager } from './clients-panel.js?v=20261229g1';
-import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=6b97ab7283';
+import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=20261229a2';
+import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=20261229a2';
+import { mountServiceManager, mayViewServices } from './services-panel.js?v=20261229a2';
+import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=20261229a2';
+import { mountClientManager } from './clients-panel.js?v=20261229a2';
+import { nearStartText, cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=20261229a2';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
-import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from '../agenda-time.js?v=20261229f1';
+import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from '../agenda-time.js?v=20261229a2';
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=20261229f5';
 
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=f0c1b998fa';
@@ -221,6 +221,8 @@ export function mountAdmin(data,member,userId,proContext=null) {
   function updateEditorValidity(){
     if(!editor||!agenda||clientPage||busy)return;
     captureEditor();
+    const warning=root.querySelector('#team-near-start');
+    if(warning){warning.textContent=nearStartText(editor.date,editor.startMin);warning.hidden=!warning.textContent;}
     const form={name:root.querySelector('#team-ed-name'),phone:root.querySelector('#team-ed-phone'),email:root.querySelector('#team-ed-email')};
     if(editor.kind==='book'){
       const errors=contactErrors(editor.name,editor.phone,editor.email,{optional:editor.source==='sincita',emailOptional:true,existingName:!!editor.clientId,existingPhone:!!editor.clientHasPhone});

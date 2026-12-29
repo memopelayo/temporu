@@ -1,12 +1,14 @@
+import {nearStartText} from './team/agenda-editor.js?v=20261229a2';
+import {appointmentTimeEnded} from './agenda-time.js?v=20261229a2';
 // Absence return history release.
 import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
-import {mountAbsenceOffer} from './absence-management.js?v=20261229g1';
+import {mountAbsenceOffer} from './absence-management.js?v=20261229a2';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
 import { waHref } from './messages.js?v=5d6d731a5f';
 import { showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261229g1';
+import { createData } from './data/index.js?v=20261229a2';
 import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
 import { mascotHtml, sealHtml } from './brand.js?v=2357325906';
@@ -256,6 +258,7 @@ function renderDatos() {
     + '<div class="f"><label for="c-email">Tu correo electrónico</label><div class="inp">' + ic('paper-plane-right', 18)
     + '<input id="c-email" data-testid="client-email" type="email" inputmode="email" autocomplete="email" maxlength="320" placeholder="Correo para confirmación" required></div>'
     + '<p class="helper"><span>Te enviaremos la confirmación y cualquier cambio de tu cita a este correo.</span></p></div></div>'
+    + (nearStartText(book.date,book.start)?'<p class="note">'+ic('clock',16)+'<span>'+esc(nearStartText(book.date,book.start))+' Confirma solo si puedes llegar a tiempo.</span></p>':'')
     + '<p class="err" id="err" hidden></p>'
     + '<p class="note">' + ic('lock-simple', 16) + '<span>El negocio podrá contactarte en tu WhatsApp. No se envían recordatorios automáticos por WhatsApp.</span></p>'
     + '</div></div>'
@@ -446,10 +449,13 @@ async function confirmBookingRemote(name, phone, email) {
 function renderCita() {
   const appt = found.appt;
   const alive = appt.status !== 'cancelada';
-  const allowed = canChange(appt, state.business.cancelHours);
+  const ended=appointmentTimeEnded(appt.date,appt.end||addMinutes(appt.start,appt.durationMin),appt.status);
+  const allowed = !ended&&canChange(appt, state.business.cancelHours);
   let extra = '';
   if (!alive) {
     extra = '<div class="note">' + ic('info', 16) + '<span>Esta cita está cancelada y el horario quedó libre.</span></div>';
+  } else if (ended) {
+    extra = '<div class="note">'+ic('clock',16)+'<span>El horario de esta cita ya transcurrió. Puedes consultar sus datos.</span></div>';
   } else if (changing) {
     extra = renderChange();
   } else if (ro()) {
@@ -488,7 +494,7 @@ function renderChange() {
 async function saveChange() {
   if (ro()) return;
   const appt = found.appt;
-  if (!canChange(appt, state.business.cancelHours)) { toast('Ya no se puede cambiar en línea.'); return; }
+  if (appointmentTimeEnded(appt.date,appt.end||addMinutes(appt.start,appt.durationMin),appt.status)||!canChange(appt, state.business.cancelHours)) { toast('Ya no se puede cambiar en línea.'); return; }
   if (data.kind === 'supabase') {
     try {
       const next = await data.reschedulePublic({ code: appt.code, date: book.date, start: book.start });
@@ -520,7 +526,7 @@ async function saveChange() {
 async function doCancel() {
   closeSheet();
   const appt = found.appt;
-  if (ro() || !canChange(appt, state.business.cancelHours)) return;
+  if (ro() || appointmentTimeEnded(appt.date,appt.end||addMinutes(appt.start,appt.durationMin),appt.status)||!canChange(appt, state.business.cancelHours)) return;
   if (data.kind === 'supabase') {
     try {
       const next = await data.cancelPublic(appt.code);
