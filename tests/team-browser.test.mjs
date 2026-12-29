@@ -123,7 +123,12 @@ try{
  const manager=page.locator('[data-absence-manager]');
  await manager.getByRole('button',{name:'Resolver cita',exact:true}).click();
  await manager.getByRole('button',{name:'Proponer alternativas',exact:true}).click();
- await manager.locator('[data-absence-choice]').check();
+ await manager.getByText('Paso 3 de 6',{exact:true}).waitFor();
+ await manager.locator('[data-absence-action="pick"]').click();
+ assert.equal(await manager.locator('[data-absence-action="pick"]').getAttribute('aria-pressed'),'true');
+ await manager.getByRole('button',{name:'Revisar propuesta',exact:true}).click();
+ await manager.getByText('Paso 4 de 6',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>actions),[]);
  await manager.getByRole('button',{name:'Enviar propuesta',exact:true}).click();
  await manager.getByRole('link',{name:'Enviar por WhatsApp'}).waitFor();
  assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/Luis · Centro · \$450/);
