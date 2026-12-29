@@ -282,3 +282,12 @@ test('una versión modificada en servidor impide sobrescribir la misma cita', as
   await assert.rejects(saveExistingBusiness(client, state, snapshot, noLogo), /otro dispositivo/);
   assert.equal(rows.appointments[0].notes, 'Nota remota');
 });
+
+test('correo nuevo guardado y otros datos de envío intactos',async()=>{
+ const rows=fixture();const {state,snapshot}=open(rows);const client=fakeClient(rows);
+ state.appointments[0].clientEmail='nuevo@example.invalid';
+ await saveExistingBusiness(client,state,snapshot,noLogo);
+ assert.equal(rows.appointments[0].client_email,'nuevo@example.invalid');
+ assert.equal(rows.appointments[0].confirmation_email_sent_at,'2030-01-14T12:00:00Z');
+ assert.deepEqual(client.writes[0].payload,{client_email:'nuevo@example.invalid'});
+});

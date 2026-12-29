@@ -33,20 +33,12 @@ let appointmentBusy = false;
 async function appointmentAction(button, task) {
   if (appointmentBusy) return;
   appointmentBusy = true;
-  const booking=button.hasAttribute('data-confirm');
-  const wasDisabled = button.disabled;
-  const finish=booking?pendingButton(button,'Confirmando cita…'):null;
-  button.disabled = true;
-  button.setAttribute('aria-busy', 'true');
+  const finish=button.hasAttribute('data-confirm')?pendingButton(button,'Confirmando cita…'):pendingButton(button,button.hasAttribute('data-cancel-yes')?'Cancelando cita…':'Guardando cambio…');
   try { await task(); }
   catch (err) { toast(esc(err.message || 'No se confirmó el cambio. Revisa antes de repetir.')); }
   finally {
     appointmentBusy = false;
-    if(finish){finish();updatePublicValidation();}
-    else if (button.isConnected) {
-      button.disabled = wasDisabled;
-      button.removeAttribute('aria-busy');
-    }
+    finish();updatePublicValidation();
   }
 }
 
@@ -337,7 +329,7 @@ function emailNote() {
       + '<span>Te mandamos la confirmación a <b>' + esc(book.email) + '</b>. Ahí van tu referencia y tu liga.</span></p>';
   }
   const reason = book.mail && book.mail.reason;
-  if (reason === 'not_configured') {
+  if (reason === 'not_configured' || reason === 'qa_delivery_disabled') {
     return '<p class="note" data-testid="email-note">' + ic('paper-plane-right', 16)
       + '<span>Guardamos <b>' + esc(book.email) + '</b>. El envío de correo está desactivado en este momento. Guarda tu referencia y tu liga.</span></p>';
   }
