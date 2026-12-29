@@ -1,6 +1,6 @@
 // Absence return history release.
 import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
-import {mountAbsenceOffer} from './absence-management.js?v=2f2fc07c52';
+import {mountAbsenceOffer} from './absence-management.js?v=20261229e1';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';

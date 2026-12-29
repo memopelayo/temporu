@@ -43,7 +43,7 @@ export function eligibleStaff(staff,cases,period){
  return staff.filter(s=>s.active!==false&&!cases.some(c=>c.staff_id===s.id&&!c.released_at&&stamp(c.start_date,c.start_min)<stamp(period.to,period.end)&&stamp(c.end_date,c.end_min)>stamp(period.from,period.start)));
 }
 export function caseGroup(c,clock=cityClock()){return active(c,clock)?'active':countDone(c)<caseCount(c)?'pending':'history';}
-function caseLabel(c){return active(c)?'Ausente':c.released_at?'Regreso registrado':'Periodo terminado';}
+function caseLabel(c){return active(c)?'Ausente':c.released_at?'Regreso registrado':'Ausencia terminada';}
 function periodLabel(c){return c.start_min===0&&c.end_min===1440?'Todo el día':time(c.start_min)+' a '+(c.end_min===1440?'fin del día':time(c.end_min));}
 function originalUnchanged(i){const a=i.original,n=i.current;return n.status==='confirmada'&&['business_id','staff_id','service_id','date','start_min','end_min','price'].every(k=>String(a[k])===String(n[k]));}
 function canKeep(c,i,clock){return !active(c,clock)&&!i.finished_at&&!resolved(i)&&originalUnchanged(i)&&stamp(i.original.date,i.original.start_min)>stamp(clock.date,clock.minute??clock.minutes??0);}
@@ -51,7 +51,7 @@ function title(title,sub,back=false){return '<div class="abs-title"><div>'+(back
 function field(label,control){return '<label class="abs-field"><span>'+text(label)+'</span>'+control+'</label>';}
 function select(name,rows,current){return '<select id="'+name+'">'+options(rows,current)+'</select>';}
 const input=(id,type,value,more='')=>'<input id="'+id+'" type="'+type+'" value="'+text(value)+'" '+more+'>';
-function status(i){return i.finished_at?pill(i.outcome==='external'&&originalUnchanged(i)?'Cita original conservada':'Finalizada','good'):pill(i.outcome==='external'&&originalUnchanged(i)?'Cita original conservada':labels[i.outcome]||'Pendiente',resolved(i)?'good':i.outcome==='response'?'hot':'wait');}
+function status(i){if(i.archived_elapsed)return pill('Archivada · horario transcurrido','good');return i.finished_at?pill(i.outcome==='external'&&originalUnchanged(i)?'Cita original conservada':'Finalizada','good'):pill(i.outcome==='external'&&originalUnchanged(i)?'Cita original conservada':labels[i.outcome]||'Pendiente',resolved(i)?'good':i.outcome==='response'?'hot':'wait');}
 function urgency(i){if(i.finished_at||resolved(i))return '';const u=absenceUrgency(i.original);return u==='urgent'?pill('Urgente','hot'):u==='attention'?pill('Requiere atención','wait'):'';}
 function stats(c){const total=caseCount(c),done=countDone(c),remaining=total-done;return '<div class="abs-stats"><div><small>Afectadas</small><strong>'+total+'</strong></div><div><small>Finalizadas</small><strong>'+done+'</strong></div><div><small>Pendientes</small><strong'+(remaining?' class="abs-warn"':'')+'>'+remaining+'</strong></div></div><div class="abs-progress" role="progressbar" aria-label="Casos finalizados" aria-valuenow="'+done+'" aria-valuemax="'+Math.max(total,1)+'"><i style="width:'+(total?done/total*100:100)+'%"></i></div>';}
 function returnLabel(c){if(!c.released_at)return '';const t=cityClock(new Date(c.released_at));return 'Regresó '+day(t.date)+' · '+time(t.minute);}
@@ -59,7 +59,7 @@ function historyRow(c){return '<button type="button" class="abs-history-row" dat
 export function absenceBuckets(cases,clock=cityClock()){return {active:cases.filter(c=>caseGroup(c,clock)==='active'),pending:cases.filter(c=>caseGroup(c,clock)==='pending'),history:cases.filter(c=>caseGroup(c,clock)==='history')};}
 function summary(c){return '<div class="abs-group"><div class="abs-line"><div><b>'+text(c.staff_name)+'</b><small>'+text(day(c.start_date))+(c.end_date!==c.start_date?' – '+text(day(c.end_date)):'')+' · '+text(periodLabel(c))+'</small></div>'+pill(caseLabel(c),active(c)?'wait':'good')+'</div>'+stats(c)+btn('Gestionar ausencia','case','outline','data-id="'+text(c.id)+'"')+'</div>';}
 function card(i){const a=i.original,n=i.current;
-return '<article class="abs-appointment"><div class="abs-line"><small>'+text(day(a.date))+' · '+text(time(a.start_min))+'</small>'+status(i)+'</div><h3>'+text(i.client_name)+'</h3><p>'+text(a.service_name)+' · '+text(money(a.price))+'</p>'+urgency(i)+(resolved(i)&&i.outcome!=='cancelled'?'<div class="abs-result">'+ic('check-circle',18)+' '+text(n.staff_name)+' · '+text(day(n.date))+' · '+text(time(n.start_min))+'</div>':'')+'<div class="abs-contact">'+(i.accepted?ic('checks',16)+' Aceptación registrada':i.outcome==='cancelled'?(i.contacted_at?ic('checks',16)+' Cliente avisado':ic('chat-circle-text',16)+' Falta avisar al cliente'):i.outcome==='proposal'?ic('chat-circle-text',16)+' Propuesta pendiente de aceptación':'')+'</div>'+btn(i.finished_at?'Consultar detalle':'Resolver cita','item',i.finished_at?'ghost':'outline','data-id="'+text(i.id)+'"')+'</article>';}
+return '<article class="abs-appointment"><div class="abs-line"><small>'+text(day(a.date))+' · '+text(time(a.start_min))+'</small>'+status(i)+'</div><h3>'+text(i.client_name)+'</h3><p>'+text(a.service_name)+' · '+text(money(a.price))+'</p>'+urgency(i)+(!i.archived_elapsed&&resolved(i)&&i.outcome!=='cancelled'?'<div class="abs-result">'+ic('check-circle',18)+' '+text(n.staff_name)+' · '+text(day(n.date))+' · '+text(time(n.start_min))+'</div>':'')+'<div class="abs-contact">'+(i.archived_elapsed?'Horario transcurrido. La cita conserva su estado: '+text(({cancelada:'Cancelada',confirmada:'Confirmada',completada:'Completada',no_show:'No se presentó'})[n.status]||n.status)+'.':i.accepted?ic('checks',16)+' Aceptación registrada':i.outcome==='cancelled'?(i.contacted_at?ic('checks',16)+' Cliente avisado':ic('chat-circle-text',16)+' Falta avisar al cliente'):i.outcome==='proposal'?ic('chat-circle-text',16)+' Propuesta pendiente de aceptación':'')+'</div>'+btn(i.finished_at?'Consultar detalle':'Resolver cita','item',i.finished_at?'ghost':'outline','data-id="'+text(i.id)+'"')+'</article>';}
 const candidateKey=r=>[r.business_id,r.staff_id,r.service_id,r.day,r.start_min].join(':');
 export function groupAlternatives(rows,bid,scope='local'){
  const groups=new Map();
@@ -154,7 +154,7 @@ export function openAbsenceManager({data:rawData,bid,staff,canWrite=true,onClose
       more+=btn('Registrar cambio realizado por otra vía','external','outline');
     }
     if(i.has_email&&['pending','failed'].includes(i.mail))more+=btn('Reintentar correo','retry_mail','ghost sm');
-   }else if(resolved(i))more+=mailLine(i);
+   }else if(resolved(i)&&!i.archived_elapsed)more+=mailLine(i);
    return title('Gestionar cita','',true)+itemCard(i)+'<div class="abs-actions">'+more+'</div>';
   }
   const buckets=absenceBuckets(cases,now());

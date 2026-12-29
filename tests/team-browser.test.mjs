@@ -110,8 +110,8 @@ try{
    const original={id:'appt',date:'2099-06-15',start_min:540,staff_name:'Carlos',staff_id:'c',business_id:'b',service_name:'Corte',price:450,status:'confirmada'};
    const option={id:'opt',day:'2099-06-15',start_min:600,staff_name:'Luis',staff_id:'l',business_name:'Centro',business_id:'b',service_id:'s',service_name:'Corte',duration:30,price:450,available:true,rank:1};
    let item={id:'item',original,current:{...original},client_name:'Cliente ejemplo',has_email:true,whatsapp:'2221234567',outcome:'pending'};
-   let releasedAt=null;
-   const snapshot=()=>[{released_at:releasedAt,id:'case',staff_name:'Carlos',start_date:original.date,end_date:original.date,start_min:0,end_min:1440,items:[item]}];
+   let releasedAt=null,elapsedArchive=false;
+   const snapshot=()=>[{released_at:releasedAt,id:'case',staff_name:'Carlos',start_date:elapsedArchive?'2000-01-01':original.date,end_date:elapsedArchive?'2000-01-01':original.date,start_min:0,end_min:1440,items:[item]}];
    window.actions=[];
    const data={absenceList:async()=>snapshot(),absenceCandidates:async()=>[option],
      absenceRelease:async()=>{releasedAt=new Date().toISOString();item={...item,outcome:'external',finished_at:releasedAt};actions.push('release');return snapshot();},
@@ -119,7 +119,8 @@ try{
      absencePublicOffer:async()=>({status:'open',options:[option]}),
      sendAppointmentUpdate:async()=>{item.mail='sent';actions.push('mail');return {ok:true};},
      absenceManual:async args=>{actions.push(args.p_action);if(args.p_action==='choose'){item={...item,outcome:'rescheduled',current:{...original,start_min:600,staff_name:'Luis'},accepted:true,contacted_at:'now',contact_method:args.p_method};}if(args.p_action==='cancel'){item={...item,outcome:'cancelled',current:{...original,status:'cancelada'},contacted_at:null,accepted:false};}if(args.p_action==='contact')item.contacted_at='now';if(args.p_action==='finish')item.finished_at='now';return snapshot();}};
-   window.openTest=()=>{releasedAt=null;item={id:'item',original,current:{...original},client_name:'Cliente ejemplo',has_email:true,whatsapp:'2221234567',outcome:'pending'};openAbsenceManager({data,bid:'b',staff:[],initialCase:'case'});};
+   window.openTest=()=>{releasedAt=null;elapsedArchive=false;item={id:'item',original,current:{...original},client_name:'Cliente ejemplo',has_email:true,whatsapp:'2221234567',outcome:'pending'};openAbsenceManager({data,bid:'b',staff:[],initialCase:'case'});};
+   window.openElapsedTest=()=>{releasedAt=null;elapsedArchive=true;item={id:'item',original:{...original,date:'2000-01-01'},current:{...original,status:'cancelada'},client_name:'Cliente ejemplo',has_email:true,outcome:'cancelled',finished_at:'now',archived_elapsed:true};openAbsenceManager({data,bid:'b',staff:[]});};
    openTest();
  });
  const manager=page.locator('[data-absence-manager]');
@@ -168,6 +169,17 @@ try{
  await manager.locator('.abs-history-row').click();
  await manager.getByText('Cita original conservada',{exact:true}).waitFor();
  assert.equal(await manager.getByRole('button',{name:'Resolver cita',exact:true}).count(),0);
- console.log('PASS browser: absence proposal, cancellation, automatic return and compact history');
+ await page.evaluate(()=>openElapsedTest());
+ await manager.getByText('No hay ausencias pendientes',{exact:true}).waitFor();
+ assert.equal(await manager.getByText('Gestiones pendientes',{exact:false}).count(),0);
+ await manager.locator('.abs-history summary').click();
+ await manager.locator('.abs-history-row').click();
+ await manager.getByText('Archivada · horario transcurrido',{exact:true}).waitFor();
+ assert.equal(await manager.getByText('Falta avisar al cliente',{exact:false}).count(),0);
+ assert.equal(await manager.getByRole('button',{name:'Resolver cita',exact:true}).count(),0);
+ await manager.getByRole('button',{name:'Consultar detalle',exact:true}).click();
+ assert.equal(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).count(),0);
+ assert.equal(await manager.getByRole('button',{name:'Finalizar incidencia'}).count(),0);
+ console.log('PASS browser: absence proposal, cancellation, automatic return, expired archives and compact history');
  await page.close();
 }finally{await browser.close();await new Promise(r=>server.close(r));}
