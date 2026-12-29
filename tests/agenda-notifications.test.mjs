@@ -43,3 +43,21 @@ test('Pro supervisory alert is distinct from a booking and its action is optiona
  assert.doesNotMatch(notificationPanel(feed),/data-notifications-alert=/);
  assert.match(notificationPanel({unread:0,items:[]},{global:true}),/alertas relevantes para tu función/);
 });
+
+test('internal notices identify the other actor and walk-ins; public notices identify the origin',()=>{
+ const row={id,kind:'new',is_read:false,event_origin:'internal',actor_name:'<Hugo>',actor_role:'admin',appointment_source:'manual'};
+ const render=r=>notificationPanel({unread:1,items:[r]});
+ assert.match(render(row),/Nueva cita registrada/);
+ assert.match(render(row),/&lt;Hugo&gt; · Administrador/);
+ assert.match(render({...row,appointment_source:'sincita'}),/Atención sin cita registrada/);
+ assert.match(render({...row,event_origin:'public'}),/Cliente · Liga pública/);
+ assert.match(render({...row,event_origin:'public'}),/Nueva reservación/);
+});
+
+test('global agenda activity displays branch but is not an actionable alert',()=>{
+ const row={id,kind:'agenda',title:'Nueva cita registrada',body:'Administrador',local_name:'Centro',is_read:false};
+ const feed=normalizeNotifications({unread:1,items:[row]});
+ assert.equal(feed.items.length,1);
+ const html=notificationPanel(feed,{global:true,showAlert:true});
+ assert.match(html,/Centro/);assert.match(html,/Nueva cita registrada/);assert.doesNotMatch(html,/Ver alerta/);
+});

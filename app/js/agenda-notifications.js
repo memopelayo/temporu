@@ -2,13 +2,13 @@ import {esc,longDate,hhmm,t12} from './util.js?v=4eeeb7f0e3';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {ic} from './icons.js?v=9435651878';
 
-const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu',alert:'Alerta operativa',absence:'Ausencia de profesional',absence_accepted:'Cliente aceptó el cambio',absence_response:'Cliente solicita otra alternativa'};
-const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text',alert:'bell',absence:'calendar-x',absence_accepted:'checks',absence_response:'chat-circle-text'};
+const kinds={new:'Nueva reservación',rescheduled:'Cambio de horario',cancelled:'Cita cancelada',announcement:'Comunicado de Temporu',agenda:'Actividad de agenda',alert:'Alerta operativa',absence:'Ausencia de profesional',absence_accepted:'Cliente aceptó el cambio',absence_response:'Cliente solicita otra alternativa'};
+const kindIcons={new:'calendar-plus',rescheduled:'clock',cancelled:'calendar-x',announcement:'chat-circle-text',agenda:'calendar-plus',alert:'bell',absence:'calendar-x',absence_accepted:'checks',absence_response:'chat-circle-text'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function normalizeNotifications(value) {
   if(!value||!Number.isSafeInteger(Number(value.unread))||Number(value.unread)<0||!Array.isArray(value.items))throw Error('No se pudo consultar notificaciones');
-  const items=value.items.filter(row=>row&&uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean'&&(!['announcement','alert','absence'].includes(row.kind)||(typeof row.title==='string'&&typeof row.body==='string')));
+  const items=value.items.filter(row=>row&&uuid.test(row.id)&&Object.hasOwn(kinds,row.kind)&&typeof row.is_read==='boolean'&&(!['announcement','alert','absence','agenda'].includes(row.kind)||(typeof row.title==='string'&&typeof row.body==='string')));
   return {unread:Number(value.unread),items};
 }
 export function notificationButton(unread=0) {
@@ -24,16 +24,28 @@ function eventDate(value){
   if(!Number.isFinite(date.getTime()))return '';
   return new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(date);
 }
+const actorRoles={owner:'Dueño',admin:'Administrador',administrator:'Administrador',local_admin:'Administrador de sucursal',general_manager:'Gerente general'};
+function notificationContext(row){
+  if(row.event_origin==='public')return 'Cliente · Liga pública';
+  if(row.event_origin==='internal')return [row.actor_name,actorRoles[row.actor_role]].filter(Boolean).filter((s,i,a)=>a.indexOf(s)===i).join(' · ')||'Equipo';
+  if(row.event_origin==='system')return 'Actividad de la agenda';
+  return '';
+}
+function notificationTitle(row){
+  if(row.kind==='new'&&row.event_origin==='internal')return row.appointment_source==='sincita'?'Atención sin cita registrada':'Nueva cita registrada';
+  return kinds[row.kind];
+}
 function notificationRow(row,showAlert=false){
-  const announcement=row.kind==='announcement',alert=row.kind==='alert'||row.kind==='absence',message=announcement||alert;
+  const announcement=row.kind==='announcement',alert=row.kind==='alert'||row.kind==='absence',agenda=row.kind==='agenda',message=announcement||alert||agenda;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(row.appointment_date||'')?longDate(row.appointment_date):'';
   const timestamp=[date,time(row.start_min)].filter(Boolean).join(' · ');
   const detail=[row.client_name,row.service_name].filter(Boolean).join(' · ');
   const published=eventDate(row.event_at);
+  const context=[row.local_name,notificationContext(row)].filter(Boolean).join(' · ');
   return '<article class="agenda-notification-row kind-'+row.kind+(row.is_read?'':' unread')+'">'
     +'<span class="agenda-notification-icon" aria-hidden="true">'+ic(kindIcons[row.kind],20)+'</span><div class="agenda-notification-content">'
-    +(announcement?'<span class="agenda-notification-source">Temporu</span>':alert?'<span class="agenda-notification-source">'+esc(row.local_name||'Sucursal')+(row.priority==='high'?' · Alta prioridad':'')+'</span>':'')
-    +'<b>'+esc(message?row.title:kinds[row.kind])+'</b>'
+    +(announcement?'<span class="agenda-notification-source">Temporu</span>':(alert||agenda)?'<span class="agenda-notification-source">'+esc(row.local_name||'Sucursal')+(row.priority==='high'?' · Alta prioridad':'')+'</span>':context?'<span class="agenda-notification-source">'+esc(context)+'</span>':'')
+    +'<b>'+esc(message?row.title:notificationTitle(row))+'</b>'
     +(message?'<p class="agenda-notification-body">'+esc(row.body)+'</p>':(detail?'<p>'+esc(detail)+'</p>':''))
     +(!message&&timestamp?'<small>'+esc(timestamp)+'</small>':'')
     +(published?'<time class="agenda-notification-date">'+esc(published)+'</time>':'')
@@ -49,7 +61,7 @@ export function notificationPanel(feed,{loading=false,error='',busy=false,availa
     +(!available?'<p class="sub">Las notificaciones están disponibles en la agenda en línea.</p>':'')
     +(error?'<p class="err" role="status">'+esc(error)+'</p><button type="button" class="btn outline sm" data-notifications-retry>Reintentar</button>':'')
     +(loading&&!items.length?'<p class="sub" role="status">Consultando notificaciones…</p>':'')
-    +(available&&!loading&&!error&&!items.length?'<div class="agenda-notification-empty"><span>'+ic('bell',26)+'</span><b>Todavía no hay notificaciones</b><p>'+(global?'Aquí verás las alertas relevantes para tu función.':'Aquí verás la actividad de tu agenda y los comunicados de Temporu.')+'</p></div>':'')
+    +(available&&!loading&&!error&&!items.length?'<div class="agenda-notification-empty"><span>'+ic('bell',26)+'</span><b>Todavía no hay notificaciones</b><p>'+(global?'Aquí verás la actividad y las alertas relevantes para tu función.':'Aquí verás la actividad de tu agenda y los comunicados de Temporu.')+'</p></div>':'')
     +(items.length?'<div class="agenda-notification-list">'+items.map(row=>notificationRow(row,showAlert)).join('')+'</div>':'')
     +(items.some(r=>!r.is_read)?'<button type="button" class="btn outline sm agenda-notification-ack" data-notifications-ack'+(busy?' disabled':'')+'>'+ic('checks',18)+'Marcar visibles como leídas</button>':'')+'</section>';
 }
