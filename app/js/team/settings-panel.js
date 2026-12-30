@@ -4,7 +4,7 @@ import {colorPickerHtml,syncColorPicker} from '../bits.js?v=36e1dcddff';
 import {parseMapsLink} from '../place.js?v=e7912d51dc';
 import {chooseMembership,effectivePermissions} from './access.js?v=561b849608';
 import {knownLogoPath,prepareLogo} from './brand-media.js?v=7adf3f81ea';
-import {mountBusinessMedia} from './business-media.js?v=0e4ed20c92';
+import {mountBusinessMedia} from './business-media.js?v=20261229g1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hex=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
 const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));

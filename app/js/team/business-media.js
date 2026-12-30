@@ -30,20 +30,22 @@ export function createMediaAccess({base,anonKey,ensure,fetcher=fetch}){
   return r.json();
  }
  return Object.freeze({publicUrl,
-  async publicState(bid){const r=await fetcher(publicUrl(bid));if(!r.ok)throw Error('Imágenes no disponibles.');return projectMedia(await r.json());},
+  async publicState(bid,signal){const r=await fetcher(publicUrl(bid),{signal});if(!r.ok)throw Error('Imágenes no disponibles.');return projectMedia(await r.json());},
   async state(bid){return projectMedia(await request(bid,'GET'),true);},
   put:(bid,kind,expected,blob)=>request(bid,'PUT',kind,expected,blob),
   remove:(bid,kind,expected)=>request(bid,'DELETE',kind,expected),
  });
 }
-export async function applyBusinessMedia(state,media){
+export async function applyBusinessMedia(state,media,timeoutMs=2500){
  if(!state?.business||!media)return state;
- const b=state.business;
+ const b=state.business,controller=new AbortController();let timer;
  try{
-  const slots=await media.publicState(b.id);
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Imágenes no disponibles.'));},timeoutMs);});
+  const slots=await Promise.race([media.publicState(b.id,controller.signal),timeout]);
   if(slots.logo)b.logoDataUrl=slots.logo.version?media.publicUrl(b.id,'logo',slots.logo.version):null;
   b.localPhotoUrl=slots.local?.version?media.publicUrl(b.id,'local',slots.local.version):null;
  }catch{b.logoDataUrl=null;b.localPhotoUrl=null;} // never resurrect retired legacy logos on failure
+ finally{clearTimeout(timer);}
  return state;
 }
 export function mountBusinessMedia({root,media,bid,legacyLogo=null,onBack,onChanged=()=>{},encodeLogo=prepareLogo,encodeLocal=prepareLocalPhoto}){

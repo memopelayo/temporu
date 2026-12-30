@@ -120,18 +120,20 @@
     if(u.protocol!=='https:'||!u.hostname.endsWith('.supabase.co')||!m.supabaseConfig.anonKey)return;
     config=m.supabaseConfig;target=u.origin;ready=true;flush();
   }).catch(function(){});
-  // The owner shell has a deliberately empty #app until initialization.
+  // The owner shell shows a startup placeholder until initialization.
   // A visible empty shell after 20s gets recovery UI without clearing live content.
   if(page==='agenda')setTimeout(function(){
     var app=document.querySelector('#app');
-    if(!app||app.children.length||app.textContent.trim()||document.visibilityState==='hidden')return;
+    if(!app||document.visibilityState==='hidden')return;
+    var boot=app.querySelector(':scope > [data-agenda-startup]');
+    if(!boot&&(app.children.length||app.textContent.trim()))return;
     record('startup_timeout','agenda');
     var notice=document.createElement('section');notice.setAttribute('role','status');notice.style.cssText='max-width:480px;margin:32px auto;padding:24px;text-align:center;';
     var title=document.createElement('h2');title.textContent='La agenda está tardando en cargar';
     var p=document.createElement('p');p.textContent='Puedes intentar cargarla nuevamente sin repetir ninguna operación.';
     var retry=document.createElement('button');retry.type='button';retry.className='btn primary';retry.textContent='Recargar agenda';retry.onclick=function(){location.reload();};
     var report=document.createElement('button');report.type='button';report.className='btn outline';report.textContent='Reportar problema';report.dataset.reportProblem='agenda';
-    notice.append(title,p,retry,report);app.append(notice);
+    notice.append(title,p,retry,report);if(boot)boot.replaceWith(notice);else app.append(notice);
   },20000);
   setInterval(flush,30000);
 })();
