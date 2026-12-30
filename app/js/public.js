@@ -8,13 +8,13 @@ import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
 import { waHref } from './messages.js?v=5d6d731a5f';
 import { showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261230a3';
+import { createData } from './data/index.js?v=20261230c1';
 import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
 import { mascotHtml, sealHtml } from './brand.js?v=2357325906';
 import { ic } from './icons.js?v=9435651878';
 import {roleAvatar} from './team/role-avatar.js?v=c73b3ba3dc';
-import { isReadOnly } from './plans.js?v=dfe62ba4ce';
+import { isReadOnly } from './plans.js?v=20261230d1';
 import { clientCitaUrl } from './paths.js?v=e00f3d57f0';
 import {bookingSlugFromLocation} from './booking-routes.js?v=acc9f5347f';
 import {parseProBookingPath} from './booking-routes.js?v=acc9f5347f';
@@ -32,6 +32,7 @@ let book = null;
 let found = null;
 let changing = false;
 let appointmentBusy = false;
+let branchSelectorUrl = '';
 
 // One in-flight mutation per page. Prevent a second tap from creating another
 // booking (especially when "Quien esté libre" can choose a second professional).
@@ -62,12 +63,19 @@ function render(html) {
   mountPlaceView();updatePublicValidation();
 }
 
-function missing(msg) {
+function missing(msg, extra='') {
   applyTheme(getGiro('barberia'), null);
   render('<div class="scroll"><div class="pad" style="padding-top:calc(48px + var(--sat))"><div class="eyebrow">Agenda</div>'
-    + '<h1 class="h1" style="margin-top:8px">No encontramos esa página</h1><p class="sub">' + msg + '</p></div></div>');
+    + '<h1 class="h1" style="margin-top:8px">No encontramos esa página</h1><p class="sub">' + msg + '</p>'+extra+'</div></div>');
 }
 
+function changeBranchLink(){
+  return branchSelectorUrl?'<a class="btn outline sm" data-testid="change-branch" href="'+esc(branchSelectorUrl)+'">'+ic('map-pin',16)+' Cambiar sucursal</a>':'';
+}
+function unavailable(){
+  applyTheme(getGiro('barberia'),null);
+  render('<div class="scroll"><div class="pad" style="padding-top:40px"><h1 class="h1">No pudimos abrir la agenda</h1><p class="sub">Revisa tu conexión e inténtalo de nuevo.</p><button type="button" class="btn primary" data-retry-public>Reintentar</button></div></div>');
+}
 function head(step) {
   const dots = [1, 2, 3].map((n) => '<i class="' + (n <= step ? 'on' : '') + '"></i>').join('');
   const back = '<button type="button" class="back" data-back aria-label="Atrás">' + ic('arrow-left', 18) + '</button>';
@@ -158,7 +166,7 @@ function renderCover() {
     + '<div class="cover-status' + (status.open ? '' : ' closed') + '"><span class="dot"></span>' + esc(status.text) + '</div></div>'
     + '<div class="pad cover-body">'
     + '<div class="cover-kicker">' + esc(giro.label || giro.kicker) + '</div>'
-    + '<h1 class="cover-name">' + coverName(b.name) + '</h1>'
+    + '<h1 class="cover-name">' + coverName(b.name) + '</h1>' + changeBranchLink()
     + photo
     + '<div class="cover-facts">' + address
     + (hours ? '<div>' + ic('clock', 17) + '<span>' + hours + '</span></div>' : '')
@@ -303,13 +311,13 @@ function renderPaused() {
   return '<div class="scroll"><div class="pad" style="padding-top:calc(36px + var(--sat))">' + mark()
     + '<h1 class="h1" style="margin-top:16px">' + esc(state.business.name) + '</h1>'
     + '<p class="sub" data-testid="booking-paused">Por ahora no estamos tomando citas nuevas. Si ya tienes una, usa la liga que te mandamos para verla.</p>'
-    + placeViewHtml(state.business) + '</div></div>';
+    + placeViewHtml(state.business) + changeBranchLink() + '</div></div>';
 }
 
 function paintBook() {
   if (ro()) { render(renderPaused()); return; }
   if (!activeServices(state).length || !activeStaff(state).length) {
-    render('<div class="scroll"><div class="pad" style="padding-top:40px"><p class="sub">Este negocio todavía no tiene servicios publicados.</p></div></div>');
+    render('<div class="scroll"><div class="pad" style="padding-top:40px"><p class="sub">Este negocio todavía no tiene servicios publicados.</p>'+changeBranchLink()+'</div></div>');
     return;
   }
   if (book.done) { render(renderDone(book.done)); return; }
@@ -565,6 +573,7 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (page === 'cita' && location.hash.startsWith('#ausencia=')) return;
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
+  if (t.hasAttribute('data-retry-public')) { location.reload(); return; }
   if (appointmentBusy) { e.preventDefault(); return; }
   if (t.dataset.copyManage) {
     copyText(t.dataset.copyManage).then((ok) => toast(ok ? 'Enlace copiado' : 'No se pudo copiar'));
@@ -642,7 +651,7 @@ async function main() {
   try {
     await openPage();
   } catch (err) {
-    missing(esc(err.message || 'No se pudo abrir la página.'));
+    unavailable();
   }
 }
 
@@ -669,15 +678,18 @@ async function openPage() {
   let slug = nested?.brand || bookingSlugFromLocation(location.pathname,location.search);
   if (slug && data.proPublicLocations) {
     const locations = await data.proPublicLocations(slug);
+    if (!Array.isArray(locations)) throw Error('No se pudo abrir el selector.');
     if (nested) {
       const local = locations.find(row => row.local_slug === nested.local);
-      if (!local) { missing('No encontramos esa sucursal.'); return; }
+      if (!local) { missing('No encontramos esa sucursal disponible.',locations.length?'<a class="btn outline" href="/negocios/'+encodeURIComponent(slug)+'">Ver sucursales disponibles</a>':''); return; }
+      if(locations.length>1)branchSelectorUrl='/negocios/'+encodeURIComponent(slug);
       slug = local.slug;
     } else if (locations.length > 1) {
       applyTheme(getGiro('barberia'),null);
-      render('<div class="scroll"><div class="pad"><h1 class="h1">Elige tu sucursal</h1>'+locations.map(row=>'<div class="hcard"><h3>'+esc(row.name)+'</h3><p class="sub">'+esc(row.address||'')+'</p><a class="btn primary" href="/negocios/'+encodeURIComponent(slug)+'/'+encodeURIComponent(row.local_slug)+'">Reservar</a></div>').join('')+'</div></div>');
+      document.title='Elige tu sucursal · Temporu';
+      render('<div class="scroll"><div class="pad" style="padding-top:calc(24px + var(--sat))"><h1 class="h1">Elige tu sucursal</h1><div class="form" data-testid="branch-selector">'+locations.map(row=>'<article class="hcard" style="margin-top:12px"><div class="row"><div class="ibox">'+ic('map-pin',20)+'</div><div class="t"><h3>'+esc(row.name)+'</h3>'+(row.address?'<p class="sub">'+esc(row.address)+'</p>':'')+'</div></div><a class="btn primary" href="/negocios/'+encodeURIComponent(slug)+'/'+encodeURIComponent(row.local_slug)+'">Reservar</a></article>').join('')+'</div></div></div>');
       return;
-    }
+    } else if(locations.length===1) { slug=locations[0].slug; }
   } else if(nested) {missing('No encontramos esa sucursal.');return;}
   state = slug ? await (data.kind === 'supabase' ? data.loadPublic(slug) : data.load(slug)) : null;
   if (!state) { missing('Revisa la liga que te compartieron. Cada negocio tiene la suya.'); return; }

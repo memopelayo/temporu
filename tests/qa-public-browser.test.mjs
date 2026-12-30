@@ -68,6 +68,10 @@ try {
    await page.getByRole('link',{name:'Reservar'}).nth(1).click();
    await page.waitForURL('**/negocios/salon-qa/centro');
    await page.getByText('Sucursal Centro',{exact:true}).first().waitFor();
+   await page.getByTestId('change-branch').click();
+   await page.getByRole('heading',{name:'Elige tu sucursal'}).waitFor();
+   await page.getByRole('link',{name:'Reservar'}).nth(1).click();
+   await page.waitForURL('**/negocios/salon-qa/centro');
   }
   await page.getByTestId('book-cover').waitFor();
   await page.getByAltText('Foto del local').waitFor();

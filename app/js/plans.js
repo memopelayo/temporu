@@ -27,8 +27,8 @@ export const PLANS = [
     id: 'pro',
     name: 'Pro',
     italic: true,
-    priceLabel: '$7,900',
-    summary: 'Para cuando el negocio crezca.',
+    priceLabel: null,
+    summary: 'Para gestionar varias sucursales.',
     points: [
       'Hasta 12 profesionales activos por sucursal',
       '2 sucursales incluidas',
@@ -51,7 +51,7 @@ export function planNameHtml(plan) {
 /** Misma frase que la página pública de precios: pago anual en MXN. */
 export function planPriceLine(plan) {
   const p = typeof plan === 'string' ? getPlan(plan) : plan;
-  return 'Pago anual de ' + p.priceLabel + ' MXN';
+  return p.priceLabel ? 'Pago anual de ' + p.priceLabel + ' MXN' : 'Precio anual por cotizar';
 }
 
 /** Nunca se bloquea el acceso: si el plan está en pausa, solo se consulta. */

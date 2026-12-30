@@ -11,3 +11,5 @@ QA only: exceptional administrative bookings, direct superior notification, plan
 QA only: master work queue, deferred/resumable pending onboarding, read-only activity signals. Migration 20261230032257 applied; operator scope and unauthorized caller checks passed. No production changes.
 
 QA only: close operator panel v1—explicit password resend, master tabs, protected empty test deletion, scoped audit, technical monitoring and master-only read-only provider probe. No production deployment or reset changes.
+
+QA only: launch candidate — commercial copy aligned with real Pro entitlements; quote until approved, public branch switch/retry, prior production parity review and launch gates. No production, data, security or backups changes.
