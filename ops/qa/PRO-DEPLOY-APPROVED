@@ -5,3 +5,5 @@ QA only: archive elapsed management, preserve valid customer link; manual confir
 QA only: immediate authenticated absence-mail dispatch with minute cron fallback; bound business media startup; visible loading and existing recovery watchdog. 23 targeted Node checks passed. No database or production change.
 
 Cache-version format correction, no change to runtime behavior.
+
+QA only: exceptional administrative bookings, direct superior notification, plan-scoped absence UI. Two rollback SQL fixtures passed. No production changes.

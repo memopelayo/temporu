@@ -1,3 +1,5 @@
 # Agenda UI parity — Solo, Team and Pro
 
 29 December 2026: shared appointment-time styling tested in Pro QA before production rollout. An elapsed scheduled slot is determined by the end time in America/Mexico_City; it is a visual state only, never a claim of attendance or cancellation. Applies to daily and weekly owner agendas and administrator agenda, including automatic clock refresh. Keep cancelled appointments distinctly styled. Roll out to Solo and Team production together with compatible shared appointment improvements only after their own regression and release review; do not copy Pro-only absence features blindly.
+
+30 December UTC / 29 December Mexico: internal exceptional booking RPC and UI for owner, delegate and walk-in; explicit confirmation, fixed reason, transaction audit, superior-only notification. QA SQL role test and Solo/Team rollback checks approved. Solo/Team absence options restricted to business; Solo backend retains same professional. No production migration or publication; dedicated QA uses shared test database. Production parity must reconcile migrations against main, not merge Pro wholesale.

@@ -10,7 +10,7 @@ import {
 } from './map.js?v=9635d3b3b8';
 import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=5b8a793a7a';
 import { normalizeBookingOrigin } from '../booking-origin.js?v=beee3d9696';
-import { createTeamAccess } from '../team/connection.js?v=27a57fc9ee';
+import { createTeamAccess } from '../team/connection.js?v=20261230a3';
 import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js?v=20261229a1';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';

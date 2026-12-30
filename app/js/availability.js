@@ -55,6 +55,12 @@ export function staffFree(state, staffId, dateISO, start, durationMin, ignoreId)
   return true;
 }
 
+export function exceptionalOwnerStaff(state,staffId,date,start,duration){
+ const s=minutes(start),e=s+duration,sched=daySchedule(state.business,date);
+ if(!Number.isInteger(s)||s<0||s>=1440||!Number.isInteger(duration)||duration<1||duration>480||e>1440||(!sched.closed&&s>=sched.openMin&&e<=sched.closeMin))return null;
+ const end=hhmm(e);
+ return activeStaff(state).find(p=>(staffId==='any'||p.id===staffId)&&!(state.blocks||[]).some(b=>blockCovers(b,date,p.id,start,end))&&!(state.appointments||[]).some(a=>appointmentHits(a,date,p.id,start,end,null)))?.id||null;
+}
 export function isPastSlot(dateISO, start, now) {
   now = now || new Date();
   const today = todayISO(now);

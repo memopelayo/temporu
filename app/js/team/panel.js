@@ -2,7 +2,7 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from '../absence-management.js?v=20261229a1';
+import {openAbsenceManager} from '../absence-management.js?v=20261230a3';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=20261229c4';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
@@ -15,13 +15,13 @@ import { mountAvailabilityManager, mayViewAvailability } from './availability-pa
 import { mountServiceManager, mayViewServices } from './services-panel.js?v=20261229c4';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=20261229c4';
 import { mountClientManager } from './clients-panel.js?v=20261229c4';
-import { nearStartText, cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=20261229c4';
+import { nearStartText, cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=20261230a3';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from '../agenda-time.js?v=20261229c4';
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=20261229f5';
 
-import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=f0c1b998fa';
+import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=20261230a3';
 // The notification feed excludes activity by the signed-in actor on the server.
 
 const app=()=>document.getElementById('app');
@@ -200,7 +200,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
       if(filter!=='all'&&!agenda.staff.some(s=>s.active&&s.id===filter))filter='all';
       applyTheme(getGiro(agenda.business.giro_id),null);
       document.title=agenda.business.name+' · Temporu';render();void notifications.refresh();
-      if(initialAbsence&&data.absenceList){const id=initialAbsence;initialAbsence=null;openAbsenceManager({data,bid:member.id,staff:agenda.staff.filter(s=>s.active!==false),canWrite:!agenda.business.read_only&&perms.has('agenda.manage')&&perms.has('availability.manage'),initialCase:id,onClose:()=>{void refresh();}});}
+      if(initialAbsence&&data.absenceList){const id=initialAbsence;initialAbsence=null;openAbsenceManager({data,bid:member.id,multiBranch:Boolean(proContext)||member.plan==='pro',staff:agenda.staff.filter(s=>s.active!==false),canWrite:!agenda.business.read_only&&perms.has('agenda.manage')&&perms.has('availability.manage'),initialCase:id,onClose:()=>{void refresh();}});}
       openInitialPanel();if(!helpMode&&!clientMode)tour.maybeAutoStart();
     }catch{if(id===request&&!disposed)clear('No se pudo abrir la agenda o tu acceso cambió.');}
   }
@@ -276,10 +276,11 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if(busy||!editor||!agenda||editor.uncertain)return;
     captureEditor();let payload;
     try{payload=validateEditor(editor,agenda,perms);}catch(err){note=err.message;render();return;}
+    if(payload.exceptional&&(!data.team.bookException||!confirm('¿Confirmas la cita fuera del horario comercial a las '+clock(payload.startMin)+'? El horario público no cambia.')))return;
     const kind=editor.kind,target=editor.date,draft={...editor};busy=true;const id=++request;
     const finish=pendingButton(root.querySelector('[data-team-editor-save]'),kind==='book'?'Generando cita…':'Guardando cambio…');
     try{
-      const saved=kind==='book'?await data.team.book(payload):await data.team.reschedule(payload);
+      const saved=kind==='book'?await (payload.exceptional?data.team.bookException(payload):data.team.book(payload)):await data.team.reschedule(payload);
       validateSavedAppointment(saved,payload,kind);
       date=target;
       if(kind==='book'){showTeamCreated(saved,payload,draft);return;}
@@ -310,7 +311,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if(tour.handleHelpClick(e))return;
     if(t.hasAttribute('data-team-help')){showHelp();return;}
     if(t.hasAttribute('data-team-help-back')){helpMode=false;note='';refresh();return;}
-    if(t.hasAttribute('data-team-absence')&&agenda&&data.absenceList){openAbsenceManager({data,bid:member.id,staff:agenda.staff.filter(s=>s.active!==false),canWrite:!agenda.business.read_only&&perms.has('agenda.manage')&&perms.has('availability.manage'),onClose:()=>{void refresh();}});return;}
+    if(t.hasAttribute('data-team-absence')&&agenda&&data.absenceList){openAbsenceManager({data,bid:member.id,multiBranch:Boolean(proContext)||member.plan==='pro',staff:agenda.staff.filter(s=>s.active!==false),canWrite:!agenda.business.read_only&&perms.has('agenda.manage')&&perms.has('availability.manage'),onClose:()=>{void refresh();}});return;}
     if(t.hasAttribute('data-notifications-open')){notifications.show();return;}
     if(t.hasAttribute('data-team-refresh')){if(!agenda){note='';refresh();}else void agendaRefresh.run(true);return;}
     if(t.dataset.teamShift){date=addDays(date,Number(t.dataset.teamShift));note='';refresh();return;}
@@ -369,7 +370,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
     if((t.hasAttribute('data-team-new')||t.hasAttribute('data-team-walk'))&&mayBook(perms,agenda)){
       const source=t.hasAttribute('data-team-walk')?'sincita':'local';
       if(date<cityClock().date||source==='sincita'&&date!==cityClock().date)return;
-      try{editor=newEditor(agenda,date,source);note='';confirmId=null;render();}
+      try{editor=newEditor(agenda,date,source);editor.allowExceptional=typeof data.team.bookException==='function';note='';confirmId=null;render();}
       catch{note='No se pudo iniciar la cita. Actualiza la agenda.';render();}
       return;
     }
@@ -389,6 +390,7 @@ export function mountAdmin(data,member,userId,proContext=null) {
 
   root.addEventListener('change',e=>{
     if(!editor||busy||disposed)return;
+    if(e.target.id==='team-ed-exception'){captureEditor();editor.exceptional=e.target.checked;editor.startMin='';note='';render();return;}
     if(e.target.id==='team-ed-date'){loadEditorDay(e.target.value);return;}
     if(['team-ed-service','team-ed-staff'].includes(e.target.id)){captureEditor();editor.startMin='';note='';render();}
     else if(e.target.id==='team-ed-start')updateEditorValidity();

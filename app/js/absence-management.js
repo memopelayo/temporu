@@ -2,7 +2,7 @@ import {esc,hhmm,t12,longDate,money} from './util.js?v=4eeeb7f0e3';
 import {ic} from './icons.js?v=9435651878';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {waHref} from './messages.js?v=5d6d731a5f';
-import {cityClock,nearStartText} from './team/agenda-editor.js?v=20261229b3';
+import {cityClock,nearStartText} from './team/agenda-editor.js?v=20261230a3';
 
 const text=(v)=>esc(String(v??''));
 const time=(m)=>t12(hhmm(Number(m)));
@@ -93,7 +93,7 @@ export async function dispatchPendingAbsenceMail(items,bid,send){
  for(let n=0;n<ids.length;n+=3)await Promise.allSettled(ids.slice(n,n+3).map(appointment=>Promise.resolve().then(()=>send({business:bid,appointment}))));
 }
 
-export function openAbsenceManager({data:rawData,bid,staff,canWrite=true,onClose=()=>{},initialCase=null}){
+export function openAbsenceManager({data:rawData,bid,staff,multiBranch=true,canWrite=true,onClose=()=>{},initialCase=null}){
  const readMethods=new Set(['absenceList','absenceCandidates','absencePublicOffer']);
  let uncertain=false,loaded=false,scope='local',expanded=null;
  const data=new Proxy(rawData,{get(target,name){const fn=target[name];if(typeof fn!=='function')return fn;return (...args)=>new Promise((resolve,reject)=>{
@@ -133,7 +133,7 @@ export function openAbsenceManager({data:rawData,bid,staff,canWrite=true,onClose
     +'<p class="abs-note">Selecciona un horario que el cliente haya aceptado.</p>'
     +field('Consultar fecha',input('abs-day','date',draft.day,'min="'+now().date+'"'))
     
-    +(rows.some(r=>r.business_id!==bid)||scope==='other'?'<div class="abs-scope">'+btn('Esta sucursal','scope_local',scope==='local'?'primary':'outline')+btn('Otras sucursales','scope_other',scope==='other'?'primary':'outline')+'</div>':'')
+    +(multiBranch&&(rows.some(r=>r.business_id!==bid)||scope==='other')?'<div class="abs-scope">'+btn('Esta sucursal','scope_local',scope==='local'?'primary':'outline')+btn('Otras sucursales','scope_other',scope==='other'?'primary':'outline')+'</div>':'')
     +'<div class="abs-options abs-grid-options">'+(gridOptions(rows,selected,bid,scope,expanded)||'<div class="abs-empty">No hay horarios disponibles aquí para esta fecha.</div>')+'</div>'
     +([...selected.values()].some(r=>stamp(r.day,r.start_min)-stamp(now().date,now().minute)<=15*60000)?'<p class="abs-note">'+ic('clock',16)+' Un horario seleccionado empieza en 15 minutos o menos. Verifica que el cliente pueda llegar.</p>':'')
     +(selected.size?optionSummary([...selected.values()]):'')
@@ -205,8 +205,8 @@ export function openAbsenceManager({data:rawData,bid,staff,canWrite=true,onClose
   void dispatchPendingAbsenceMail(c.items,bid,input=>rawData.sendAppointmentUpdate(input)).then(()=>{if(connected())void poll();});
  }
  async function send(i){if(i?.has_email&&data.sendAppointmentUpdate)await data.sendAppointmentUpdate({business:bid,appointment:i.current.id});}
- async function find(){if(!item()||adminDone(item(),now())){view='case';error='El horario original ya terminó. Consulta el historial.';return;}rows=(await data.absenceCandidates(bid,itemId,draft.day)).filter(r=>stamp(r.day,r.start_min)>stamp(now().date,now().minute));let lost=false;for(const [k,v] of selected)if(v.day===draft.day&&!rows.some(r=>candidateKey(r)===k)){selected.delete(k);lost=true;}if(lost)error='Un horario seleccionado dejó de estar disponible.';}
- async function validateSelected(){for(const d of new Set([...selected.values()].map(r=>r.day))){const valid=await data.absenceCandidates(bid,itemId,d);for(const [k,v] of selected)if(v.day===d&&(!valid.some(r=>candidateKey(r)===k)||stamp(v.day,v.start_min)<=stamp(now().date,now().minute))){selected.delete(k);error='Una opción dejó de estar disponible. Revisa los horarios.';}}}
+ async function find(){if(!item()||adminDone(item(),now())){view='case';error='El horario original ya terminó. Consulta el historial.';return;}rows=(await data.absenceCandidates(bid,itemId,draft.day)).filter(r=>(multiBranch||r.business_id===bid)&&stamp(r.day,r.start_min)>stamp(now().date,now().minute));let lost=false;for(const [k,v] of selected)if(v.day===draft.day&&!rows.some(r=>candidateKey(r)===k)){selected.delete(k);lost=true;}if(lost)error='Un horario seleccionado dejó de estar disponible.';}
+ async function validateSelected(){for(const d of new Set([...selected.values()].map(r=>r.day))){const valid=await data.absenceCandidates(bid,itemId,d);for(const [k,v] of selected)if(v.day===d&&(!valid.some(r=>(multiBranch||r.business_id===bid)&&candidateKey(r)===k)||stamp(v.day,v.start_min)<=stamp(now().date,now().minute))){selected.delete(k);error='Una opción dejó de estar disponible. Revisa los horarios.';}}}
  async function manual(action,extra={}){cases=await data.absenceManual({p_bid:bid,p_item:itemId,p_action:action,...extra});}
  function click(e){
   const b=e.target.closest('button[data-absence-action]');if(!b)return;
