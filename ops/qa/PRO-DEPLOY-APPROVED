@@ -32,3 +32,5 @@ QA only: business-detail navigation, scoped admin access removal/reactivation, p
 QA only: monitoring diagnostics v2, known-pattern classification and recurrence, safe individual/filtered/bulk exports, search and responsive cards. QA migrations 20261230173126 and 20261230173337 applied; production untouched.
 
 QA only: shared Admin identity, persistent navigation and hierarchical breadcrumbs including technical incidents; explicit external provider console links. No database or production changes.
+
+QA only: personal Admin appearance selector (Borgoña default, Grafito, Verde petróleo), local browser persistence across master and incident routes; no tenant theme, database or production changes.

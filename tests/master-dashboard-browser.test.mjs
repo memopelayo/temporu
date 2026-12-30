@@ -22,6 +22,7 @@ try{
   await page.goto(origin+'/alta/',{waitUntil:'networkidle'});
   await page.getByRole('heading',{name:'Panel maestro'}).waitFor();
   assert.equal(await page.locator('.md-kpi').count(),4);
+  assert.equal(await page.locator('body').getAttribute('data-admin-theme'),'burgundy');
   assert.equal(await page.locator('.md-kpi.hero strong').innerText(),'3');
   assert.equal(await page.locator('.md-queue-summary strong').first().innerText(),'1');
   const layout=await page.evaluate(()=>({w:document.documentElement.clientWidth,sw:document.documentElement.scrollWidth,columns:getComputedStyle(document.querySelector('.md-kpis')).gridTemplateColumns.split(' ').length}));
@@ -38,10 +39,16 @@ try{
   await page.locator('[data-master-filter-plan="barberia"]').click();assert.equal(await page.getByTestId('business-card').count(),1);
   await page.getByRole('button',{name:'Inicio',exact:true}).click();await page.locator('[data-master-tab=sistema]').click();await page.getByText('Conexión confirmada').waitFor();
   await page.getByText('Admin',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Volver a Ajustes'}).click();
+  await page.getByRole('radio',{name:/Grafito y cobre/}).check();
+  assert.equal(await page.locator('body').getAttribute('data-admin-theme'),'graphite');
+  await page.locator('[data-master-tab=sistema]').click();
+  await page.getByText('Conexión confirmada').waitFor();
   assert.equal(await page.getByRole('link',{name:'Abrir Brevo'}).getAttribute('href'),'https://app.brevo.com/');
   await page.getByRole('link',{name:'Ver incidencias y reportes'}).click();
   await page.getByRole('heading',{name:'Incidencias técnicas'}).waitFor();
   await page.getByRole('navigation',{name:'Panel maestro'}).waitFor();
+  assert.equal(await page.locator('body').getAttribute('data-admin-theme'),'graphite');
   assert.equal(await page.getByRole('navigation',{name:'Panel maestro'}).getByRole('link',{name:'Ajustes'}).getAttribute('aria-current'),'page');
   assert.equal(await page.getByRole('navigation',{name:'Ruta de navegación'}).getByText('Incidencias').getAttribute('aria-current'),'page');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
@@ -49,6 +56,10 @@ try{
   await page.getByText('Conexión confirmada').waitFor();
   await page.getByRole('button',{name:'Volver a Ajustes'}).click();
   await page.getByRole('button',{name:'Volver a Inicio'}).waitFor();
+  assert.ok(await page.getByRole('radio',{name:/Grafito y cobre/}).isChecked());
+  await page.getByRole('radio',{name:/Verde petróleo y marfil/}).check();
+  assert.equal(await page.locator('body').getAttribute('data-admin-theme'),'petrol');
+  await page.getByRole('radio',{name:/Borgoña y crema/}).check();
   await page.getByRole('button',{name:'Ajustes',exact:true}).click();await page.getByText('No hay acciones registradas todavía.').waitFor();await page.locator('[name=goal]').fill('12');await page.getByRole('button',{name:'Guardar meta'}).click();await page.getByText('Meta guardada.',{exact:true}).waitFor();await page.getByRole('button',{name:'Inicio',exact:true}).click();await page.getByTestId('master-goal').getByText('2 / 12').waitFor();assert.equal(await page.getByTestId('master-renewals').locator('[data-master-focus]').count(),1);
   await page.getByRole('button',{name:'Mensajes',exact:true}).click();await page.getByText('Aún no has enviado comunicados.').waitFor();await page.locator('[name=audience]').selectOption('business');assert.ok(await page.locator('[data-message-business]').isVisible());await page.locator('[name=business_search]').fill('barberia');assert.equal(await page.locator('[name=business] option').count(),2);assert.match(await page.locator('[name=business] option').nth(1).innerText(),/Barbería Atlas/);
   await page.getByRole('button',{name:'Ingresos',exact:true}).click();await page.getByText('Sin pagos registrados.').waitFor();

@@ -1,4 +1,4 @@
-import {masterTabFromSearch,masterBottomNav,masterBreadcrumb} from './admin-chrome.js?v=20261230admin1';
+import {masterTabFromSearch,masterBottomNav,masterBreadcrumb,applyAdminTheme,setAdminTheme,renderAdminAppearance} from './admin-chrome.js?v=20261230themes1';
 import {masterDashboardModel,masterKpis,masterPlanMix,masterSystemSummary,masterQueueFrame,masterBusinessMatches,masterFilterBar} from './master-dashboard.js?v=20261230f2';
 /**
  * Alta de negocio. La usa la cuenta master.
@@ -485,6 +485,7 @@ async function submitPanelForm(form){
  catch(e){toast(esc(e.message||'No se pudo registrar.'));btn.disabled=false;}
  finally{panelBusy=false;if(document.contains(btn))btn.disabled=false;else{const current=document.querySelector('[data-panel-form] [type="submit"]');if(current)current.disabled=false;}}
 }
+document.getElementById('app').addEventListener('change',e=>{if(e.target.matches('input[name="admin-theme"]')&&e.target.checked&&document.body.classList.contains('admin-context')){if(setAdminTheme(e.target.value)){const status=document.querySelector('[data-theme-status]');if(status)status.textContent='Tema aplicado.';}}});
 document.getElementById('app').addEventListener('input',e=>{const f=e.target.closest('[data-panel-form]');if(f&&!panelBusy){delete f.dataset.requestId;if(f.dataset.panelForm==='send'&&e.target.name==='business_search')filterMessageRecipients(f);}});
 document.getElementById('app').addEventListener('submit',e=>{const f=e.target.closest('[data-panel-form]');if(f){e.preventDefault();submitPanelForm(f);}});
 document.getElementById('app').addEventListener('change',e=>{const f=e.target.closest('[data-panel-form="send"]');if(f&&e.target.name==='audience'&&f.querySelector('[data-message-business]')){const one=e.target.value==='business';f.querySelector('[data-message-business]').hidden=!one;f.elements.business.required=one;if(one)filterMessageRecipients(f);}});
@@ -574,7 +575,7 @@ function renderHome() {
     }
     if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<p class="md-empty">Negocio no disponible.</p>';}
     if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
-    if(masterTab==='ajustes')content=masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button></section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>'+renderResetPruebas();
+    if(masterTab==='ajustes')content=renderAdminAppearance()+masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button></section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>'+renderResetPruebas();
     return '<div class="scroll"><main class="master-shell">'+masterBreadcrumb(masterTab,list.find(x=>x.id===masterDetailId)?.name)+'<header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
   }
   const cards=renderBusinessCards(list);
@@ -1440,6 +1441,7 @@ async function boot() {
         document.getElementById('app').innerHTML = renderNoMaster(accountEmail, master.pending);
         return;
       }
+      applyAdminTheme();
       document.body.classList.add('admin-context');
     } catch (err) {
       showBlocked(err.message || 'No se pudo entrar.');

@@ -23,3 +23,28 @@ export function masterBreadcrumb(tab,detailName,external=false){
  const back=parent?control(parent,parent==='negocios'?'Volver a negocios':'Volver a '+(labels[parent]||parent),ic('arrow-left',20),'admin-crumb-back'):'';
  return '<nav class="admin-crumbs" aria-label="Ruta de navegación">'+back+'<ol>'+path.map((part,i)=>'<li>'+(i===path.length-1?'<span aria-current="page">'+esc(part.label)+'</span>':control(part.id,'Ir a '+part.label,esc(part.label),'admin-crumb-link'))+'</li>').join('')+'</ol></nav>';
 }
+
+/* A personal, browser-local preference; never affects tenant themes. */
+export const ADMIN_THEMES=Object.freeze([
+ {id:'burgundy',name:'Borgoña y crema',description:'Cálido y elegante',colors:['#542B38','#F7F3EE','#E6D5D9','#292426']},
+ {id:'graphite',name:'Grafito y cobre',description:'Sobrio y ejecutivo',colors:['#303030','#F5F3EF','#C39678','#35312F']},
+ {id:'petrol',name:'Verde petróleo y marfil',description:'Cercano a Temporu',colors:['#244847','#F5F4ED','#B8CECA','#253C3B']}
+]);
+export const ADMIN_THEME_KEY='temporu.admin.appearance.v1';
+let currentTheme='burgundy';
+const validTheme=value=>ADMIN_THEMES.some(t=>t.id===value);
+export function getAdminTheme(storage){
+ try{const v=(storage??globalThis.localStorage)?.getItem(ADMIN_THEME_KEY);if(validTheme(v))currentTheme=v;}catch(_){}
+ return currentTheme;
+}
+export function applyAdminTheme(root=document.body,storage){const value=getAdminTheme(storage);root.dataset.adminTheme=value;return value;}
+export function setAdminTheme(value,root=document.body,storage){
+ if(!validTheme(value))return false;
+ currentTheme=value;root.dataset.adminTheme=value;
+ try{(storage??globalThis.localStorage)?.setItem(ADMIN_THEME_KEY,value);}catch(_){}
+ return true;
+}
+export function renderAdminAppearance(){
+ const selected=getAdminTheme();
+ return '<section class="md-card md-appearance" aria-labelledby="admin-appearance-title"><h2 id="admin-appearance-title">Apariencia</h2><p class="helper">Personaliza Temporu Admin. Solo cambia tu panel en este navegador.</p><fieldset class="admin-theme-grid"><legend class="admin-sr-only">Tema de color</legend>'+ADMIN_THEMES.map(t=>'<label class="admin-theme-option"><input type="radio" name="admin-theme" value="'+t.id+'"'+(t.id===selected?' checked':'')+'><span class="admin-theme-info"><strong>'+esc(t.name)+'</strong><small>'+esc(t.description)+'</small><span class="admin-theme-swatches" aria-hidden="true">'+t.colors.map(c=>'<i style="background:'+c+'"></i>').join('')+'</span></span></label>').join('')+'</fieldset><p class="helper admin-theme-status" role="status" data-theme-status></p></section>';
+}
