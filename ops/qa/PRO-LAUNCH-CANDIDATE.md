@@ -24,3 +24,6 @@ Guillermo propuso lanzamiento $7,900 MXN y regular $8,900 por año, dos sucursal
 
 ## Cierre operativo 30 diciembre
 - Avance y matriz actualizada: [ADMIN-SOLO-TEAM-CLOSURE-20261230.md](ADMIN-SOLO-TEAM-CLOSURE-20261230.md). Retiro masivo en código candidato; verificar retiro de endpoint desplegado antes de GO. No se tocaron datos ni producción. Transferencia/reducción siguen bloqueadas hasta procedimiento autorizado. Pendientes vivos de conciliación SQL y aceptación explícitos en la matriz.
+
+## Preparación comercial adicional
+[Proceso de atención, cotización, alta y renovación](../COMMERCIAL-ONBOARDING.md). Copy QA alineado con la decisión de que los profesionales no necesitan cuenta; precio y capacidad no cambiaron. Duración/cupo de lanzamiento, precio de renovación, condiciones/facturación y seguridad/restore siguen pendientes de aprobación y validación. No publicación en producción.

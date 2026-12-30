@@ -38,3 +38,5 @@ QA only: personal Admin appearance selector (Borgoña default, Grafito, Verde pe
 QA only: Admin brand lockup follows the approved Pro symbol/wordmark and compact suffix treatment, without a separator; cache version format corrected. No tenant or database changes.
 
 QA only: retire bulk reset UI and remote adapter, prepare non-destructive legacy Edge endpoint for separately authorized deployment, clarify access changes, reconcile public form validation and include 33 passing targeted local checks. No database, Edge deployment, production changes or data deletion.
+
+QA only: commercial copy aligns with owner/admin access and no individual professional accounts; FAQ visible/structured and Pro maximum aligned. Five targeted local commercial tests pass; pricing and payment behavior unchanged. No security activation, live backup, production or client data changes.

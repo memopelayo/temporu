@@ -31,3 +31,30 @@ test('public branch selection supports known valid branch navigation and a retry
  assert.match(s,/t.hasAttribute\('data-retry-public'\)/);
  assert.match(s,/else if\(locations.length===1\) \{ slug=locations\[0\]\.slug; \}/);
 });
+test('professional roles do not promise individual accounts or professional login',()=>{
+ const home=read('index.html'),prices=read('precios/index.html'),features=read('que-incluye/index.html'),faq=read('preguntas/index.html');
+ assert.doesNotMatch(home,/Consulta su propia agenda/);
+ assert.match(home,/Atiende las citas que se le asignan/);
+ assert.match(prices,/los profesionales no necesitan una cuenta individual/);
+ assert.match(features,/Agenda por profesional sin crearle una cuenta individual/);
+ const faqJson=JSON.parse(faq.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+ const graph=faqJson.mainEntity || faqJson['@graph']?.find(x=>x['@type']==='FAQPage')?.mainEntity;
+ assert.ok(Array.isArray(graph));
+ const entry=graph.find(x=>x.name==='¿Cada profesional necesita una cuenta?');
+ assert.ok(entry);
+ assert.ok(faq.includes('<summary>'+entry.name+'</summary><p>'+entry.acceptedAnswer.text+'</p>'));
+ assert.match(entry.acceptedAnswer.text,/dueño o los administradores autorizados/);
+});
+test('annual Pro totals correspond to both published base prices and extra branches',()=>{
+ const p=read('precios/index.html');
+ const plan=getPlan('pro');
+ const n=s=>Number(s.replace(/[^0-9]/g,''));
+ for(let sites=2;sites<=5;sites++){
+  const launch=n(plan.launchPriceLabel)+(sites-2)*n(plan.launchExtraLocationPriceLabel);
+  const regular=n(plan.priceLabel)+(sites-2)*n(plan.extraLocationPriceLabel);
+  assert.ok(p.includes('$'+launch.toLocaleString('en-US')));
+  assert.ok(p.includes('$'+regular.toLocaleString('en-US')));
+ }
+ assert.match(p,/Confirma las condiciones de renovación al contratar/);
+ assert.match(p,/Sin cobro automático/);
+});
