@@ -11,24 +11,29 @@
   var categories=['javascript','promise','asset','startup_timeout','network','server','slow_request','manual'];
   var modules=['bootstrap','agenda','absence','booking','auth','team','pro','api'];
   var agent=navigator.userAgent||'';
+  var os=/iPhone|iPad|iPod/.test(agent)?'ios':/Android/.test(agent)?'android':/Windows/.test(agent)?'windows':/Mac OS/.test(agent)?'macos':/Linux/.test(agent)?'linux':'other';
+  var classes=['TypeError','ReferenceError','SyntaxError','RangeError','Error','Other'];
   var browser=/CriOS|Chrome|Chromium/.test(agent)?'chromium':/FxiOS|Firefox/.test(agent)?'firefox':/Safari/.test(agent)?'safari':'other';
   function valid(row){return row&&categories.includes(row.p_kind)&&modules.includes(row.p_module)&&['agenda','booking','booking_manage','signup'].includes(row.p_page)&&['chromium','firefox','safari','other'].includes(row.p_browser);}
-  try{queue=JSON.parse(sessionStorage.getItem(storageKey)||'[]').filter(valid).slice(-12).map(function(r){return {p_page:r.p_page,p_kind:r.p_kind,p_module:r.p_module,p_browser:r.p_browser};});}catch(_){}
+  try{queue=JSON.parse(sessionStorage.getItem(storageKey)||'[]').filter(valid).slice(-12).map(function(r){return {p_page:r.p_page,p_kind:r.p_kind,p_module:r.p_module,p_browser:r.p_browser,meta:r.meta&&typeof r.meta==='object'?{status:Number.isInteger(r.meta.status)&&r.meta.status>=500&&r.meta.status<=599?r.meta.status:null,error_class:classes.includes(r.meta.error_class)?r.meta.error_class:null,os:['ios','android','windows','macos','linux','other'].includes(r.meta.os)?r.meta.os:null,release:/^[a-f0-9]{40}$/.test(r.meta.release||'')?r.meta.release:null}:null};});}catch(_){}
   function save(){try{sessionStorage.setItem(storageKey,JSON.stringify(queue.slice(-12)));}catch(_){}}
   function flush(){
     if(!ready||sending||!queue.length||!navigator.onLine)return;
     sending=true;
     var row=queue[0], controller=new AbortController(), timer=setTimeout(function(){controller.abort();},6000);
-    nativeFetch(target+'/rest/v1/rpc/monitor_capture',{method:'POST',headers:{apikey:config.anonKey,'Content-Type':'application/json'},body:JSON.stringify(row),signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+    var v2=!!config.monitorRelease;
+    var payload={p_page:row.p_page,p_kind:row.p_kind,p_module:row.p_module,p_browser:row.p_browser};
+    if(v2)Object.assign(payload,{p_status:row.meta?.status??null,p_error_class:row.meta?.error_class??null,p_os:row.meta?.os??null,p_release:row.meta?.release??null});
+    nativeFetch(target+'/rest/v1/rpc/monitor_capture'+(v2?'_v2':''),{method:'POST',headers:{apikey:config.anonKey,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
       .then(function(r){if(r.ok){queue.shift();save();}else if(r.status===400||r.status===404){queue.shift();save();}else throw Error('retry');})
       .then(function(){sending=false;clearTimeout(timer);if(queue.length)flush();},function(){sending=false;clearTimeout(timer);});
   }
-  function record(kind,component){
+  function record(kind,component,details={}){
     if(!categories.includes(kind)||!modules.includes(component)||attempts>=12)return;
     var key=kind+':'+component, now=Date.now();
     if(recent.has(key)&&now-recent.get(key)<60000)return;
     recent.set(key,now);attempts++;
-    queue.push({p_page:page,p_kind:kind,p_module:component,p_browser:browser});queue=queue.slice(-12);save();flush();
+    queue.push({p_page:page,p_kind:kind,p_module:component,p_browser:browser,meta:{status:details.status??null,error_class:classes.includes(details.error_class)?details.error_class:null,os:os,release:config?.monitorRelease??null}});queue=queue.slice(-12);save();flush();
   }
   function componentFor(path){
     var name=path.split('/').pop()||'';
@@ -96,9 +101,9 @@
   window.TemporuMonitor=Object.freeze({report:openReport,open:openReport});
   window.addEventListener('error',function(e){
     if(e.target&&e.target!==window){if(['SCRIPT','LINK'].includes(e.target.tagName))record('asset','bootstrap');}
-    else record('javascript','bootstrap');
+    else record('javascript','bootstrap',{error_class:classes.includes(e.error?.name)?e.error.name:'Other'});
   },true);
-  window.addEventListener('unhandledrejection',function(){record('promise','bootstrap');});
+  window.addEventListener('unhandledrejection',function(e){record('promise','bootstrap',{error_class:classes.includes(e?.reason?.name)?e.reason.name:'Other'});});
   window.addEventListener('online',flush);
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')flush();});
   // Observe only requests to our configured backend; do not read request bodies or responses.
@@ -107,11 +112,11 @@
     var original=nativeFetch(input,init), component=null;
     try{
       var requestURL=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);
-      if(target&&requestURL.origin===target&&/^\/(rest\/v1\/rpc|functions\/v1|auth\/v1)\//.test(requestURL.pathname)&&!requestURL.pathname.endsWith('/monitor_capture'))component=componentFor(requestURL.pathname);
+      if(target&&requestURL.origin===target&&/^\/(rest\/v1\/rpc|functions\/v1|auth\/v1)\//.test(requestURL.pathname)&&! /\/monitor_(capture|capture_v2|submit_report)$/.test(requestURL.pathname))component=componentFor(requestURL.pathname);
     }catch(_){}
     if(component){
       var timer=setTimeout(function(){record('slow_request',component);},20000);
-      original.then(function(r){clearTimeout(timer);if(r.status>=500)record('server',component);},function(e){clearTimeout(timer);if(e&&e.name!=='AbortError')record('network',component);});
+      original.then(function(r){clearTimeout(timer);if(r.status>=500)record('server',component,{status:r.status});},function(e){clearTimeout(timer);if(e&&e.name!=='AbortError')record('network',component);});
     }
     return original;
   };

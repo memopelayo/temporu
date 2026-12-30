@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {filterIncidents,report} from '../app/js/monitor-diagnostics.mjs';
+const a={id:'uuid-a',code:'ERR-AGENDA-SERVER-API-SAFARI',kind:'server',module:'api',page:'agenda',browser:'safari',occurrences:8,last_seen:'2026-12-30T17:00:00Z',severity:'important',review_state:'pending',known:true,diagnosis:'PRIVATE@example.com',recommendation:'private note',unexpected:'secret',http_status:503};
+const b={...a,id:'uuid-b',code:'ERR-OTHER',kind:'network',occurrences:1,severity:'low',known:false,review_state:'resolved'};
+test('combined search, IDs, type, severity, frequencies and sort',()=>{assert.deepEqual(filterIncidents([a,b],{query:'error servidor',severity:'important',min:'5',max:'10',known:'yes',state:'pending'}),[a]);assert.deepEqual(filterIncidents([a,b],{query:'uuid-b'}),[b]);assert.deepEqual(filterIncidents([a,b],{query:'ERR-AGENDA',kind:'server',module:'api',browser:'safari',from:'2026-12-30',to:'2026-12-30'}),[a]);assert.deepEqual(filterIncidents([b,a],{sort:'count'}),[a,b]);});
+test('exports only chosen groups and enumerated technical fields, no free text',()=>{const raw=report([a],'QA','json'),data=JSON.parse(raw);assert.equal(data.incident_groups,1);assert.equal(data.events,8);assert.equal(data.incidents[0].http_status,503);assert.doesNotMatch(raw,/PRIVATE@example|private note|secret|uuid-b/);assert.match(report([a],'QA'),/^TEMPORU/);});

@@ -8,3 +8,8 @@
 
 ## Reportes manuales
 - Acceso desde Ayuda de Solo/Team, menú Mi empresa/Gestión de Pro y determinadas pantallas de error; sin botón flotante.\n- Motivo obligatorio, descripción opcional de hasta 300 caracteres escrita voluntariamente; no se adjuntan formularios, nombres de negocio, IDs de usuario ni trazas. Advertencia y bloqueo básico de correos, números largos, URLs y credenciales evidentes; no garantiza anonimización de texto libre.\n- Envío confirmado por servidor, reintento idempotente, hasta 100 reportes diarios por entorno. La descripción es visible sólo en el panel master y no se incluye en correo técnico. Retención en cascada con los grupos de incidencias.\n
+## Monitoreo v2 (QA)
+- Panel master con tarjetas, filtros combinables, paginación, selección y exportación TXT/JSON completa o filtrada. UUID identifica grupo diario; ERR identifica el patrón pantalla/tipo/módulo/navegador (no causa raíz).
+- Catálogo explícito de diagnósticos, severidad, umbral por día UTC, reapertura y registro de cambios de estado. Sólo el master puede consultar/revisar. El umbral de un patrón bajo no certifica el origen.
+- Captura adicional acotada: código HTTP 5xx, clase de excepción enumerada, SO y commit del build QA; última muestra por grupo. Anónimo y no verificado. No captura URL, stack crudo, mensajes, cuerpos, plan real, IP, ni negocio/usuario; no puede correlacionar con logs de servidor sin evidencia adicional. Eventos antiguos no se enriquecen retroactivamente.
+- Exportaciones excluyen texto libre de usuarios y operador. Las notas permanecen visibles en detalle master. Selección persistente entre filtros hasta actualizar; los reportes reflejan el conjunto cargado dentro de 30 días.

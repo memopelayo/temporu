@@ -1,44 +1,36 @@
 import {supabaseConfig} from './data/config.js';
-const $=id=>document.getElementById(id);
-const kinds={javascript:'Error de JavaScript',promise:'Operación inesperada',asset:'Recurso no cargado',startup_timeout:'Pantalla sin cargar',network:'Fallo de conexión',server:'Error del servidor',slow_request:'Consulta lenta',manual:'Reporte de usuario'};
-const modules={bootstrap:'Inicio',agenda:'Agenda',absence:'Ausencias',booking:'Reservación',auth:'Acceso',team:'Team',pro:'Pro',api:'API'};
-const pages={agenda:'Agenda',booking:'Reserva pública',booking_manage:'Gestión de cita',signup:'Alta'};
-const reasons={loading:'Pantalla que no carga',booking:'Problema con una cita',absence:'Gestión de ausencias',notification:'Notificaciones o correo',account:'Acceso a cuenta',other:'Otro problema'};
-let client, busy=false;
-function td(tr,value){const el=document.createElement('td');el.textContent=value;tr.append(el);return el;}
-function deny(text){$('status').textContent=text;$('stats').hidden=true;$('items').hidden=true;$('reports').hidden=true;$('refresh').hidden=true;const a=document.createElement('a');a.className='button';a.href='../index.html';a.textContent='Ir al acceso de Temporu';$('status').after(a);}
-async function load(){
- if(busy)return;busy=true;$('refresh').disabled=true;
- try{
- const [{data,error},manual]=await Promise.all([client.rpc('monitor_summary'),client.rpc('monitor_manual_reports')]);
- if(error)throw error;
- $('stats').hidden=false;$('items').hidden=false;$('refresh').hidden=false;
- $('status').textContent=data.items.length?'':'Todavía no hay incidencias registradas.';
- $('pending').textContent=String(data.pending);
- const frag=document.createDocumentFragment();
- for(const r of data.items){
-  const tr=document.createElement('tr');td(tr,kinds[r.kind]||'Incidencia');td(tr,(modules[r.module]||'API')+' · '+(pages[r.page]||'Temporu'));td(tr,r.browser);td(tr,String(r.occurrences));td(tr,new Date(r.last_seen).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}));
-  const cell=td(tr,'');const mark=document.createElement('button');mark.type='button';mark.className='secondary';mark.textContent=r.resolved_at?'Atendida':'Marcar atendida';mark.disabled=!!r.resolved_at;
-  mark.onclick=async()=>{mark.disabled=true;try{const {error}=await client.rpc('monitor_resolve',{p_id:r.id});if(error)throw error;await load();}catch(_){mark.disabled=false;$('status').textContent='No se pudo actualizar. Intenta de nuevo.';}};cell.append(mark);frag.append(tr);
- }
- $('rows').replaceChildren(frag);
- $('reports').hidden=false;
- if(manual.error){$('report-status').textContent='No se pudieron consultar los reportes manuales.';$('report-rows').replaceChildren();}
- else{
-  const rows=document.createDocumentFragment();
-  for(const r of manual.data||[]){
-   const tr=document.createElement('tr');td(tr,reasons[r.reason]||'Otro problema');td(tr,r.description||'Sin descripción');td(tr,(modules[r.module]||'API')+' · '+(pages[r.page]||'Temporu'));td(tr,r.browser);td(tr,new Date(r.created_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}));td(tr,r.resolved_at?'Atendido':'Pendiente');rows.append(tr);
-  }
-  $('report-status').textContent=(manual.data||[]).length?'':'Todavía no hay reportes manuales.';
-  $('report-rows').replaceChildren(rows);
- }
- }catch(e){if(e?.code==='42501')deny('Esta página es exclusiva del equipo de operación de Temporu.');else $('status').textContent='No se pudo consultar el monitoreo. Intenta de nuevo.';}
- finally{busy=false;$('refresh').disabled=false;}
+import {kinds,modules,pages,severities,states,reasons,filterIncidents,safeIncident,report} from './monitor-diagnostics.mjs';
+const $=id=>document.getElementById(id), node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
+const date=v=>v?new Date(v).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}):'No disponible';
+const active=r=>!['resolved','no_action'].includes(r.review_state);
+const environment=location.hostname.endsWith('.workers.dev')?'QA':'Producción';
+let client,busy=false,rows=[],filtered=[],selected=new Set(),page=0,current=null;
+function options(id,values,all=true){const el=$(id);if(all)el.append(new Option('Todos',''));for(const [key,label] of Object.entries(values))el.append(new Option(label,key));}
+for(const [id,obj] of Object.entries({severity:severities,state:states,kind:kinds,module:modules,browser:{chromium:'Chromium',firefox:'Firefox',safari:'Safari',other:'Otro'}}))options(id,obj);
+options('review-state',states,false);options('review-severity',severities,false);
+function deny(text){$('status').textContent=text;for(const id of ['stats','items','refresh'])$(id).hidden=true;rows=[];selected.clear();if($('detail').open)$('detail').close();}
+function filters(){return Object.fromEntries(['query','severity','state','kind','module','browser','min','max','patternMin','from','to','sort'].map(id=>[id,$(id).value]).concat([['known',$('known-filter').value]]));}
+function redraw(){const totals=new Map();for(const r of rows)totals.set(r.code,(totals.get(r.code)||0)+r.occurrences);filtered=filterIncidents(rows,filters());const pagesCount=Math.max(1,Math.ceil(filtered.length/20));page=Math.max(0,Math.min(page,pagesCount-1));$('result-count').textContent=filtered.length+' grupos · '+filtered.reduce((s,r)=>s+r.occurrences,0)+' eventos · '+selected.size+' seleccionados';$('page-label').textContent='Página '+(page+1)+' de '+pagesCount;$('prev').disabled=page===0;$('next').disabled=page>=pagesCount-1;$('export-all').disabled=!rows.length;$('export-filtered').disabled=$('copy-filtered').disabled=!filtered.length;$('export-selected').disabled=!selected.size;$('select-all').disabled=!filtered.length;$('select-all').checked=filtered.length>0&&filtered.every(r=>selected.has(r.id));$('select-all').indeterminate=!$('select-all').checked&&filtered.some(r=>selected.has(r.id));
+ const list=filtered.slice(page*20,page*20+20).map(r=>{const card=node('article',null,'card incident'), top=node('div',null,'inc-title'), title=node('div'), badge=node('span',severities[r.severity]||r.severity,'badge '+r.severity);
+ title.append(node('h3',kinds[r.kind]||r.kind),node('div',r.code,'code'));top.append(title,badge);card.append(top,node('div',(modules[r.module]||r.module)+' · '+(pages[r.page]||r.page)+' · '+r.browser,'meta'),node('div',r.occurrences+' eventos · '+totals.get(r.code)+' del mismo código en 30 días · Último: '+date(r.last_seen),'meta'),node('div',(states[r.review_state]||r.review_state)+(r.known?' · Patrón conocido':''),'meta'));
+ if(r.known&&r.diagnosis)card.append(node('p',r.diagnosis));
+ const actions=node('div',null,'actions'), check=node('label',null,'check'),cb=node('input');cb.type='checkbox';cb.checked=selected.has(r.id);cb.onchange=()=>{cb.checked?selected.add(r.id):selected.delete(r.id);redraw();};check.append(cb,document.createTextNode('Seleccionar'));
+ const detail=node('button','Ver detalle','secondary');detail.onclick=()=>openDetail(r);const dl=node('button','Descargar','secondary');dl.onclick=()=>download([r]);actions.append(check,detail,dl);card.append(actions);return card;});
+ $('rows').replaceChildren(...(list.length?list:[node('p','No hay incidencias que coincidan con estos filtros.','card')]));
 }
-try{
- const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm');
- client=createClient(supabaseConfig.url,supabaseConfig.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
- const {data:{session}}=await client.auth.getSession();
- if(!session)deny('Entra con tu cuenta master de Temporu para consultar incidencias.');
- else {const {data,error}=await client.rpc('is_platform_master');if(error||data!==true)deny('Esta página es exclusiva del equipo de operación de Temporu.');else {$('refresh').hidden=false;$('refresh').onclick=load;await load();}}
-}catch(_){$('status').textContent='No se pudo establecer la conexión. Recarga la página.';}
+function stats(){ $('pending').textContent=rows.filter(active).length;$('critical').textContent=rows.filter(r=>active(r)&&r.severity==='critical').length;$('known').textContent=rows.filter(r=>r.known).length;$('unknown').textContent=rows.filter(r=>r.severity==='unclassified').length;}
+async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
+async function load(){if(busy)return;busy=true;$('refresh').disabled=true;$('items').hidden=true;$('status').textContent='Actualizando incidencias…';try{
+ const all=[];let cursor=null;for(let n=0;n<80;n++){const batch=await rpc('monitor_list_v2',{p_after:cursor});if(!Array.isArray(batch))throw Error('invalid response');all.push(...batch);if(batch.length<500)break;if(n===79)throw Error('too many rows');cursor=batch.at(-1).id;}
+ rows=all;selected=new Set([...selected].filter(id=>rows.some(r=>r.id===id)));$('stats').hidden=$('items').hidden=$('refresh').hidden=false;stats();redraw();$('status').textContent='Actualizado · '+date(new Date());
+ }catch(e){if(e?.code==='42501')deny('Esta página es exclusiva del equipo de operación de Temporu.');else{$('status').textContent='No se pudo actualizar el monitoreo. Intenta de nuevo.';$('stats').hidden=true;rows=[];selected.clear();}}
+ finally{busy=false;$('refresh').disabled=false;}}
+function download(items){if(!items.length)return;const format=$('format').value;const blob=new Blob([report(items,environment,format)],{type:format==='json'?'application/json':'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='temporu-incidencias-'+new Date().toISOString().slice(0,10)+'-'+items.length+'.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+async function copy(items,status){try{await navigator.clipboard.writeText(report(items,environment,$('format').value));$(status).textContent='Reporte copiado.';}catch(_){$(status).textContent='No se pudo copiar. Usa Descargar.';}}
+async function openDetail(r){current=r;$('detail-title').textContent=(kinds[r.kind]||r.kind)+' · '+r.code;$('technical').textContent=JSON.stringify(safeIncident(r),null,2);$('review-state').value=r.review_state;$('review-severity').value=r.severity;$('review-known').checked=r.known;$('diagnosis').value=r.diagnosis||'';$('recommendation').value=r.recommendation||'';$('limit').value=r.daily_limit||3;$('detail-status').textContent='';$('history').replaceChildren(node('p','Cargando…'));$('manual').replaceChildren(node('p','Cargando…'));$('detail').showModal();
+ try{const data=await rpc('monitor_detail_v2',{p_id:r.id});if(current!==r)return;$('history').replaceChildren(...(data.history.length?data.history.map(h=>node('div',date(h.changed_at)+' · '+states[h.old_state]+' → '+states[h.new_state]+' · '+({operator:'Revisión',recurrence:'Reaparición',known_pattern:'Patrón conocido'}[h.reason]||h.reason))):[node('p','Sin cambios registrados desde la actualización del sistema.')]));$('manual').replaceChildren(...(data.manual.length?data.manual.map(m=>{const el=node('div');el.append(node('strong',reasons[m.reason]||m.reason),node('p',m.description||'Sin descripción'),node('small',date(m.created_at)));return el;}):[node('p','Sin reportes manuales para este grupo.')]));
+ }catch(e){if(e?.code==='42501')deny('Sesión sin acceso.');else{$('history').textContent=$('manual').textContent='No se pudo cargar el detalle.';}}}
+$('review').onsubmit=async e=>{e.preventDefault();const r=current;if(!r)return;const known=$('review-known').checked;if(known&&!$('diagnosis').value.trim()){$('detail-status').textContent='Escribe el diagnóstico confirmado del patrón.';return;}if(!known&&r.known&&!confirm('¿Quitar el patrón conocido para todos los grupos de este código?'))return;$('save-review').disabled=true;$('detail-status').textContent='Guardando…';try{await rpc('monitor_review_v2',{p_id:r.id,p_state:$('review-state').value,p_severity:$('review-severity').value,p_known:known,p_diagnosis:$('diagnosis').value,p_recommendation:$('recommendation').value,p_daily_limit:Number($('limit').value),p_seen:r.last_seen});$('detail').close();await load();}catch(e){$('detail-status').textContent=e?.code==='42501'?'Sesión sin acceso.':'No se guardó. Comprueba diagnóstico y umbral, o actualiza si llegaron nuevos eventos.';}finally{$('save-review').disabled=false;}};
+$('close-detail').onclick=()=>$('detail').close();$('copy-one').onclick=()=>current&&copy([current],'detail-status');$('export-one').onclick=()=>current&&download([current]);
+$('filters').oninput=()=>{page=0;redraw();};$('clear').onclick=()=>{for(const el of $('filters').querySelectorAll('input,select'))el.value=el.id==='sort'?'recent':'';page=0;redraw();};$('select-all').onchange=e=>{for(const r of filtered)e.target.checked?selected.add(r.id):selected.delete(r.id);redraw();};$('prev').onclick=()=>{page--;redraw();};$('next').onclick=()=>{page++;redraw();};$('export-selected').onclick=()=>download(rows.filter(r=>selected.has(r.id)));$('export-filtered').onclick=()=>download(filtered);$('export-all').onclick=()=>download(rows);$('copy-filtered').onclick=()=>copy(filtered,'status');
+try{const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm');client=createClient(supabaseConfig.url,supabaseConfig.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data:{session}}=await client.auth.getSession();if(!session)deny('Entra con tu cuenta master de Temporu para consultar incidencias.');else if(await rpc('is_platform_master')!==true)deny('Esta página es exclusiva del equipo de operación de Temporu.');else{$('refresh').hidden=false;$('refresh').onclick=load;await load();}}catch(_){deny('No se pudo establecer la conexión. Recarga o inicia sesión nuevamente.');}

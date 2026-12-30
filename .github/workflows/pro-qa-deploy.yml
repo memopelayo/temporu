@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Monitoring regression tests
+        run: node --test tests/monitor.test.mjs tests/monitor-report.test.mjs tests/monitor-diagnostics.test.mjs
       - name: Build QA-only site
         env:
           QA_PUBLIC_ORIGIN: https://temporu-pro-test.memopelayo.workers.dev

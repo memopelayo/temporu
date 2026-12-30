@@ -28,3 +28,5 @@ QA only: monthly goal, authoritative commercial dates and annual renewal reminde
 QA only: individual notification acknowledgement, unread/recently read views, master message recipient name search. No database or production changes.
 
 QA only: business-detail navigation, scoped admin access removal/reactivation, password recovery, manual renewal and scheduled in-app announcements. Daily owner-only renewal notices. No production change or bulk data deletion.
+
+QA only: monitoring diagnostics v2, known-pattern classification and recurrence, safe individual/filtered/bulk exports, search and responsive cards. QA migrations 20261230173126 and 20261230173337 applied; production untouched.
