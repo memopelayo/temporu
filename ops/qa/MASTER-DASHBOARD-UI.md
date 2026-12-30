@@ -14,3 +14,10 @@ Usa exactamente los RPC, permisos y controles del panel v1. No hay cambios en Su
 - Mensajes manuales: todos, plan o registro de negocio; título, texto, prioridad y últimos 100 envíos. Destinatarios existentes al enviar; leyendo la campanita se guarda el estado por usuario. No manda SMS, WhatsApp ni correo.
 - Ingresos: registro manual de importes efectivamente recibidos, fecha y referencia; total del año y últimos 100; vencimientos existentes. No cambia plan ni fecha de renovación, no cobra ni calcula suscripciones.
 - QA migrations 20261230150119 y 20261230151017. Prueba rollback de envío, pago, rechazo no-master, mensaje y lectura en campana Solo. No se enviaron comunicados reales.
+
+## Seguimiento comercial
+- Meta mensual personal, por defecto 10; se reinicia el cálculo del avance cada mes, no la meta. Cuenta altas principales instaladas por el master que no estén marcadas como prueba.
+- Alta: fecha real almacenada en la base. Renovación: vencimiento oficial si existe; de lo contrario aniversario del alta, editable como fecha administrativa sin cambiar el acceso, estado ni vigencia del plan. Sucursales heredan la renovación de la marca principal y no cuentan por separado.
+- Avisos internos: próximos 30 días (tramos 30/15/7/1, hoy y vencidos), una tarjeta por negocio, sin avisos externos ni jobs de calendario.
+- Historial de comunicados: destinatarios, fecha, prioridad y cantidad de usuarios que marcaron leído.
+- Migration QA 20261230152728; smoke rollback de meta, fecha a 15 días, rechazo no-master. QA demo creados sin marca de prueba cuentan como altas hasta que se clasifiquen.

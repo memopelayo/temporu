@@ -22,3 +22,5 @@ QA only: professional weekly schedules/rest, dated vacations with direct rebooki
 QA only: platform master dashboard redesign, actual existing counts and queue, client-side business filters, responsive master-only CSS. No database, auth, billing, security or production modifications.
 
 QA only: simple master bottom navigation, alert shortcut, in-app announcements and manual payment ledger (no automatic charges or subscription changes). SQL rollback smoke passed. Production untouched.
+
+QA only: monthly goal, authoritative commercial dates and annual renewal reminders at 30/15/7/1 days, due and overdue; message history read counts. No automatic charges or plan access changes.
