@@ -3,3 +3,5 @@ QA Pro only — replace absence proposals with automatic direct rebooking links,
 QA only: archive elapsed management, preserve valid customer link; manual confirmation visible.
 
 QA only: immediate authenticated absence-mail dispatch with minute cron fallback; bound business media startup; visible loading and existing recovery watchdog. 23 targeted Node checks passed. No database or production change.
+
+Cache-version format correction, no change to runtime behavior.

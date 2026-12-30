@@ -2,7 +2,7 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from '../absence-management.js?v=20261229g1';
+import {openAbsenceManager} from '../absence-management.js?v=20261229a1';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=20261229c4';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
@@ -10,7 +10,7 @@ import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
 import { applyTheme, toast } from '../dom.js?v=dee1b89adc';
 import { getGiro } from '../giros/index.js?v=3251423e05';
 import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, mayBook, mayReschedule } from './access.js?v=561b849608';
-import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=20261229g1';
+import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=20261229a1';
 import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=20261229c4';
 import { mountServiceManager, mayViewServices } from './services-panel.js?v=20261229c4';
 import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=20261229c4';
