@@ -412,15 +412,23 @@ function masterBusinessDates(b){
  return '<div class="md-business-dates"><div><span>Alta</span><strong>'+esc(masterDate(c.created_on))+'</strong></div><div><span>'+(c.is_branch?'Renovación de marca':'Próxima renovación')+'</span><strong>'+esc(masterDate(c.renew_on))+'</strong></div></div>'+(!c.is_branch&&!c.official_expiry?'<details class="md-renew-edit"><summary>Editar fecha de renovación</summary><form data-panel-form="renewal"><input name="business" type="hidden" value="'+esc(b.id)+'"><label>Fecha de renovación<input type="date" name="renew_on" value="'+esc(c.renew_on)+'" min="'+esc(c.created_on)+'" required></label><p class="helper">Solo cambia el seguimiento administrativo.</p><button class="btn outline sm" type="submit">Guardar fecha</button></form></details>':'');
 }
 function masterAudience(m){return m.audience==='business'?(m.recipient_name||'Negocio individual'):({all:'Todos los negocios',solo:'Solo',barberia:'Team',pro:'Pro'})[m.audience]||'—';}
-function masterBusinessOptions(){
- return '<option value="">Seleccionar negocio</option>'+list.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
+const masterSearchText=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function masterBusinessOptions(query=''){
+ const q=masterSearchText(query),matches=list.filter(b=>!q||masterSearchText(b.name).includes(q));
+ return '<option value="">'+(matches.length?'Seleccionar negocio':'Sin negocios encontrados')+'</option>'+matches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
+}
+function filterMessageRecipients(form){
+ const select=form.elements.business,selected=select.value;
+ select.innerHTML=masterBusinessOptions(form.elements.business_search.value);
+ if([...select.options].some(o=>o.value===selected))select.value=selected;
+ form.querySelector('[data-message-match-count]').textContent=(select.options.length-1)+' negocios encontrados';
 }
 function ledgerStatus(){
  return panelLedger?'':'<p class="md-empty" role="status">'+(panelError?'No se pudo consultar.':'Cargando…')+'</p><button type="button" class="btn outline" data-panel-reload>Actualizar</button>';
 }
 function renderMasterMessages(){
  const history=panelLedger?.messages||[];
- return '<section class="md-card md-form-card"><h2>Nuevo comunicado</h2><p class="helper">Aparecerá en la campanita de los negocios seleccionados. No se enviará correo ni WhatsApp.</p><form data-panel-form="send"><label>Destinatarios<select name="audience" required><option value="all">Todos los negocios</option><option value="solo">Solo</option><option value="barberia">Team</option><option value="pro">Pro</option><option value="business">Un negocio específico</option></select></label><label data-message-business hidden>Negocio<select name="business">'+masterBusinessOptions()+'</select></label><label>Importancia<select name="priority"><option value="normal">Normal</option><option value="high">Importante</option></select></label><label>Título<input name="title" required maxlength="100"></label><label>Mensaje<textarea name="body" required maxlength="1000" rows="5"></textarea></label><button type="submit" class="btn primary" '+(panelBusy||!panelLedger?'disabled':'')+'>'+ic('paper-plane-right',18)+'Enviar comunicado</button></form></section><section class="md-card md-form-card"><h2>Historial de comunicados</h2>'+ledgerStatus()+(panelLedger?(history.length?history.map(m=>'<article class="md-history-row"><strong>'+esc(m.title)+'</strong><p class="helper">'+esc(m.body)+'</p><div class="meta">'+esc(masterDate(m.created_at))+' · '+esc(masterAudience(m))+' · '+esc(m.recipient_count)+' registros destinatarios · '+(m.priority==='high'?'Importante':'Normal')+' · '+esc(m.reader_count??'—')+' usuarios que lo leyeron'+'</div></article>').join(''):'<p class="md-empty">Aún no has enviado comunicados.</p>'):'')+'</section>';
+ return '<section class="md-card md-form-card"><h2>Nuevo comunicado</h2><p class="helper">Aparecerá en la campanita de los negocios seleccionados. No se enviará correo ni WhatsApp.</p><form data-panel-form="send"><label>Destinatarios<select name="audience" required><option value="all">Todos los negocios</option><option value="solo">Solo</option><option value="barberia">Team</option><option value="pro">Pro</option><option value="business">Un negocio específico</option></select></label><div data-message-business hidden><label>Buscar negocio<input type="search" name="business_search" placeholder="Nombre del negocio" autocomplete="off"></label><label>Negocio<select name="business">'+masterBusinessOptions()+'</select></label><p class="helper" data-message-match-count>'+list.length+' negocios encontrados</p></div><label>Importancia<select name="priority"><option value="normal">Normal</option><option value="high">Importante</option></select></label><label>Título<input name="title" required maxlength="100"></label><label>Mensaje<textarea name="body" required maxlength="1000" rows="5"></textarea></label><button type="submit" class="btn primary" '+(panelBusy||!panelLedger?'disabled':'')+'>'+ic('paper-plane-right',18)+'Enviar comunicado</button></form></section><section class="md-card md-form-card"><h2>Historial de comunicados</h2>'+ledgerStatus()+(panelLedger?(history.length?history.map(m=>'<article class="md-history-row"><strong>'+esc(m.title)+'</strong><p class="helper">'+esc(m.body)+'</p><div class="meta">'+esc(masterDate(m.created_at))+' · '+esc(masterAudience(m))+' · '+esc(m.recipient_count)+' registros destinatarios · '+(m.priority==='high'?'Importante':'Normal')+' · '+esc(m.reader_count??'—')+' usuarios que lo leyeron'+'</div></article>').join(''):'<p class="md-empty">Aún no has enviado comunicados.</p>'):'')+'</section>';
 }
 function renderMasterIncome(){
  const payments=panelLedger?.payments||[];
@@ -436,7 +444,8 @@ async function submitPanelForm(form){
  if(panelBusy)return;
  const action=form.dataset.panelForm;
  const payload=Object.fromEntries(new FormData(form));
- payload.id=form.dataset.requestId||crypto.randomUUID();form.dataset.requestId=payload.id;
+ if(['send','payment'].includes(action)){payload.id=form.dataset.requestId||crypto.randomUUID();form.dataset.requestId=payload.id;}
+ delete payload.business_search;
  if(action==='send'&&(!payload.title.trim()||!payload.body.trim()||(payload.audience==='business'&&!payload.business))){toast('Completa el comunicado.');return;}
  const audience=form.elements.audience?.selectedOptions[0]?.textContent;
  if(['send','payment'].includes(action)&&!confirm(action==='send'?'¿Enviar comunicado a '+(payload.audience==='business'?form.elements.business.selectedOptions[0].textContent:audience)+'?':'¿Registrar '+masterMoney(payload.amount)+' como pago recibido?'))return;
@@ -445,9 +454,9 @@ async function submitPanelForm(form){
  catch(e){toast(esc(e.message||'No se pudo registrar.'));btn.disabled=false;}
  finally{panelBusy=false;if(document.contains(btn))btn.disabled=false;else{const current=document.querySelector('[data-panel-form] [type="submit"]');if(current)current.disabled=false;}}
 }
-document.getElementById('app').addEventListener('input',e=>{const f=e.target.closest('[data-panel-form]');if(f&&!panelBusy)delete f.dataset.requestId;});
+document.getElementById('app').addEventListener('input',e=>{const f=e.target.closest('[data-panel-form]');if(f&&!panelBusy){delete f.dataset.requestId;if(f.dataset.panelForm==='send'&&e.target.name==='business_search')filterMessageRecipients(f);}});
 document.getElementById('app').addEventListener('submit',e=>{const f=e.target.closest('[data-panel-form]');if(f){e.preventDefault();submitPanelForm(f);}});
-document.getElementById('app').addEventListener('change',e=>{const f=e.target.closest('[data-panel-form="send"]');if(f&&e.target.name==='audience'){const one=e.target.value==='business';f.querySelector('[data-message-business]').hidden=!one;f.elements.business.required=one;}});
+document.getElementById('app').addEventListener('change',e=>{const f=e.target.closest('[data-panel-form="send"]');if(f&&e.target.name==='audience'){const one=e.target.value==='business';f.querySelector('[data-message-business]').hidden=!one;f.elements.business.required=one;if(one)filterMessageRecipients(f);}});
 function renderSystem(){
   const s=operatorOverview?.system;
   if(!s)return '<h2>Sistema</h2><p class="note" role="status">No se pudo consultar el estado de la infraestructura.</p><button class="btn outline" data-refresh-master>Actualizar</button>';

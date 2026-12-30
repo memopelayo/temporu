@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeNotifications,notificationButton,notificationPanel} from '../app/js/agenda-notifications.js';
+import {normalizeNotifications,notificationButton,notificationPanel,notificationAckIds} from '../app/js/agenda-notifications.js';
 const id='00000000-0000-4000-8000-000000000001';
 test('notification payload accepts only known event types and valid IDs',()=>{
  const result=normalizeNotifications({unread:2,items:[{id,kind:'new',is_read:false},{id,kind:'rescheduled',is_read:true},{id:'bad',kind:'new',is_read:false},{id,kind:'other',is_read:false}]});
@@ -60,4 +60,21 @@ test('global agenda activity displays branch but is not an actionable alert',()=
  assert.equal(feed.items.length,1);
  const html=notificationPanel(feed,{global:true,showAlert:true});
  assert.match(html,/Centro/);assert.match(html,/Nueva cita registrada/);assert.doesNotMatch(html,/Ver alerta/);
+});
+
+
+test('read one notice without touching others, and keep read notices in recent history',()=>{
+ const id2='00000000-0000-4000-8000-000000000002';
+ const a={id,kind:'announcement',title:'Primer comunicado',body:'Texto',is_read:false};
+ const b={id:id2,kind:'announcement',title:'Segundo comunicado',body:'Texto',is_read:false};
+ assert.deepEqual(notificationAckIds([a,b],id),[id]);
+ assert.deepEqual(notificationAckIds([a,b]),[id,id2]);
+ const rows=[{...a,is_read:true},b],feed={unread:1,items:rows};
+ assert.deepEqual(notificationAckIds(rows,id),[]);
+ const pending=notificationPanel(feed);
+ assert.doesNotMatch(pending,/Primer comunicado/);assert.match(pending,/Segundo comunicado/);
+ assert.match(pending,new RegExp('data-notifications-read="'+id2+'"'));
+ assert.match(pending,/Ver leídas recientes/);
+ const read=notificationPanel(feed,{showRead:true});
+ assert.match(read,/Primer comunicado/);assert.doesNotMatch(read,/Segundo comunicado|data-notifications-read=|Marcar visibles como leídas/);
 });

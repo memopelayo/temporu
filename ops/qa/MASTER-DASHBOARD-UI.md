@@ -21,3 +21,8 @@ Usa exactamente los RPC, permisos y controles del panel v1. No hay cambios en Su
 - Avisos internos: próximos 30 días (tramos 30/15/7/1, hoy y vencidos), una tarjeta por negocio, sin avisos externos ni jobs de calendario.
 - Historial de comunicados: destinatarios, fecha, prioridad y cantidad de usuarios que marcaron leído.
 - Migration QA 20261230152728; smoke rollback de meta, fecha a 15 días, rechazo no-master. QA demo creados sin marca de prueba cuentan como altas hasta que se clasifiquen.
+
+## Comunicados
+- El destinatario puede marcar una notificación como leída de forma individual o todas las visibles. La vista principal solo muestra pendientes; las leídas recientes conservan el historial. El control es por usuario y utiliza el RPC existente.
+- Al elegir un negocio específico, el master puede filtrar los nombres sin acentos y seleccionar explícitamente el destinatario. No cambia el envío a todos o por plan.
+- La automatización de recordatorios de renovación se mantiene pendiente de definir el registro manual de una renovación y el cambio de ciclo. No hay envío automático nuevo en esta entrega.

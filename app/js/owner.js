@@ -12,12 +12,12 @@ import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readH
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
 import { createData } from './data/index.js?v=20261230f1';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261230f1';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261230f5';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=20261230a3';
+import { mountProEntry } from './team/pro-dashboard.js?v=20261230f5';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
@@ -42,7 +42,7 @@ import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from './agenda-time.js?v=20261229c4';
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=20261229f5';
 
-import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=20261230a3';
+import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=20261230f5';
 // The notification feed excludes activity by the signed-in actor on the server.
 
 const data = createData();
@@ -1477,5 +1477,6 @@ function bindAgendaRefresh() {
 }
 
 main().catch(()=>showBlocked('No se pudo abrir Temporu. Recarga la página para volver a intentar.'));
+
 
 
