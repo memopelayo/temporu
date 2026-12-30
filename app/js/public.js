@@ -246,6 +246,7 @@ function updatePublicValidation(){
  if(!appointmentBusy)button.disabled=Object.values(err).some(Boolean);
 }
 document.getElementById('app').addEventListener('input',updatePublicValidation);
+document.getElementById('app').addEventListener('change',updatePublicValidation);
 document.getElementById('app').addEventListener('focusout',e=>{if(['c-name','c-phone','c-email'].includes(e.target.id)){e.target.dataset.touched='1';updatePublicValidation();}});
 function renderDatos() {
   const dur = durationFor(state, book.serviceId, 45);
@@ -363,6 +364,13 @@ async function confirmBooking() {
   const phone = document.getElementById('c-phone').value;
   const emailInput = document.getElementById('c-email');
   const email = bookingEmail(emailInput ? emailInput.value : '');
+  const validation=contactErrors(name,phone,emailInput?.value||'');
+  if(Object.values(validation).some(Boolean)){
+    fieldFeedback(document.getElementById('c-name'),validation.name,true);
+    fieldFeedback(document.getElementById('c-phone'),validation.phone,true);
+    fieldFeedback(emailInput,validation.email,true);
+    showErr(Object.values(validation).find(Boolean));return;
+  }
   if (!name) { showErr('Escribe tu nombre para apartar la cita.'); return; }
   if (!phoneOk(phone)) { showPhoneErr('Faltan números: el WhatsApp lleva 10 dígitos.'); return; }
   showPhoneErr('');

@@ -21,3 +21,6 @@
 
 ## Actualización comercial
 Guillermo propuso lanzamiento $7,900 MXN y regular $8,900 por año, dos sucursales incluidas. Candidata adicional: $2,500 lanzamiento y $3,000 regular por sede extra (máximo 5); confirmar cupo, duración y condiciones de renovación antes de publicar. Web /precios/, FAQ, inicio y etiqueta interna actualizados en QA; no se activa facturación ni se publica producción.
+
+## Cierre operativo 30 diciembre
+- Avance y matriz actualizada: [ADMIN-SOLO-TEAM-CLOSURE-20261230.md](ADMIN-SOLO-TEAM-CLOSURE-20261230.md). Retiro masivo en código candidato; verificar retiro de endpoint desplegado antes de GO. No se tocaron datos ni producción. Transferencia/reducción siguen bloqueadas hasta procedimiento autorizado. Pendientes vivos de conciliación SQL y aceptación explícitos en la matriz.

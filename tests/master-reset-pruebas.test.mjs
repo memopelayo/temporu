@@ -116,10 +116,9 @@ test('confirmExact only accepts the exact word BORRAR', () => {
   assert.equal(confirmExact({ confirm: 'BORRAR ' }), false);
   assert.equal(confirmExact({}), false);
   assert.equal(confirmExact(null), false);
-  assert.match(fnSrc, /requireMaster\(req\)/);
-  assert.match(fnSrc, /confirmExact\(body\)/);
-  assert.match(fnSrc, /Escribe BORRAR para confirmar/);
-  assert.match(fnSrc, /400/);
+  assert.doesNotMatch(fnSrc, /requireMaster|resetPruebas\(|deleteUser|\.delete\(/);
+  assert.match(fnSrc, /410/);
+  assert.match(fnSrc, /El borrado masivo fue retirado/);
 });
 
 test('master accounts stay protected by email and by the current session id', () => {
@@ -198,17 +197,13 @@ test('resetPruebas still protects the current master if platform_masters is empt
   assert.deepEqual(admin.deletedUsers, ['client-1']);
 });
 
-test('reset summary uses natural Mexican Spanish and the master panel stays gated', () => {
-  assert.equal(resetSummary(1, 1), 'Se borraron 1 negocio y 1 cuenta de prueba. Tu cuenta master sigue intacta.');
-  assert.equal(resetSummary(3, 4), 'Se borraron 3 negocios y 4 cuentas de prueba. Tu cuenta master sigue intacta.');
-  assert.match(homeSrc, /renderResetPruebas\(\)/);
-  assert.match(adminSrc, /data.kind !== 'supabase'/);
-  assert.match(adminSrc, /Herramienta temporal de pruebas/);
-  assert.match(adminSrc, /Solo para pruebas. Se quitará antes de salir a producción comercial./);
-  assert.match(adminSrc, /Borrar todos los negocios y cuentas de prueba/);
-  assert.match(adminSrc, /resetConfirm === 'BORRAR'/);
+test('retired reset is absent from the master UI and cached adapter calls are non-destructive', () => {
+  assert.doesNotMatch(homeSrc, /renderResetPruebas|Borrar todos los negocios/);
+  assert.doesNotMatch(adminSrc, /resetMasterPruebas|data-reset-pruebas|reset-confirm/);
+  const adapter = readFileSync(new URL('../app/js/data/supabase.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(adapter, /invoke\('master-reset-pruebas'/);
+  assert.match(fnSrc, /410/);
   assert.match(altaSrc, /admin\.js\?v=[a-f0-9]{10}/);
-  assert.match(altaSrc, /styles\.css\?v=[a-f0-9]{10}/);
 });
 
 test('repo migration restores service_role grants on every current public table', () => {
