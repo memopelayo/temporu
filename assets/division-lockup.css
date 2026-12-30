@@ -9,5 +9,5 @@
 
 /* Salud's descriptor follows the approved cream/espresso logo and blue typography. */
 .salud-brand.division-lockup{gap:10px}
-.salud-brand .division-label{color:#5B8DB8;font-size:19px;font-weight:400;letter-spacing:0}
-@media(min-width:900px){.salud-brand .division-label{font-size:23px}.salud-brand.division-lockup{gap:12px}}
+.salud-brand .division-label{color:#5B8DB8;font-size:19px;font-weight:400;letter-spacing:0;transform:translateY(-3px)}
+@media(min-width:900px){.salud-brand .division-label{font-size:23px;transform:translateY(-4px)}.salud-brand.division-lockup{gap:12px}}
