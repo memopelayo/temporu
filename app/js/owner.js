@@ -1,17 +1,18 @@
-import {nearStartText,cityClock} from './team/agenda-editor.js?v=20261230a3';
+import {staffHoursEditor,changeStaffHoursEditor,readStaffHours,saveWeeklyHours} from './staff-hours.js?v=20261230f1';
+import {nearStartText,cityClock} from './team/agenda-editor.js?v=20261230f1';
 // Absence return history release.
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from './absence-management.js?v=20261230a3';
+import {openAbsenceManager,dispatchPendingAbsenceMail} from './absence-management.js?v=20261230f1';
 import {applyProBrandLabel} from './team/pro-ui.js?v=ecd1a0a3a3';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree, exceptionalOwnerStaff,
-} from './availability.js?v=20261230a3';
+} from './availability.js?v=20261230f1';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261230a3';
+import { createData } from './data/index.js?v=20261230f1';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261230a3';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261230f1';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -639,11 +640,17 @@ function screenServicio() {
     + '</div></div>', { sub: 'Servicio', tab: 'ajustes' });
 }
 
+function screenStaffHours() {
+ const p=staffById(state,ui.staffHoursId);if(!p)return screenEquipo();
+ return shell('<div class="pad"><h1 class="h1">'+esc(p.name)+'</h1><p class="sub">Horario y descansos</p>'+staffHoursEditor(p.weeklyHours,state.business.hours)+'<p class="err" id="err" hidden></p><button type="button" class="btn primary" data-save-staff-hours'+(ro()?' disabled':'')+'>Guardar horario</button><button type="button" class="btn outline" data-go="equipo">Volver</button>'+(p.active!==false&&data.absenceList?'<button type="button" class="btn outline" data-staff-vacation>Registrar vacaciones o ausencia</button>':'' )+'</div>',{sub:'Profesional',tab:'ajustes'});
+}
+
 function screenEquipo() {
   const plan = getPlan(state.business.plan);
   const active = activeStaff(state).length;
   const room = plan.maxStaff === Infinity ? 'sin límite' : 'hasta ' + plan.maxStaff;
   const rows = (state.staff || []).map((p) => '<div class="row">' + roleAvatar('professional',giro.id,40) + '<span class="t"><span class="n">' + esc(p.name) + '</span><span class="d">' + (/^#[0-9a-f]{6}$/i.test(p.color||'')?'<i class="dot" style="background:'+esc(p.color)+'" aria-hidden="true"></i> ':'') + esc(p.role || v().staffOne) + (p.active === false ? ' · inactivo' : '') + '</span></span>'
+    + (data.staffWeeklyHoursSave?'<button type="button" class="btn outline sm" data-edit-staff-hours="'+p.id+'"'+(ro()?' disabled':'')+'>Editar horario</button>':'')
     + (p.active === false
       ? '<button type="button" class="btn outline sm" style="width:auto" data-on-staff="' + p.id + '"' + (ro() ? ' disabled' : '') + '>Activar</button>'
       : '<button type="button" class="xbtn" data-off-staff="' + p.id + '" aria-label="Desactivar"' + (ro() ? ' disabled' : '') + '>' + ic('x', 16) + '</button>')
@@ -651,7 +658,7 @@ function screenEquipo() {
   return shell('<div class="pad"><div class="eyebrow">' + esc(v().teamTitle) + '</div><h1 class="h1" style="font-size:28px;margin-top:6px">' + esc(v().staffMany) + '</h1>'
     + '<p class="sub">Plan ' + planNameHtml(state.business.plan) + ': ' + room + '. Hoy hay ' + active + ' ' + (active === 1 ? 'activa' : 'activas') + '.</p>'
     + '<div class="list" data-tour="staff-list" style="margin-top:12px">' + rows + '</div>'
-    + '<div class="form"><div class="f"><label for="st-name">Nueva persona</label><div class="inp"><input id="st-name" data-testid="staff-name" placeholder="Nombre" maxlength="40"' + (ro() ? ' disabled' : '') + '></div></div></div>'
+    + '<div class="form"><div class="f"><label for="st-name">Nueva persona</label><div class="inp"><input id="st-name" data-testid="staff-name" placeholder="Nombre" maxlength="40"' + (ro() ? ' disabled' : '') + '></div></div><div class="f"><label for="st-role">Función</label><div class="inp"><input id="st-role" placeholder="'+esc(giro.defaultStaffRole)+'" maxlength="40"'+(ro()?' disabled':'')+'></div></div></div>'
     + '<button type="button" class="btn outline" style="margin-top:10px" data-add-staff data-testid="add-staff"' + (ro() ? ' disabled' : '') + '>' + ic('plus', 18) + 'Agregar</button>'
     + '<p class="err" id="err" hidden></p></div>', { sub: v().teamTitle, tab: 'ajustes' });
 }
@@ -751,6 +758,7 @@ function render() {
     servicios: screenServicios,
     servicio: screenServicio,
     equipo: screenEquipo,
+    staffhours: screenStaffHours,
     bloqueos: screenBloqueos,
     negocio: screenNegocio,
     proDashboard: () => shell('<div class="pad" id="pro-dashboard-root"></div>', {sub:'Resumen global',tab:'negocio'}),
@@ -1118,6 +1126,9 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.dataset.svc) { ui.svc = t.dataset.svc; ui.back = 'servicios'; ui.screen = 'servicio'; render(); return; }
   if (t.hasAttribute('data-save-svc')) { saveSvc(); return; }
   if (t.hasAttribute('data-del-svc')) { delSvc(); return; }
+  if(t.dataset.editStaffHours&&data.staffWeeklyHoursSave){ui.staffHoursId=t.dataset.editStaffHours;ui.screen='staffhours';render();return;}
+  if(t.hasAttribute('data-save-staff-hours')){void saveOwnerStaffHours();return;}
+  if(t.hasAttribute('data-staff-vacation')&&data.absenceList){openAbsenceManager({data,bid:state.business.id,multiBranch:state.business.plan==='pro',staff:activeStaff(state).filter(p=>p.id===ui.staffHoursId),initialVacationStaff:ui.staffHoursId,canWrite:!ro(),onClose:()=>{void refreshAgenda();}});return;}
   if (t.hasAttribute('data-add-staff')) { addStaff(); return; }
   if (t.dataset.offStaff) { setStaff(t.dataset.offStaff, false); return; }
   if (t.dataset.onStaff) { setStaff(t.dataset.onStaff, true); return; }
@@ -1154,6 +1165,7 @@ document.getElementById('app').addEventListener('change', async (e) => {
   if (ui.screen==='resumen'&&hasAdvancedStats(state.business.plan)&&['stats-staff','stats-service'].includes(e.target.id)) {
     if(e.target.id==='stats-staff')ui.statsStaff=e.target.value;else ui.statsService=e.target.value;render();return;
   }
+  if(ui.screen==='staffhours')changeStaffHoursEditor(document,e.target);
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
   if (e.target.id === 'c-pick' && ui.draft) {
     readForm();
@@ -1247,6 +1259,17 @@ async function delSvc() {
   render();
 }
 
+async function saveOwnerStaffHours(){
+ if(!writeOk())return;const p=staffById(state,ui.staffHoursId);if(!p)return;
+ let hours;try{hours=readStaffHours(document);}catch(err){showErr(err.message);return;}
+ saving=true;agendaEpoch++;
+ try{
+  const r=await saveWeeklyHours(data,state.business.id,p.id,p.teamVersion,hours);if(!r)return;
+  state=await data.load(state.business.id);ui.screen='equipo';render();toast('Horario guardado');
+  if(r.cases?.length){const cases=await data.absenceList(state.business.id);void dispatchPendingAbsenceMail(cases.filter(c=>r.cases.includes(c.id)).flatMap(c=>c.items||[]),state.business.id,x=>data.sendAppointmentUpdate(x));openAbsenceManager({data,bid:state.business.id,multiBranch:state.business.plan==='pro',staff:activeStaff(state),canWrite:!ro(),initialCase:r.cases.length===1?r.cases[0]:null,onClose:()=>{void refreshAgenda();}});}
+ }catch(err){showErr(err.message||'No se confirmó el horario. Actualiza antes de repetir.');}finally{saving=false;}
+}
+
 async function addStaff() {
   if (!writeOk()) return;
   const name = document.getElementById('st-name').value.trim();
@@ -1258,6 +1281,7 @@ async function addStaff() {
   }
   const colors = [giro.palette.acc, '#E07A5F', '#1B4332', '#D4AF6A', '#2F6F62'];
   state.staff.push({ id: uid('stf'), name, role: giro.defaultStaffRole, color: colors[state.staff.length % colors.length], active: true });
+  state.staff.at(-1).role=document.getElementById('st-role')?.value.trim()||giro.defaultStaffRole;
   if (!await persist()) return;
   toast(name + ' ya está en el equipo');
   render();
@@ -1453,4 +1477,5 @@ function bindAgendaRefresh() {
 }
 
 main().catch(()=>showBlocked('No se pudo abrir Temporu. Recarga la página para volver a intentar.'));
+
 

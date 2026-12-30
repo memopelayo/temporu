@@ -1,8 +1,8 @@
-import {esc,hhmm,t12,longDate,money} from './util.js?v=4eeeb7f0e3';
+import {esc,hhmm,t12,longDate,money,addDays} from './util.js?v=4eeeb7f0e3';
 import {ic} from './icons.js?v=9435651878';
 import {openSheet,closeSheet} from './dom.js?v=dee1b89adc';
 import {waHref} from './messages.js?v=5d6d731a5f';
-import {cityClock,nearStartText} from './team/agenda-editor.js?v=20261230a3';
+import {cityClock,nearStartText} from './team/agenda-editor.js?v=20261230f1';
 
 const text=(v)=>esc(String(v??''));
 const time=(m)=>t12(hhmm(Number(m)));
@@ -28,7 +28,7 @@ export function elapsedAdmin(i,clock=cityClock()){
 }
 export function adminDone(i,clock=cityClock()){return Boolean(i.finished_at||elapsedAdmin(i,clock));}
 function countDone(c,clock=cityClock()){return (c.items||[]).filter(i=>adminDone(i,clock)).length;}
-function active(c,clock=cityClock()){return !c.released_at&&(c.end_date>clock.date||c.end_date===clock.date&&c.end_min>Number(clock.minute??clock.minutes??0));}
+function active(c,clock=cityClock()){return c.reason!=='horario'&&!c.released_at&&(c.end_date>clock.date||c.end_date===clock.date&&c.end_min>Number(clock.minute??clock.minutes??0));}
 const stageNames=['Registrar ausencia','Seguimiento'];
 export const MAX_ABSENCE_OPTIONS=3;
 export function absenceStep(view,c,i){
@@ -41,17 +41,17 @@ export function absenceStep(view,c,i){
 function progress(step){return step?'<div class="abs-steps"><div><b>Paso '+step+' de 2</b><span>'+stageNames[step-1]+'</span></div><div class="abs-step-bars" aria-label="Paso '+step+' de 2">'+stageNames.map((n,k)=>'<i class="'+(k<step?'filled':'')+'" aria-hidden="true"></i>').join('')+'</div></div>':'';}
 const minute=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+m;};
 export function absencePeriod(d,clock){
- return {from:d.period==='custom'?d.from:clock.date,to:d.period==='custom'?d.to:clock.date,start:d.period==='custom'?minute(d.start):d.period==='now'?Math.min(1439,Number(clock.minute??clock.minutes??0)):0,end:d.period==='custom'?minute(d.end):1440};
+ return {from:['custom','vacation'].includes(d.period)?d.from:clock.date,to:['custom','vacation'].includes(d.period)?d.to:clock.date,start:d.period==='custom'?minute(d.start):d.period==='now'?Math.min(1439,Number(clock.minute??clock.minutes??0)):0,end:d.period==='custom'?minute(d.end):1440};
 }
 const stamp=(d,m)=>Date.parse(d+'T00:00:00Z')+Number(m)*60000;
 export function eligibleStaff(staff,cases,period){
- return staff.filter(s=>s.active!==false&&!cases.some(c=>c.staff_id===s.id&&!c.released_at&&stamp(c.start_date,c.start_min)<stamp(period.to,period.end)&&stamp(c.end_date,c.end_min)>stamp(period.from,period.start)));
+ return staff.filter(s=>s.active!==false&&!cases.some(c=>c.staff_id===s.id&&c.reason!=='horario'&&!c.released_at&&stamp(c.start_date,c.start_min)<stamp(period.to,period.end)&&stamp(c.end_date,c.end_min)>stamp(period.from,period.start)));
 }
 export function caseGroup(c,clock=cityClock()){return active(c,clock)?'active':countDone(c,clock)<caseCount(c)?'pending':'history';}
-function caseLabel(c){return active(c)?'Ausente':c.released_at?'Regreso registrado':'Ausencia terminada';}
+function caseLabel(c){return c.reason==='horario'?'Cambio de horario':active(c)?'Ausente':c.released_at?'Regreso registrado':'Ausencia terminada';}
 function periodLabel(c){return c.start_min===0&&c.end_min===1440?'Todo el día':time(c.start_min)+' a '+(c.end_min===1440?'fin del día':time(c.end_min));}
 function originalUnchanged(i){const a=i.original,n=i.current;return n.status==='confirmada'&&['business_id','staff_id','service_id','date','start_min','end_min','price'].every(k=>String(a[k])===String(n[k]));}
-function canKeep(c,i,clock){return !active(c,clock)&&!adminDone(i,clock)&&!resolved(i)&&originalUnchanged(i)&&stamp(i.original.date,i.original.start_min)>stamp(clock.date,clock.minute??clock.minutes??0);}
+function canKeep(c,i,clock){return c.reason!=='horario'&&!active(c,clock)&&!adminDone(i,clock)&&!resolved(i)&&originalUnchanged(i)&&stamp(i.original.date,i.original.start_min)>stamp(clock.date,clock.minute??clock.minutes??0);}
 function title(title,sub,back=false){return '<div class="abs-title"><div>'+(back?btn(ic('arrow-left',17)+' Volver','back','ghost sm'):'')+'<h2>'+text(title)+'</h2>'+(sub?'<p>'+text(sub)+'</p>':'')+'</div>'+btn(ic('x',20),'close','ghost abs-close','aria-label="Cerrar gestión de ausencias"')+'</div>';}
 function field(label,control){return '<label class="abs-field"><span>'+text(label)+'</span>'+control+'</label>';}
 function select(name,rows,current){return '<select id="'+name+'">'+options(rows,current)+'</select>';}
@@ -93,7 +93,7 @@ export async function dispatchPendingAbsenceMail(items,bid,send){
  for(let n=0;n<ids.length;n+=3)await Promise.allSettled(ids.slice(n,n+3).map(appointment=>Promise.resolve().then(()=>send({business:bid,appointment}))));
 }
 
-export function openAbsenceManager({data:rawData,bid,staff,multiBranch=true,canWrite=true,onClose=()=>{},initialCase=null}){
+export function openAbsenceManager({data:rawData,bid,staff,multiBranch=true,canWrite=true,onClose=()=>{},initialCase=null,initialVacationStaff=null}){
  const readMethods=new Set(['absenceList','absenceCandidates','absencePublicOffer']);
  let uncertain=false,loaded=false,scope='local',expanded=null;
  const data=new Proxy(rawData,{get(target,name){const fn=target[name];if(typeof fn!=='function')return fn;return (...args)=>new Promise((resolve,reject)=>{
@@ -118,9 +118,10 @@ export function openAbsenceManager({data:rawData,bid,staff,multiBranch=true,canW
    const d=draft,eligible=available(d);if(!eligible.some(s=>s.id===d.staff))d.staff=eligible[0]?.id||'';
    return title('Registrar ausencia','Bloquea la disponibilidad y avisa a los clientes afectados.',true)
     +field('Profesional',select('abs-staff',[['','Selecciona profesional'],...eligible.map(s=>[s.id,s.name])],d.staff))
-    +field('Periodo',select('abs-period',[['today','Ausencia de día completo'],['now','Desde ahora hasta el cierre'],['custom','Periodo personalizado']],d.period))
+    +field('Periodo',select('abs-period',[['today','Ausencia de día completo'],['now','Desde ahora hasta el cierre'],['custom','Periodo personalizado'],['vacation','Vacaciones / días completos']],d.period))
+    +(d.period==='vacation'?'<div class="abs-two">'+field('Desde',input('abs-from','date',d.from,'min="'+now().date+'"'))+field('Hasta (inclusive)',input('abs-to','date',d.to,'min="'+now().date+'"'))+'</div>':'')
     +(d.period==='custom'?'<div class="abs-two">'+field('Desde',input('abs-from','date',d.from,'min="'+now().date+'"'))+field('Hasta',input('abs-to','date',d.to,'min="'+now().date+'"'))+field('Hora inicial',input('abs-start','time',d.start))+field('Hora final',input('abs-end','time',d.end))+'</div>':'')
-    +(!eligible.length?'<p class="abs-note">No hay profesionales elegibles para este periodo. Selecciona otro periodo.</p>':'')+field('Motivo',select('abs-reason',[['imprevisto','Imprevisto personal'],['salud','Enfermedad'],['otro','Otro']],d.reason))
+    +(!eligible.length?'<p class="abs-note">No hay profesionales elegibles para este periodo. Selecciona otro periodo.</p>':'')+field('Motivo',select('abs-reason',[['imprevisto','Imprevisto personal'],['salud','Enfermedad'],['otro','Otro'],['vacaciones','Vacaciones']],d.reason))
     +'<p class="abs-note">'+ic('info',18)+' Se enviará un enlace de cambio a los clientes con correo. Los demás aparecen para contactar. El motivo es privado.</p>'+btn('Registrar ausencia','register','primary',!d.staff||!loaded?'disabled':'');
   }
   if(view==='case'&&c){
@@ -200,7 +201,7 @@ export function openAbsenceManager({data:rawData,bid,staff,multiBranch=true,canW
   if(['abs-period','abs-from','abs-to','abs-start','abs-end'].includes(e.target.id)){remember();paint();}
  }
  async function run(task){if(busy)return;busy=true;error='';paint();try{await task();}catch(e){error=e.message?.includes('Ya existe una ausencia')?'Este profesional ya tiene una ausencia en ese periodo. Actualiza la gestión.':e.message||'No se pudo completar. Actualiza la gestión e intenta nuevamente.';}finally{busy=false;activeAction='';if(connected())paint();}}
- async function refresh(){cases=await data.absenceList(bid);loaded=true;if(initialCase&&cases.some(c=>c.id===initialCase)){caseId=initialCase;view='case';initialCase=null;}}
+ async function refresh(){cases=await data.absenceList(bid);loaded=true;if(initialVacationStaff){draft={...defaultDraft(),staff:initialVacationStaff,period:'vacation',reason:'vacaciones'};view='create';initialVacationStaff=null;}if(initialCase&&cases.some(c=>c.id===initialCase)){caseId=initialCase;view='case';initialCase=null;wakeMail(current());}}
  function wakeMail(c){if(!c||typeof rawData.sendAppointmentUpdate!=='function')return;
   void dispatchPendingAbsenceMail(c.items,bid,input=>rawData.sendAppointmentUpdate(input)).then(()=>{if(connected())void poll();});
  }
@@ -224,7 +225,7 @@ export function openAbsenceManager({data:rawData,bid,staff,multiBranch=true,canW
   if(a==='case'){caseId=b.dataset.id;view='case';paint();return;}
   if(a==='item'){itemId=b.dataset.id;offer=null;view='item';return run(refresh);}
   if(a==='register'){remember();const d={...draft};
-   return run(async()=>{await refresh();if(cases.some(x=>x.id===d.id)){caseId=d.id;view='case';wakeMail(current());return;}const p=absencePeriod(d,now());if(!available(d).some(s=>s.id===d.staff))throw Error('Este profesional ya tiene una ausencia incompatible con el periodo. Selecciona otro.');cases=await data.absenceRegister({p_bid:bid,p_staff:d.staff,p_from:p.from,p_to:p.to,p_start:p.start,p_end:p.end,p_reason:d.reason,p_id:d.id});caseId=d.id;view='case';wakeMail(current());});}
+   return run(async()=>{await refresh();if(cases.some(x=>x.id===d.id)){caseId=d.id;view='case';wakeMail(current());return;}const p=absencePeriod(d,now());if(!available(d).some(s=>s.id===d.staff))throw Error('Este profesional ya tiene una ausencia incompatible con el periodo. Selecciona otro.');cases=await data.absenceRegister({p_bid:bid,p_staff:d.staff,p_from:p.from,p_to:p.to,p_start:p.start,p_end:p.end,p_reason:d.period==='vacation'?'vacaciones':d.reason,p_id:d.id});caseId=d.id;view='case';wakeMail(current());});}
   if(a==='release'){if(b.dataset.id)caseId=b.dataset.id;if(!confirm('¿El profesional ya puede atender? Se liberará su disponibilidad; las citas modificadas no volverán al horario anterior.'))return;return run(async()=>{cases=await data.absenceRelease(bid,caseId);if(current()&&caseGroup(current(),now())==='history'){view='list';caseId=null;itemId=null;}});}
   if(a==='start_rebook')return run(async()=>{cases=await data.absenceStartRebooking(bid,caseId);view='case';wakeMail(current());});
   if(a==='direct_cancel'){itemId=b.dataset.id;view='cancel';paint();return;}
@@ -251,14 +252,14 @@ function publicSlots(rows,selection,localName){
 }
 export function mountAbsenceOffer(data,token,root){
  let offer=null,selection='',busy=false,error='',activeAction='',other=false,otherDay=cityClock().date,otherRows=[];
- const refresh=async()=>{if(data.absenceLatestToken)token=await data.absenceLatestToken(token)||token;offer=await data.absencePublicOffer(token);if(!offer)throw Error('No se encontró el enlace. Comunícate con el negocio.');if(offer.status==='open'&&offer.direct_rebook&&!other){other=true;const today=cityClock().date;otherDay=offer.appointment.date>=today&&stamp(offer.appointment.date,0)-stamp(today,0)<=30*86400000?offer.appointment.date:today;otherRows=await data.absenceOtherCandidates(token,otherDay);}};
+ const refresh=async()=>{if(data.absenceLatestToken)token=await data.absenceLatestToken(token)||token;offer=await data.absencePublicOffer(token);if(!offer)throw Error('No se encontró el enlace. Comunícate con el negocio.');if(offer.status==='open'&&offer.direct_rebook&&!other){other=true;const today=cityClock().date;otherDay=offer.appointment.date>=today&&stamp(offer.appointment.date,0)-stamp(today,0)<=13*86400000?offer.appointment.date:today;otherRows=await data.absenceOtherCandidates(token,otherDay);}};
  const render=()=>{
   let body='';
   if(!offer)body='<p class="abs-muted">Consultando tu cita…</p>';
   else if(offer.status==='confirmed')body='<div class="abs-success">'+ic('check-circle',44)+'<h2>'+ (offer.restored?'Tu cita original se mantiene':'Tu nueva cita está confirmada')+'</h2><p>'+text(offer.appointment.business_name)+' · '+text(offer.appointment.staff_name)+'<br>'+text(day(offer.appointment.date))+' · '+text(time(offer.appointment.start_min))+'</p><p>Conserva tu número de reservación '+text(offer.appointment.reference)+'.</p></div>';
   else if(offer.status==='response')body='<div class="abs-success"><h2>Solicitud recibida</h2><p>El negocio buscará otra alternativa. Tu cita sigue pendiente de resolución.</p></div>';
   else if(offer.status==='expired')body='<h2>Este enlace ya no está vigente</h2><p>Contacta al negocio para consultar las opciones actuales.</p>';
-  else if(other){body='<h1>'+ (offer.direct_rebook?'Elige tu nueva cita':'Otros horarios disponibles')+'</h1><p class="abs-muted">'+text(offer.appointment.service_name)+' · '+text(offer.appointment.business_name)+' · Elige una fecha y un horario.</p>'+field('Fecha',input('public-other-day','date',otherDay,'min="'+cityClock().date+'"'))+publicSlots(otherRows,selection,offer.appointment.business_name)+(!otherRows.length&&!busy?'<p class="abs-muted">No hay horarios libres en esta fecha.</p>':'')+btn('Confirmar nueva cita','public_accept','primary',!selection||busy?'disabled':'')+(offer.direct_rebook?btn('Actualizar disponibilidad','public_refresh','ghost sm',busy?'disabled':''):btn('Volver a los horarios sugeridos','public_back','outline',busy?'disabled':'')+btn('Solicitar ayuda al negocio','public_help','ghost sm',busy?'disabled':''));}
+  else if(other){body='<h1>'+ (offer.direct_rebook?'Elige tu nueva cita':'Otros horarios disponibles')+'</h1><p class="abs-muted">'+text(offer.appointment.service_name)+' · '+text(offer.appointment.business_name)+' · Elige una fecha y un horario.</p>'+field('Fecha',input('public-other-day','date',otherDay,'min="'+cityClock().date+'" max="'+addDays(cityClock().date,13)+'"'))+publicSlots(otherRows,selection,offer.appointment.business_name)+(!otherRows.length&&!busy?'<p class="abs-muted">No hay horarios libres en esta fecha.</p>':'')+btn('Confirmar nueva cita','public_accept','primary',!selection||busy?'disabled':'')+(offer.direct_rebook?btn('Actualizar disponibilidad','public_refresh','ghost sm',busy?'disabled':''):btn('Volver a los horarios sugeridos','public_back','outline',busy?'disabled':'')+btn('Solicitar ayuda al negocio','public_help','ghost sm',busy?'disabled':''));}
   else {const ap=offer.appointment;body='<h1>Elige tu nueva cita</h1><p class="abs-muted">'+text(ap.business_name)+'</p><div class="abs-group"><small>Cita original</small><h3>'+text(ap.service_name)+'</h3><p>'+text(day(ap.date))+' · '+text(time(ap.start_min))+' · '+text(ap.staff_name)+' · '+text(money(ap.price))+'</p></div>'
    +(offer.options.some(x=>!x.available)?'<p class="abs-note">'+ic('info',18)+' La disponibilidad cambió. Selecciona una alternativa que siga libre.</p>':'')
    +'<div class="abs-options">'+offer.options.map(x=>'<label class="abs-option'+(!x.available?' unavailable':'')+'"><input type="radio" name="offer-choice" value="'+text(x.id)+'"'+(selection===x.id?' checked':'')+(!x.available?' disabled':'')+'><span><b>'+text(day(x.day))+' · '+text(time(x.start_min))+'</b><small>'+text(x.staff_name)+' · '+text(x.business_name)+' · '+text(money(x.price))+'</small>'+(!x.available?pill('Ya no disponible','wait'):'')+'</span></label>').join('')+'</div>'
@@ -280,4 +281,5 @@ export function mountAbsenceOffer(data,token,root){
  });
  render();void run(refresh);
 }
+
 

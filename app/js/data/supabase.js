@@ -7,7 +7,7 @@
 import {
   authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
-} from './map.js?v=9635d3b3b8';
+} from './map.js?v=20261230f1';
 import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=5b8a793a7a';
 import { normalizeBookingOrigin } from '../booking-origin.js?v=beee3d9696';
 import { createTeamAccess } from '../team/connection.js?v=20261230a3';
@@ -436,6 +436,7 @@ export function createSupabaseAdapter(config) {
   }
   return {
     sendAppointmentUpdate,
+    staffWeeklyHoursSave:({bid,id,expected,hours,confirm})=>proRpc('staff_weekly_hours_save',{p_bid:bid,p_staff:id,p_expected:expected,p_hours:hours,p_confirm:confirm}),
     absenceList:bid=>proRpc('absence_list',{p_bid:bid}),
     absenceStartRebooking:(bid,id)=>proRpc('absence_start_rebooking',{p_bid:bid,p_case:id}),
     absenceManualRebook:(bid,item,r,method)=>proRpc('absence_manual_rebook',{p_bid:bid,p_item:item,p_business:r.business_id,p_staff:r.staff_id,p_service:r.service_id,p_day:r.day,p_start:r.start_min,p_price:r.price,p_method:method}),
@@ -569,4 +570,5 @@ function parseLogo(dataUrl) {
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   return { bytes, type, ext };
 }
+
 

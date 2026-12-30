@@ -1,14 +1,14 @@
-import {nearStartText} from './team/agenda-editor.js?v=20261230a3';
+import {nearStartText} from './team/agenda-editor.js?v=20261230f1';
 import {appointmentTimeEnded} from './agenda-time.js?v=20261229c4';
 // Absence return history release.
 import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
-import {mountAbsenceOffer} from './absence-management.js?v=20261230a3';
+import {mountAbsenceOffer} from './absence-management.js?v=20261230f1';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
-import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
+import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=20261230f1';
 import { waHref } from './messages.js?v=5d6d731a5f';
 import { showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261230c1';
+import { createData } from './data/index.js?v=20261230f1';
 import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
 import { mascotHtml, sealHtml } from './brand.js?v=2357325906';
@@ -218,7 +218,7 @@ function renderHorario() {
       + roleAvatar(p.id==='any'?'generic':'professional',giro.id,40) + '<div class="n">' + esc(p.name) + '</div><div class="r">' + esc(p.role || '') + '</div></button>';
   }).join('');
   const days = [];
-  for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
+  for (let i = 0; i < 14; i++) days.push(addDays(todayISO(), i));
   const dayBtns = days.map((ds) => {
     const closed = daySchedule(state.business, ds).closed;
     const on = book.date === ds;
@@ -487,7 +487,7 @@ function renderChange() {
   const appt = found.appt;
   const dur = appt.durationMin;
   const days = [];
-  for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
+  for (let i = 0; i < 14; i++) days.push(addDays(todayISO(), i));
   const dayBtns = days.map((ds) => '<button type="button" class="day' + (book.date === ds ? ' on' : '') + '" data-date="' + ds + '" data-testid="pick-date"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + ds.slice(8) + '</span></button>').join('');
   const slots = freeSlots(state, appt.staffId, book.date, dur, appt.id);
   const end = book.start ? addMinutes(book.start, dur) : '';
@@ -700,4 +700,5 @@ async function openPage() {
 }
 
 main();
+
 

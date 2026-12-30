@@ -130,6 +130,8 @@ export function staffFromRow(row) {
     id: row.id,
     name: row.name,
     role: row.role || '',
+    weeklyHours: row.weekly_hours ?? null,
+    teamVersion: row.team_version,
     color: row.color,
     active: row.active !== false,
   };
@@ -395,3 +397,4 @@ export function authErrorMessage(error) {
   if (/password/i.test(raw)) return 'La contraseña no cumple lo que pide el proyecto.';
   return 'No se pudo entrar. Revisa el correo y la contraseña.';
 }
+

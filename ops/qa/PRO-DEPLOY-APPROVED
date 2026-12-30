@@ -15,3 +15,6 @@ QA only: close operator panel v1—explicit password resend, master tabs, protec
 QA only: launch candidate — commercial copy aligned with real Pro entitlements; quote until approved, public branch switch/retry, prior production parity review and launch gates. No production, data, security or backups changes.
 
 QA only: Pro launch $7,900 / regular $8,900, additional branch $2,500 / $3,000; comparison and annual totals, FAQ aligned. No payment automation or production deployment.
+
+
+QA only: professional weekly schedules/rest, dated vacations with direct rebooking, 14-day public booking/rescheduling, existing indefinite staff toggle. Migration 20261230072441 applied to QA; JS focused tests and all three plan SQL rollback smoke passed. Production untouched.

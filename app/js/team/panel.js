@@ -2,7 +2,7 @@
 import {clientCitaUrl} from '../paths.js?v=e00f3d57f0';
 import {msgConfirm,waHref} from '../messages.js?v=5d6d731a5f';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from '../booking-feedback.js?v=11045699ca';
-import {openAbsenceManager} from '../absence-management.js?v=20261230a3';
+import {openAbsenceManager} from '../absence-management.js?v=20261230f1';
 import {mountFinanceManager,mayViewFinance,financeButtons} from './finance-panel.js?v=20261229c4';
 import { esc, addDays, longDate, t12, hhmm, firstName } from '../util.js?v=4eeeb7f0e3';
 import { ic } from '../icons.js?v=9435651878';
@@ -13,9 +13,9 @@ import { chooseMembership, effectivePermissions, agendaProjection, mayCancel, ma
 import { mountSettingsManager, mayViewSettings } from './settings-panel.js?v=20261229a1';
 import { mountAvailabilityManager, mayViewAvailability } from './availability-panel.js?v=20261229c4';
 import { mountServiceManager, mayViewServices } from './services-panel.js?v=20261229c4';
-import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=20261229c4';
+import { mountStaffManager, mayViewStaff } from './staff-panel.js?v=20261230f1';
 import { mountClientManager } from './clients-panel.js?v=20261229c4';
-import { nearStartText, cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=20261230a3';
+import { nearStartText, cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=20261230f1';
 import { createTourHost } from '../tour.js?v=ced689454a';
 
 import {appointmentTimeAttributes,refreshElapsedCards,appointmentTimeEnded} from '../agenda-time.js?v=20261229c4';
@@ -424,4 +424,5 @@ export function mountAdmin(data,member,userId,proContext=null) {
   window.addEventListener('pagehide',event=>{if(!event.persisted)stopPolling();});
   refresh();
 }
+
 

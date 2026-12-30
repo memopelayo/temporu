@@ -19,6 +19,13 @@ export function daySchedule(business, dateISO) {
   return { closed: false, open: row.open, close: row.close, openMin, closeMin };
 }
 
+export function professionalHoursAllow(hours, dateISO, start, end) {
+  if (hours == null) return true;
+  if (!Array.isArray(hours)) return false;
+  const row = hours.find(h => h.dow === parseISO(dateISO).getDay());
+  return Boolean(row && !row.closed && minutes(row.open) <= start && end <= minutes(row.close));
+}
+
 export function blockCovers(block, dateISO, staffId, start, end) {
   if (block.staffId !== 'all' && block.staffId !== staffId) return false;
   if (block.kind === 'comida') {
@@ -46,6 +53,8 @@ export function staffFree(state, staffId, dateISO, start, durationMin, ignoreId)
   const s = minutes(start);
   const e = minutes(end);
   if (s < sched.openMin || e > sched.closeMin || e <= s) return false;
+  const person = staffById(state, staffId);
+  if (!person || person.active === false || !professionalHoursAllow(person.weeklyHours, dateISO, s, e)) return false;
   for (const b of state.blocks || []) {
     if (blockCovers(b, dateISO, staffId, start, end)) return false;
   }
@@ -59,7 +68,7 @@ export function exceptionalOwnerStaff(state,staffId,date,start,duration){
  const s=minutes(start),e=s+duration,sched=daySchedule(state.business,date);
  if(!Number.isInteger(s)||s<0||s>=1440||!Number.isInteger(duration)||duration<1||duration>480||e>1440||(!sched.closed&&s>=sched.openMin&&e<=sched.closeMin))return null;
  const end=hhmm(e);
- return activeStaff(state).find(p=>(staffId==='any'||p.id===staffId)&&!(state.blocks||[]).some(b=>blockCovers(b,date,p.id,start,end))&&!(state.appointments||[]).some(a=>appointmentHits(a,date,p.id,start,end,null)))?.id||null;
+ return activeStaff(state).find(p=>(staffId==='any'||p.id===staffId)&&professionalHoursAllow(p.weeklyHours,date,s,e)&&!(state.blocks||[]).some(b=>blockCovers(b,date,p.id,start,end))&&!(state.appointments||[]).some(a=>appointmentHits(a,date,p.id,start,end,null)))?.id||null;
 }
 export function isPastSlot(dateISO, start, now) {
   now = now || new Date();
@@ -138,3 +147,4 @@ export function durationFor(state, serviceId, fallback) {
   if (s && s.durationMin) return s.durationMin;
   return fallback || 45;
 }
+

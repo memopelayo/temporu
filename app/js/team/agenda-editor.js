@@ -1,3 +1,4 @@
+import {professionalHoursAllow} from '../availability.js?v=20261230f1';
 import { esc, hhmm, t12 } from '../util.js?v=4eeeb7f0e3';
 import { getGiro } from '../giros/index.js?v=3251423e05';
 import { mayBook, mayReschedule } from './access.js?v=561b849608';
@@ -33,7 +34,7 @@ export function availableStarts(agenda,date,staffId,duration,ignoreId=null,now=c
  for(let t=open;t+duration<=close;t+=15){
   if(date===now.date&&t<=now.minute)continue;
   const end=t+duration;
-  const free=active.some(s=>!agenda.blocks.some(b=>(b.staff_id===null||b.staff_id===s.id)&&(
+  const free=active.some(s=>professionalHoursAllow(s.weekly_hours,date,t,t+duration)&&!agenda.blocks.some(b=>(b.staff_id===null||b.staff_id===s.id)&&(
    (b.kind==='dia'&&b.date===date)||
    ((b.kind==='comida'||(b.kind==='horas'&&b.date===date))&&overlap(t,end,b.start_min,b.end_min))
   ))&&!agenda.appointments.some(a=>a.id!==ignoreId&&a.staff_id===s.id&&a.date===date&&a.status!=='cancelada'&&overlap(t,end,a.start_min,a.end_min)));
@@ -47,7 +48,7 @@ export function exceptionalStarts(agenda,date,staffId,duration,source='local',no
  const h=agenda.business.hours.find(h=>h.dow===new Date(date+'T00:00:00Z').getUTCDay());
  const open=h&&!h.closed?mins(h.open):-1,close=h&&!h.closed?mins(h.close):-1;
  const candidates=source==='sincita'?(date===now.date?[now.minute]:[]):Array.from({length:96},(_,i)=>i*15).filter(t=>date!==now.date||t>now.minute);
- return candidates.filter(t=>t+duration<=1440&&!(open>=0&&close>open&&t>=open&&t+duration<=close)&&active.some(s=>!agenda.blocks.some(b=>(b.staff_id===null||b.staff_id===s.id)&&((b.kind==='dia'&&b.date===date)||((b.kind==='comida'||b.kind==='horas'&&b.date===date)&&overlap(t,t+duration,b.start_min,b.end_min))))&&!agenda.appointments.some(a=>a.staff_id===s.id&&a.date===date&&a.status!=='cancelada'&&overlap(t,t+duration,a.start_min,a.end_min))));
+ return candidates.filter(t=>t+duration<=1440&&!(open>=0&&close>open&&t>=open&&t+duration<=close)&&active.some(s=>professionalHoursAllow(s.weekly_hours,date,t,t+duration)&&!agenda.blocks.some(b=>(b.staff_id===null||b.staff_id===s.id)&&((b.kind==='dia'&&b.date===date)||((b.kind==='comida'||b.kind==='horas'&&b.date===date)&&overlap(t,t+duration,b.start_min,b.end_min))))&&!agenda.appointments.some(a=>a.staff_id===s.id&&a.date===date&&a.status!=='cancelada'&&overlap(t,t+duration,a.start_min,a.end_min))));
 }
 export function newEditor(agenda,date,source='local',requestId=globalThis.crypto.randomUUID()){
  return {kind:'book',date,source,requestId,staffId:'any',serviceId:agenda.services.find(s=>s.active)?.id||'',startMin:'',name:'',phone:'',email:''};
@@ -131,3 +132,4 @@ export function renderClientPicker(rows,message='',hasPrevious=false,query='',se
  +(rows.length===50?'<button class="btn outline" data-team-clients-next>Siguiente página</button>':'')
  +'<button class="btn outline" data-team-clients-back>Volver</button></div></div>';
 }
+
