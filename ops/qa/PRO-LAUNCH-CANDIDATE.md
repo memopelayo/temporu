@@ -15,6 +15,9 @@
 
 ## Puertas finales
 - CI/dedicado QA del candidato; prueba visual de la versión real con sesiones de roles y master; reserva completa con selector, cambio, cancelación y correo QA autorizado. Las pruebas anteriores de JWT/MFA/operación y browser mock se reutilizan como evidencia, no como resultado de una prueba nueva.
-- Precio Pro aprobado, confirmación de capacidad/condiciones comerciales; instrucciones de transferencia y downgrade siguen sin abrirse.
+- Confirmación final de condiciones de promoción, renovación y publicación; instrucciones de transferencia y downgrade siguen sin abrirse.
 - Seguridad/respaldos cuando Guillermo indique; retirar reset masivo con autorización y realizar plan de publicación/reversión conforme ops/PRO-LAUNCH-RUNBOOK.md.
 - No GO para clientes reales ni publicación; la rama de QA no autoriza producción.
+
+## Actualización comercial
+Guillermo propuso lanzamiento $7,900 MXN y regular $8,900 por año, dos sucursales incluidas. Candidata adicional: $2,500 lanzamiento y $3,000 regular por sede extra (máximo 5); confirmar cupo, duración y condiciones de renovación antes de publicar. Web /precios/, FAQ, inicio y etiqueta interna actualizados en QA; no se activa facturación ni se publica producción.

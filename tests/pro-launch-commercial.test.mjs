@@ -3,15 +3,18 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {getPlan,planPriceLine} from '../app/js/plans.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('commercial candidate describes verified Pro entitlements without inventing a price',()=>{
+test('commercial candidate describes verified Pro entitlements and launch offer',()=>{
  const p=read('precios/index.html');
  assert.match(p,/Hasta 12 profesionales activos por sucursal/);
  assert.match(p,/Dueño, gerente general y administradores locales/);
- assert.match(p,/Por cotizar/);
+ assert.match(p,/Precio de lanzamiento/);assert.match(p,/\$7,900/);assert.match(p,/\$8,900/);assert.match(p,/\$2,500/);assert.match(p,/\$3,000/);assert.match(p,/data-pick-pro/);
  assert.match(p,/\$3,500/);assert.match(p,/\$4,500/);
- for(const path of ['precios/index.html','index.html','preguntas/index.html','que-incluye/index.html'])assert.doesNotMatch(read(path),/sin límite|\$5,500|\$7,900/i);
+ for(const path of ['precios/index.html','index.html','preguntas/index.html','que-incluye/index.html'])assert.doesNotMatch(read(path),/sin límite|\$5,500/i);
  assert.equal(getPlan('pro').maxStaff,12);
- assert.equal(planPriceLine('pro'),'Precio anual por cotizar');
+ assert.match(planPriceLine('pro'),/\$8,900.*\$7,900/);
+ assert.equal(getPlan('pro').extraLocationPriceLabel,'$3,000');
+ assert.equal(getPlan('pro').launchExtraLocationPriceLabel,'$2,500');
+ for(const total of ['10,400','11,900','12,900','14,900','15,400','17,900'])assert.ok(p.includes('$'+total));
  assert.equal(planPriceLine('solo'),'Pago anual de $3,500 MXN');
  assert.equal(planPriceLine('barberia'),'Pago anual de $4,500 MXN');
 });

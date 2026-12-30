@@ -13,3 +13,5 @@ QA only: master work queue, deferred/resumable pending onboarding, read-only act
 QA only: close operator panel v1—explicit password resend, master tabs, protected empty test deletion, scoped audit, technical monitoring and master-only read-only provider probe. No production deployment or reset changes.
 
 QA only: launch candidate — commercial copy aligned with real Pro entitlements; quote until approved, public branch switch/retry, prior production parity review and launch gates. No production, data, security or backups changes.
+
+QA only: Pro launch $7,900 / regular $8,900, additional branch $2,500 / $3,000; comparison and annual totals, FAQ aligned. No payment automation or production deployment.
