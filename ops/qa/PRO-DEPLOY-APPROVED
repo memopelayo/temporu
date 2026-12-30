@@ -34,3 +34,5 @@ QA only: monitoring diagnostics v2, known-pattern classification and recurrence,
 QA only: shared Admin identity, persistent navigation and hierarchical breadcrumbs including technical incidents; explicit external provider console links. No database or production changes.
 
 QA only: personal Admin appearance selector (Borgoña default, Grafito, Verde petróleo), local browser persistence across master and incident routes; no tenant theme, database or production changes.
+
+QA only: Admin brand lockup follows the approved Pro symbol/wordmark and compact suffix treatment, without a separator; cache version format corrected. No tenant or database changes.

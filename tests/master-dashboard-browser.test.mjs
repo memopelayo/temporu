@@ -23,6 +23,8 @@ try{
   await page.getByRole('heading',{name:'Panel maestro'}).waitFor();
   assert.equal(await page.locator('.md-kpi').count(),4);
   assert.equal(await page.locator('body').getAttribute('data-admin-theme'),'burgundy');
+  assert.equal(await page.locator('.brandbar .admin-brand-logo img').count(),2);
+  assert.deepEqual(await page.locator('.brandbar .admin-wordmark').evaluate(el=>({divider:getComputedStyle(el).borderLeftWidth,casing:getComputedStyle(el).textTransform})),{divider:'0px',casing:'uppercase'});
   assert.equal(await page.locator('.md-kpi.hero strong').innerText(),'3');
   assert.equal(await page.locator('.md-queue-summary strong').first().innerText(),'1');
   const layout=await page.evaluate(()=>({w:document.documentElement.clientWidth,sw:document.documentElement.scrollWidth,columns:getComputedStyle(document.querySelector('.md-kpis')).gridTemplateColumns.split(' ').length}));
