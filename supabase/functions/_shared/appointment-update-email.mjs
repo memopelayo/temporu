@@ -29,14 +29,14 @@ function detailCard(label,p,featured=true){
 }
 export function renderAppointmentUpdate(kind,p,origin){
  if(!['proposal','change','cancelled'].includes(kind)||!p||!/^https:\/\/[a-z0-9.-]+$/i.test(origin))throw Error('Invalid mail payload');
- const proposal=kind==='proposal',cancelled=kind==='cancelled';
+ const proposal=kind==='proposal',cancelled=kind==='cancelled',direct=proposal&&p.direct_rebook===true,restored=kind==='change'&&p.restored===true;
  if(proposal&&!/^[a-f0-9]{64}$/.test(p.token||''))throw Error('Invalid offer');
  if(!proposal&&!/^(?:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}|[0-9A-F]{32})$/.test(p.code||''))throw Error('Invalid booking');
  const url=origin+(proposal?'/cita.html#ausencia='+encodeURIComponent(p.token):'/cita.html?codigo='+encodeURIComponent(p.code));
- const title=proposal?'Tenemos nuevas opciones para tu cita':cancelled?'Tu cita fue cancelada':'Tu cita se actualizó';
- const lead=proposal?'Por un imprevisto, necesitamos cambiar tu cita. Lamentamos las molestias.':cancelled?'Tu reservación quedó cancelada.':'Tu modificación quedó confirmada.';
+ const title=direct?'Necesitamos cambiar tu cita':restored?'Tu cita original se mantiene':proposal?'Tenemos nuevas opciones para tu cita':cancelled?'Tu cita fue cancelada':'Tu cita se actualizó';
+ const lead=direct?'Por un imprevisto, necesitamos cambiar tu cita. Elige otro horario disponible desde el enlace. Lamentamos las molestias.':restored?'Tu profesional volvió y tu cita conserva el horario original.':proposal?'Por un imprevisto, necesitamos cambiar tu cita. Lamentamos las molestias.':cancelled?'Tu reservación quedó cancelada.':'Tu modificación quedó confirmada.';
  const hello=String(p.client_name||'').trim().split(/\s+/)[0];
- const kicker=proposal?'Propuesta de cambio':cancelled?'Cita cancelada':'Cambio confirmado';
+ const kicker=direct?'Cambio de cita':restored?'Cita confirmada':proposal?'Propuesta de cambio':cancelled?'Cita cancelada':'Cambio confirmado';
  const action=proposal?'Elegir nuevo horario':'Consultar mi reservación';
  const disclaimer=proposal?'Los horarios no están apartados. Temporu verifica la disponibilidad al confirmar.':'Si necesitas ayuda con tu reservación, comunícate con el negocio.';
  const subject=title+' · '+p.business_name;
@@ -47,8 +47,8 @@ export function renderAppointmentUpdate(kind,p,origin){
    inner+=row(previousCard(p.before,p)+'<p aria-hidden="true" style="text-align:center;margin:8px 0 0;font-family:'+FONT+';font-size:22px;line-height:1.2;color:'+BRASS+';">↓</p>');
    details='Anterior: '+plain(p.before)+'\nActual: '+details;
  }
- if(proposal){inner+=row(tintCard(heading('Tu cita original')+'<p style="margin:6px 0;font-size:15px;color:'+FOREST+';">'+esc(p.service_name)+' · '+esc(money(p.price))+'</p><p style="margin:4px 0;font-size:13px;color:'+MUTED+';">'+esc(cap(date(p.date)))+' · '+esc(when(p))+'<br>'+esc(p.staff_name)+' · '+esc(p.business_name)+'</p>',false),'10px 28px 0');}else inner+=row(detailCard(cancelled?'Datos de la cita cancelada':'Tu nueva cita',p,!cancelled),kind==='change'&&p.before?'10px 28px 0':undefined);
- if(proposal){
+ if(proposal){inner+=row(tintCard(heading('Tu cita original')+'<p style="margin:6px 0;font-size:15px;color:'+FOREST+';">'+esc(p.service_name)+' · '+esc(money(p.price))+'</p><p style="margin:4px 0;font-size:13px;color:'+MUTED+';">'+esc(cap(date(p.date)))+' · '+esc(when(p))+'<br>'+esc(p.staff_name)+' · '+esc(p.business_name)+'</p>',false),'10px 28px 0');}else inner+=row(detailCard(cancelled?'Datos de la cita cancelada':restored?'Tu cita original':'Tu nueva cita',p,!cancelled),kind==='change'&&p.before?'10px 28px 0':undefined);
+ if(proposal&&!direct){
    const options=[...(p.options||[])].sort((a,b)=>(a.day||a.date).localeCompare(b.day||b.date)||a.start_min-b.start_min);
    inner+=row(heading('Horarios propuestos')+options.map(x=>'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid '+BORDER+';border-radius:12px;margin:0 0 8px"><tr><td width="26" valign="top" style="padding:12px 0 12px 12px">'+icon(base,'calendar','')+'</td><td style="padding:10px 12px;font-family:'+FONT+';font-size:14px;color:'+FOREST+'"><span style="font-size:12px;color:'+MUTED+'">'+esc(cap(date(x.day||x.date)))+'</span><br><b>'+esc(when({...x,end_min:x.end_min??(x.duration!=null?x.start_min+x.duration:undefined)}))+'</b><br>'+esc(x.staff_name)+' · '+esc(x.business_name)+' · '+esc(money(x.price))+'</td></tr></table>').join('')+'<p style="font-size:13px;color:'+MUTED+';margin:8px 0">Si ninguna opción te conviene, busca otro horario desde el enlace.</p>','12px 28px 0');
    details+='\nAlternativas:\n'+options.map(plain).join('\n');

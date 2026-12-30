@@ -437,6 +437,8 @@ export function createSupabaseAdapter(config) {
   return {
     sendAppointmentUpdate,
     absenceList:bid=>proRpc('absence_list',{p_bid:bid}),
+    absenceStartRebooking:(bid,id)=>proRpc('absence_start_rebooking',{p_bid:bid,p_case:id}),
+    absenceManualRebook:(bid,item,r,method)=>proRpc('absence_manual_rebook',{p_bid:bid,p_item:item,p_business:r.business_id,p_staff:r.staff_id,p_service:r.service_id,p_day:r.day,p_start:r.start_min,p_price:r.price,p_method:method}),
     absenceRegister:args=>proRpc('absence_register',args),
     absenceRelease:(bid,id)=>proRpc('absence_release',{p_bid:bid,p_case:id}),
     absenceCandidates:(bid,item,day)=>proRpc('absence_candidates',{p_bid:bid,p_item:item,p_day:day}),

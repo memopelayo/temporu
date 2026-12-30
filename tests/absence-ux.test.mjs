@@ -18,7 +18,7 @@ test('active case remains active without affected appointments; released unresol
  assert.equal(caseGroup({...c,released_at:'yes',items:[{finished_at:'yes'}]},clock),'history');
 });
 test('progress follows actual resolution state',()=>{
- assert.equal(absenceStep('create'),1);assert.equal(absenceStep('case',{...c,items:[{}]}),2);assert.equal(absenceStep('options'),3);assert.equal(absenceStep('review'),4);assert.equal(absenceStep('item',c,{outcome:'proposal'}),0);assert.equal(absenceStep('item',c,{finished_at:'yes'}),0);
+ assert.equal(absenceStep('create'),1);assert.equal(absenceStep('case',{...c,items:[{}]}),2);assert.equal(absenceStep('options'),0);assert.equal(absenceStep('review'),0);assert.equal(absenceStep('item',c,{outcome:'proposal'}),0);assert.equal(absenceStep('item',c,{finished_at:'yes'}),0);
 });
 test('slots grouped and restricted to chosen branch scope, sorted by time',()=>{
  const base={staff_id:'a',staff_name:'A',business_id:'local',service_id:'service',price:200};

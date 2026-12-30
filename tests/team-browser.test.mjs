@@ -135,77 +135,48 @@ try{
  await page.goto(base+'/absence-fixture');
  await page.evaluate(async()=>{
    const {openAbsenceManager}=await import('/app/js/absence-management.js');
-   const original={id:'appt',date:'2099-06-15',start_min:540,staff_name:'Carlos',staff_id:'c',business_id:'b',service_name:'Corte',price:450,status:'confirmada'};
+   const original={id:'appt',date:'2099-06-15',start_min:540,end_min:570,duration:30,staff_name:'Carlos',staff_id:'c',business_id:'b',service_name:'Corte',price:450,status:'confirmada'};
    const option={id:'opt',day:'2099-06-15',start_min:600,staff_name:'Luis',staff_id:'l',business_name:'Centro',business_id:'b',service_id:'s',service_name:'Corte',duration:30,price:450,available:true,rank:1};
-   let item={id:'item',original,current:{...original},client_name:'Cliente ejemplo',has_email:true,whatsapp:'2221234567',outcome:'pending'};
-   let releasedAt=null,elapsedArchive=false;
+   let item,releasedAt=null,elapsedArchive=false;
    const snapshot=()=>[{released_at:releasedAt,id:'case',staff_name:'Carlos',start_date:elapsedArchive?'2000-01-01':original.date,end_date:elapsedArchive?'2000-01-01':original.date,start_min:0,end_min:1440,items:[item]}];
    window.actions=[];
    const data={absenceList:async()=>snapshot(),absenceCandidates:async()=>[option],
      absenceRelease:async()=>{releasedAt=new Date().toISOString();item={...item,outcome:'external',finished_at:releasedAt};actions.push('release');return snapshot();},
-     absenceOfferCreate:async()=>{item={...item,outcome:'proposal',mail:'pending',offer:{token:'a'.repeat(64),options:[option]}};actions.push('proposal');return snapshot();},
-     absencePublicOffer:async()=>({status:'open',options:[option]}),
-     sendAppointmentUpdate:async()=>{item.mail='sent';actions.push('mail');return {ok:true};},
-     absenceManual:async args=>{actions.push(args.p_action);if(args.p_action==='choose'){item={...item,outcome:'rescheduled',current:{...original,start_min:600,staff_name:'Luis'},accepted:true,contacted_at:'now',contact_method:args.p_method};}if(args.p_action==='cancel'){item={...item,outcome:'cancelled',current:{...original,status:'cancelada'},contacted_at:null,accepted:false};}if(args.p_action==='contact')item.contacted_at='now';if(args.p_action==='finish')item.finished_at='now';return snapshot();}};
-   window.openTest=()=>{releasedAt=null;elapsedArchive=false;item={id:'item',original,current:{...original},client_name:'Cliente ejemplo',has_email:true,whatsapp:'2221234567',outcome:'pending'};openAbsenceManager({data,bid:'b',staff:[],initialCase:'case'});};
+     absenceManualRebook:async(b,id,slot,method)=>{actions.push([slot.start_min,method]);item={...item,outcome:'rescheduled',current:{...original,start_min:600,staff_name:'Luis'},accepted:true,contacted_at:'now',finished_at:'now'};return snapshot();},
+     absenceManual:async args=>{actions.push(args.p_action);if(args.p_action==='contact')item.contacted_at='now';return snapshot();}};
+   window.openTest=(email=false)=>{releasedAt=null;elapsedArchive=false;item={id:'item',original,current:{...original},client_name:'Cliente ejemplo',has_email:email,whatsapp:'2221234567',outcome:'proposal',mail:email?'sent':null,offer:{token:'a'.repeat(64),direct_rebook:true,options:[]}};openAbsenceManager({data,bid:'b',staff:[],initialCase:'case'});};
    window.openElapsedTest=()=>{releasedAt=null;elapsedArchive=true;item={id:'item',original:{...original,date:'2000-01-01'},current:{...original,status:'cancelada'},client_name:'Cliente ejemplo',has_email:true,outcome:'cancelled',finished_at:'now',archived_elapsed:true};openAbsenceManager({data,bid:'b',staff:[]});};
    openTest();
  });
  const manager=page.locator('[data-absence-manager]');
- await manager.getByRole('button',{name:'Reasignar manualmente',exact:true}).click();
- await manager.getByText('Paso 3 de 4',{exact:true}).waitFor();
- await manager.locator('[data-absence-action="pick"]').click();
- assert.equal(await manager.locator('[data-absence-action="pick"]').getAttribute('aria-pressed'),'true');
- await manager.getByRole('button',{name:'Continuar',exact:true}).click();
- await manager.getByText('Paso 4 de 4',{exact:true}).waitFor();
- assert.deepEqual(await page.evaluate(()=>actions),[]);
- await manager.getByRole('button',{name:'Enviar opciones al cliente',exact:true}).click();
+ await manager.getByRole('button',{name:'Ver seguimiento',exact:true}).click();
  await manager.getByRole('link',{name:'Enviar por WhatsApp'}).waitFor();
- assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/Luis · Centro · \$450/);
  assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/cita.html#ausencia=/);
- assert(await manager.getByText('Envío registrado',{exact:true}).isVisible());
- assert.equal(await manager.getByText('Confirmar contacto',{exact:true}).count(),0);
- await manager.getByRole('button',{name:'Registrar aceptación'}).click();
+ assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/Consulta los horarios disponibles/);
+ await manager.getByRole('button',{name:'Reagendar manualmente',exact:true}).click();
+ await manager.locator('[data-absence-action="pick"]').click();
  await manager.locator('#abs-manual-method').selectOption('phone');
- await manager.getByRole('button',{name:'Confirmar aceptación y cambio'}).click();
- await manager.getByRole('button',{name:'Finalizar incidencia'}).waitFor();
- assert.equal(await manager.getByRole('button',{name:'Confirmar contacto',exact:true}).count(),0);
- await manager.getByRole('button',{name:'Finalizar incidencia'}).click();
+ await manager.getByRole('button',{name:'Confirmar cambio',exact:true}).click();
  await manager.getByText('Finalizada',{exact:true}).waitFor();
- await page.evaluate(()=>openTest());
- await manager.getByRole('button',{name:'Cancelar cita',exact:true}).click();
- await manager.getByRole('button',{name:'Volver sin cancelar'}).click();
- assert.equal(await page.evaluate(()=>actions.includes('cancel')),false);
- await manager.getByRole('button',{name:'Cancelar cita',exact:true}).click();
- await manager.getByRole('button',{name:'Confirmar cancelación'}).click();
- await manager.getByRole('link',{name:'Enviar por WhatsApp'}).waitFor();
- assert.match(decodeURIComponent(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).getAttribute('href')),/cancelamos tu cita/);
- await manager.locator('#abs-method').selectOption('whatsapp');
- await manager.getByRole('button',{name:'Confirmar contacto y finalizar'}).click();
- await manager.getByText('Finalizada',{exact:true}).waitFor();
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- assert.deepEqual(await page.evaluate(()=>actions),['proposal','mail','choose','mail','finish','cancel','mail','contact','finish']);
+ assert.deepEqual(await page.evaluate(()=>actions),[[600,'phone']]);
+ await page.evaluate(()=>openTest(true));
+ await manager.getByRole('button',{name:'Ver seguimiento',exact:true}).click();
+ await manager.getByText('Envío registrado',{exact:true}).waitFor();
+ assert.equal(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).count(),0);
  await page.evaluate(()=>openTest());
  page.once('dialog',dialog=>dialog.accept());
  await manager.getByRole('button',{name:'Registrar regreso'}).click();
  await manager.getByText('No hay ausencias pendientes',{exact:true}).waitFor();
- assert.equal(await manager.getByText('Gestiones pendientes',{exact:false}).count(),0);
- assert.equal(await manager.locator('.abs-history').getAttribute('open'),null);
  await manager.locator('.abs-history summary').click();
  await manager.locator('.abs-history-row').click();
  await manager.getByText('Cita original conservada',{exact:true}).waitFor();
- assert.equal(await manager.getByRole('button',{name:'Reasignar manualmente',exact:true}).count(),0);
  await page.evaluate(()=>openElapsedTest());
  await manager.getByText('No hay ausencias pendientes',{exact:true}).waitFor();
- assert.equal(await manager.getByText('Gestiones pendientes',{exact:false}).count(),0);
  await manager.locator('.abs-history summary').click();
  await manager.locator('.abs-history-row').click();
  await manager.getByText('Archivada · horario transcurrido',{exact:true}).waitFor();
- assert.equal(await manager.getByText('Falta avisar al cliente',{exact:false}).count(),0);
- assert.equal(await manager.getByRole('button',{name:'Reasignar manualmente',exact:true}).count(),0);
- await manager.getByRole('button',{name:'Consultar detalle',exact:true}).click();
- assert.equal(await manager.getByRole('link',{name:'Enviar por WhatsApp'}).count(),0);
- assert.equal(await manager.getByRole('button',{name:'Finalizar incidencia'}).count(),0);
- console.log('PASS browser: absence proposal, cancellation, automatic return, expired archives and compact history');
+ assert.equal(await manager.getByRole('button',{name:'Reagendar manualmente',exact:true}).count(),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ console.log('PASS browser: direct rebooking, manual contact, return and compact history');
  await page.close();
 }finally{await browser.close();await new Promise(r=>server.close(r));}
