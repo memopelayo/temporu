@@ -44,3 +44,5 @@ QA only: commercial copy aligns with owner/admin access and no individual profes
 QA only: publish the approved Temporu gateway, relocated Negocios landing, provisional Salud and Terms, preserving existing booking routes. Five focused routing checks and original illustration verification passed. Production untouched; noindex retained.
 
 QA only: legal draft Terms v1.0, privacy v2.0 and contact routes with Temporu gateway identity. Five targeted routing checks passed; legacy bookings preserved. No acceptance mechanism or binding agreement, production changes, data mutations or backup activation. Legal and owner review required before publication.
+
+QA only: Temporu Negocios commercial header and footer receive a compact typography suffix beside the existing logo, with responsive sizing; general gateway, Salud and app dashboards unchanged. No production changes.
