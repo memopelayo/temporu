@@ -16,8 +16,8 @@ import { mountClientManager } from './clients-panel.js?v=a29af2e344';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=5cd7d37848';
 import { createTourHost } from '../tour.js?v=ad0a648bba';
 
-import {appointmentTimeAttributes,refreshElapsedCards} from '../agenda-time.js?v=20261229g2';
-import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=20261229g2';
+import {appointmentTimeAttributes,refreshElapsedCards} from '../agenda-time.js?v=20261229a2';
+import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=20261229a2';
 
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=9e277f21ed';
 // The notification feed excludes activity by the signed-in actor on the server.
