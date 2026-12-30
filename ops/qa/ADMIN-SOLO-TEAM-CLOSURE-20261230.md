@@ -85,3 +85,7 @@
 | `tests/public-contact-validation.test.mjs` | Solo main (revisar intención) |
 | `tests/save-sync.test.mjs` | Diferente (reconciliar, no sobrescribir) |
 | `tests/team-agenda-editor.test.mjs` | Diferente (reconciliar, no sobrescribir) |
+
+## Seguimiento — inventario vivo y retiro del endpoint
+- GitHub Actions integración 52812719236 y despliegue QA 52812719307: success. En Temporu-Test se desplegó v3 de master-reset-pruebas con verify_jwt=true y respuesta no destructiva 410; código desplegado verificado por la API administrativa. Producción conserva su versión previa: retiro pendiente con el release autorizado.
+- [Inventario vivo de migraciones y secuencia de conciliación](PRODUCTION-SCHEMA-RECONCILIATION-20261230.md): diferencias efectivas de tablas, funciones, migraciones y Edge Functions, orden propuesto, exclusiones QA y puertas de ensayo. No se aplicó SQL ni se tocó producción. El inventario no reemplaza el ensayo de migraciones ni la aceptación funcional.
