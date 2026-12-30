@@ -16,7 +16,8 @@ import { mountClientManager } from './clients-panel.js?v=a29af2e344';
 import { cityClock, newEditor, moveEditor, renderEditor, validateEditor, validateSavedAppointment, mutationFeedback, clientPageProjection, renderClientPicker } from './agenda-editor.js?v=5cd7d37848';
 import { createTourHost } from '../tour.js?v=ad0a648bba';
 
-import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=a649316c5b';
+import {appointmentTimeAttributes,refreshElapsedCards} from '../agenda-time.js?v=20261229g2';
+import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from '../agenda-refresh.js?v=20261229g2';
 
 import {createAgendaNotifications,notificationButton} from '../agenda-notifications.js?v=9e277f21ed';
 // The notification feed excludes activity by the signed-in actor on the server.
@@ -89,7 +90,7 @@ export function renderAdminAgenda({member,agenda,date,filter,perms,confirmId,mes
         : '<button class="btn ghost sm" type="button" data-team-confirm="'+esc(a.id)+'">Cancelar cita</button>';
     }
     if(confirmId!==a.id&&mayReschedule(perms,agenda,a))action+='<button class="btn ghost sm" type="button" data-team-move="'+esc(a.id)+'">Cambiar horario</button>';
-    const html='<div class="ap"><div class="tm">'+clock(a.start_min)+'</div><div class="ln"></div><div class="card'+(ca?' cancel':'')+'" style="border-left-color:'+color(a.staff_id)+'"><div><div class="c">'+esc(a.client_name)+'</div>'
+    const html='<div class="ap"><div class="tm">'+clock(a.start_min)+'</div><div class="ln"></div><div class="card'+(ca?' cancel':'')+'"'+appointmentTimeAttributes(a.date||date,a.end_min,a.status)+' style="border-left-color:'+color(a.staff_id)+'"><div><div class="c">'+esc(a.client_name)+'</div>'
       +(ca?'<span class="pill bad">Cancelada</span>':'')+(a.example?'<span class="pill">Ejemplo</span>':'')
       +'<div class="s">'+esc(a.service_name)+' · '+clock(a.start_min)+' a '+clock(a.end_min)+'</div>'+action+'</div><div class="who">'+roleAvatar('professional',giro.id,32)+esc(firstName(a.staff_name||staffName(a.staff_id)))+'</div></div></div>';
     rows.push({m:a.start_min,html});
@@ -401,7 +402,7 @@ export function mountAdmin(data,member,userId) {
     onManual:ok=>toast(ok?'Agenda actualizada':'No se pudo actualizar. Intenta de nuevo.'),
     onError:error=>{if(error?.message==='access'){++request;clear('No se pudo abrir la agenda o tu acceso cambió.');}},
   });
-  const stopPolling=bindAgendaPolling(agendaRefresh);
+  const stopPolling=bindAgendaPolling(agendaRefresh,{onWake:()=>refreshElapsedCards(root)});
   window.addEventListener('pagehide',event=>{if(!event.persisted)stopPolling();});
   refresh();
 }

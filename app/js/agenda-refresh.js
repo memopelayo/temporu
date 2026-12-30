@@ -29,8 +29,8 @@ export function createAgendaRefresh({ context, load, apply, onBusy=()=>{}, onMan
   return {run, get busy(){return inFlight;}};
 }
 
-export function bindAgendaPolling(refresh, {doc=document, win=window}={}) {
-  const wake=()=>{if(doc.visibilityState==='visible') void refresh.run();};
+export function bindAgendaPolling(refresh, {doc=document, win=window,onWake=()=>{}}={}) {
+  const wake=()=>{if(doc.visibilityState==='visible'){onWake();void refresh.run();}};
   doc.addEventListener('visibilitychange',wake);
   win.addEventListener('focus',wake);
   const timer=win.setInterval(wake,AGENDA_REFRESH_MS);
