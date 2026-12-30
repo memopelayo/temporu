@@ -505,6 +505,7 @@ export function createSupabaseAdapter(config) {
     signUp,
     signOut,
     isMaster,
+    masterWorkQueue:()=>proRpc('installer_work_queue'),
     provisionClient,
     sendResumen,
     resetMasterPruebas,

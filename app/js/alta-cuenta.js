@@ -29,7 +29,7 @@ function renderDatos(email) {
     + '<div class="hello">' + mascotHtml(52, 'mascot-cliente', 'poses/general-maletin.webp')
     + '<div class="copy"><div class="eyebrow">Cuenta del cliente</div>'
     + '<h1 class="h1" style="margin-top:8px">El correo del cliente</h1></div></div>'
-    + '<p class="sub">Anota el correo. Temporu le manda un código de 6 dígitos. El cliente te lo dicta y lo escribes aquí. Después crea su contraseña en su teléfono. En este aparato no se pide ni se ve esa contraseña.</p>'
+    + '<p class="sub">Anota el correo para iniciar el alta. Puedes retomar el proceso desde el panel maestro sin esperar al cliente. El cliente confirma su correo y crea su contraseña; aquí no se pide ni se ve esa contraseña.</p>'
     + '<form class="form" id="cuenta-form">'
     + '<div class="f"><label for="client-email">Correo del cliente</label><div class="inp">'
     + '<input id="client-email" data-testid="client-email" type="email" autocomplete="off" inputmode="email" value="' + esc(email || '') + '"></div></div>'
@@ -44,7 +44,7 @@ function renderEspera(email, timedOut) {
   const title = timedOut ? 'Sigue sin confirmarse' : 'Escribe el código';
   const body = timedOut
     ? 'Todavía no confirmamos el correo de <strong>' + esc(email) + '</strong>. Pide de nuevo los 6 dígitos o reenvía el código.'
-    : 'A <strong>' + esc(email) + '</strong> le llegó el correo de Temporu. Que te dicte los 6 dígitos y escríbelos aquí. El alta sigue en este aparato.';
+    : 'A <strong>' + esc(email) + '</strong> se solicitó el correo de Temporu. Si tienes el código, escríbelo aquí; también puedes volver al panel y retomar el alta después.';
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))" data-testid="' + (timedOut ? 'wait-timeout' : 'wait-confirm') + '">'
     + '<div class="hello">' + mascotHtml(52, 'mascot-espera', 'poses/general-avisos.webp')
     + '<div class="copy"><div class="eyebrow">Mismo lugar</div>'
@@ -68,6 +68,7 @@ function renderEspera(email, timedOut) {
     + '<button type="button" class="btn outline" data-resend data-testid="resend-link">Reenviar código</button>'
     + '<button type="button" class="btn ghost" data-fix-email data-testid="fix-email">Corregir correo</button>'
     + '</div>'
+    + '<button type="button" class="btn ghost" data-home>Volver y retomar después</button>'
     + '<p class="helper">Si no llega, revisen spam. El código es el del correo de Temporu.</p>'
     + '</div></div>';
 }

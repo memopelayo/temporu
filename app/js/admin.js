@@ -4,12 +4,12 @@
  * Con Supabase, el master entra, registra al cliente en esta misma pantalla
  * y el negocio queda a nombre de esa cuenta, no de la master.
  */
-import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=ab2f72d350';
+import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=20261230b1';
 import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261229a2';
+import { createData } from './data/index.js?v=20261230b1';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -27,6 +27,8 @@ import { mountCommercialMaster } from './team/pro-commercial.js?v=51c7b7d06d';
 const data = createData();
 const STEPS = 6;
 let list = [];
+let workQueue = null;
+let workQueueError = false;
 let mode = 'home';
 let alta = null;
 let accountEmail = '';
@@ -310,6 +312,47 @@ function renderListo() {
     + '</div></div></div>';
 }
 
+function renderMasterWork() {
+  if (data.kind !== 'supabase') return '';
+  if (!workQueue) return '<section class="hcard"><h2>Qué atender hoy</h2><p class="note" role="status">'+(workQueueError?'No se pudo consultar el seguimiento. Puedes reintentar.':'Consultando seguimiento…')+'</p><button type="button" class="btn outline sm" data-refresh-master>Actualizar</button></section>';
+  const {counts={},pending=[],attention=[]}=workQueue;
+  const metric=(label,n)=>'<div class="hcard" style="flex:1;min-width:110px"><strong style="font-size:24px">'+esc(String(n??0))+'</strong><div class="meta">'+esc(label)+'</div></div>';
+  const accounts=pending.map((p,index)=>{
+    const state=p.state==='email'?'Correo sin confirmar':p.state==='password'?'Contraseña pendiente':'Configuración pendiente';
+    const action=p.has_business?'Reenviar acceso':'Retomar alta';
+    return '<div class="hcard" style="margin-top:8px"><strong>'+esc(p.email)+'</strong><p class="meta">'+esc(state)+(p.overdue?' · Más de 48 h':'')+'</p><button type="button" class="btn outline sm" data-master-'+(p.has_business?'resend':'resume')+'="'+index+'">'+action+'</button></div>';
+  }).join('');
+  const activity=attention.map(p=>'<div class="hcard" style="margin-top:8px"><strong>'+esc(p.name)+'</strong><p class="meta">'+(p.reason==='first_booking'?'7 días o más sin primera cita':'14 días o más sin nuevas citas')+'</p></div>').join('');
+  return '<section style="margin:18px 0" data-testid="master-work-queue"><div style="display:flex;flex-wrap:wrap;gap:8px">'+metric('Negocios',counts.total)+metric('Activos',counts.active)+metric('Pausados',counts.paused)+metric('Vencen en 30 días',counts.renewals)+'</div>'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><h2>Qué atender hoy</h2><button type="button" class="btn outline sm" data-refresh-master>Actualizar</button></div>'
+    +'<h3 style="margin-top:12px">Altas pendientes ('+pending.length+')</h3>'+(accounts||'<p class="helper">No hay altas pendientes.</p>')
+    +'<h3 style="margin-top:12px">Seguimiento de negocios ('+attention.length+')</h3>'+(activity||'<p class="helper">No hay negocios que requieran seguimiento por citas.</p>')+'</section>';
+}
+
+async function resumeMasterAccount(index, resend=false) {
+  if(cuentaBusy)return;
+  const row=workQueue?.pending?.[index];
+  if(!row || !!row.has_business!==resend)return;
+  cuentaBusy=true;
+  try {
+    const result=await data.provisionClient(resend?'resend':'status',{email:row.email});
+    if(!result?.ok)throw Error(result?.message||'No se pudo consultar el alta.');
+    if(resend){
+      toast(result.confirmed&&!result.passwordPending?'El acceso ya está configurado. Si necesita cambiar la contraseña, puede recuperarla.':'Solicitud de correo realizada.');
+      await refresh();
+      return;
+    }
+    cuentaEmail=result.email||row.email;
+    if(result.confirmed&&result.userId){
+      advanceConfirmed(result,'Correo confirmado. Continuamos con la configuración.');
+      return;
+    }
+    mode='cliente';clientAccount=null;alta=null;
+    beginWait();
+  }catch(err){toast(esc(err.message||'No se pudo retomar el alta.'));}
+  finally{cuentaBusy=false;}
+}
+
 function renderHome() {
   const cards = list.map((b) => {
     const g = getGiro(b.giroId);
@@ -334,13 +377,15 @@ function renderHome() {
   }).join('');
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">' + mascotHtml(48, 'mascot-negocios', 'poses/general-maletin.webp')
     + '<div class="copy"><div class="eyebrow">Para quien instala</div>'
-    + '<h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div>'
+    + '<h1 class="h1" style="margin-top:8px">' + (data.kind==='supabase'?'Panel maestro':'Alta de negocio') + '</h1></div></div>'
     + '<p class="sub">' + (data.kind === 'supabase'
       ? 'Entraste como master' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. El negocio queda a nombre del correo del cliente, no de esta cuenta. Aquí solo ves los que diste de alta.'
       : 'Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.')
     + '</p>'
+    + (data.kind==='supabase'?'<button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>':'')
+    + renderMasterWork()
     + (cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no das de alta ningún negocio con esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>')
-    + '<div class="btn-row"><button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>'
+    + '<div class="btn-row">' + (data.kind!=='supabase'?'<button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>':'')
     + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
     + '</div>'
     + renderResetPruebas()
@@ -395,6 +440,10 @@ function render() {
 
 async function refresh() {
   list = await data.list();
+  if(data.kind==='supabase') {
+    try { workQueue=await data.masterWorkQueue(); workQueueError=false; }
+    catch (_) {workQueue=null;workQueueError=true;}
+  }
   render();
 }
 
@@ -643,6 +692,9 @@ function askRemove(id) {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
+  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;});} return; }
+  if (t.hasAttribute('data-master-resume')) { resumeMasterAccount(Number(t.dataset.masterResume)); return; }
+  if (t.hasAttribute('data-master-resend')) { resumeMasterAccount(Number(t.dataset.masterResend),true); return; }
   if (t.dataset.reveal) {
     const input = document.getElementById(t.dataset.reveal);
     if (!input) return;
@@ -716,6 +768,7 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.hasAttribute('data-back')) { back(); return; }
   if (t.hasAttribute('data-new')) { startAlta(); return; }
   if (t.hasAttribute('data-home')) {
+    if(cuentaBusy)return;
     stopWait();
     mode = 'home';
     alta = null;
@@ -1047,7 +1100,7 @@ async function sendLink() {
       return;
     }
     beginWait();
-    toast('Listo. Que te dicte el código de 6 dígitos.');
+    toast('Código solicitado. Puedes volver a negocios y retomar el alta después.');
   } catch (err) {
     showErr(err.message || 'No se pudo mandar el correo.');
   } finally {
