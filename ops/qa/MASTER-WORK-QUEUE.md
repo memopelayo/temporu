@@ -1,6 +1,8 @@
-# QA — bloque 3, primera entrega
-
-- El operador puede salir de un alta que espera confirmación y retomarla por correo desde el panel. El servidor ya conserva la cuenta; no se guarda contraseña en navegador ni se cambia el OTP actual.
-- RPC de lectura `installer_work_queue`: solo master autenticado, limitado a sus propias altas y negocios. Estado real de Auth; más de 48h desde alta, 7 días sin primera cita, 14 días sin nuevas citas (excluye ejemplos). Indicadores de planes y vencimientos consultados en vivo; no implica pagos cobrados. No crea jobs todavía.
-- Cuenta de negocio existente con contraseña pendiente: reenviar acceso, no abrir wizard duplicado.
-- Pendiente: invitación por enlace exclusivamente en el teléfono del cliente (sin dictar código), alta inicial Pro, registro de pagos/suscripciones comunes, jobs persistentes, retiro del borrado masivo, auditoría, métricas y aceptación visual/correo. No tocar producción.
+# QA — Bloque 3: panel maestro y onboarding
+- Conservar OTP asistido tal como decidió Guillermo: master recibe código dictado, cliente elige contraseña en su propio dispositivo. Estado y reenvío explícito de liga sin solicitar otro OTP ni crear la cuenta de nuevo. La bandeja consulta status al retomar.
+- Inicio: indicadores y qué atender hoy (48h alta, 7 días sin primera cita, 14 días sin nuevas citas, cálculo al consultar; no jobs adicionales).
+- Negocios: gestión comercial Pro existente (alta inicial Solo/Team, conversión a Pro por ruta comercial autorizada); cobros manuales externos, suscripciones fuera del alcance por decisión de Guillermo.
+- Eliminación individual: solo Solo/Team clasificado expresamente como prueba por su master, pausado, sin citas (incluidas ejemplos), clientes, bloqueos, imágenes ni vínculo Pro. No borra usuarios de Auth; los negocios con historial o Pro se conservan y se pausan por su flujo existente. Se cerró RPC de borrado antiguo. Reset masivo temporal existente permanece en Ajustes, sin modificaciones; **retirar antes del lanzamiento comercial por autorización explícita**.
+- Auditoría nueva desde activación: alta, cambios de plan/estado/accesos/permisos, gestión comercial, clasificación y eliminación; eventos por operador, sin cascada al eliminar negocio; no reconstruye historia anterior. No incluye operaciones anónimas ni reset masivo de servicio.
+- Sistema: conexión y tamaño DB, incidencias y reportes existentes, cola de correo, prueba puntual HTTP de hosting y API Brevo con créditos informados por proveedor para la cuenta global (no cuota por entorno). Edge con JWT + master, solo datos agregados, sin exposición de secretos/PII. No equivale a uptime 24/7; se mantiene como siguiente etapa de seguridad/respaldo.
+- QA únicamente: migración y Edge desplegadas. Prueba transaccional sin residuos para eliminación y alcance; pruebas de código. No se cambia producción, OTP ni plantillas. Validación visual y de la respuesta de proveedores con sesión master pendiente.

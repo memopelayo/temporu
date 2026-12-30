@@ -4,12 +4,12 @@
  * Con Supabase, el master entra, registra al cliente en esta misma pantalla
  * y el negocio queda a nombre de esa cuenta, no de la master.
  */
-import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=20261230b1';
+import { mailNoteHtml, renderCuenta, renderNoMaster } from './alta-cuenta.js?v=20261230c1';
 import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261230b1';
+import { createData } from './data/index.js?v=20261230c1';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -29,6 +29,8 @@ const STEPS = 6;
 let list = [];
 let workQueue = null;
 let workQueueError = false;
+let masterTab='inicio', operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
+let providerStatus=null, providerBusy=false, providerError=false;
 let mode = 'home';
 let alta = null;
 let accountEmail = '';
@@ -319,8 +321,8 @@ function renderMasterWork() {
   const metric=(label,n)=>'<div class="hcard" style="flex:1;min-width:110px"><strong style="font-size:24px">'+esc(String(n??0))+'</strong><div class="meta">'+esc(label)+'</div></div>';
   const accounts=pending.map((p,index)=>{
     const state=p.state==='email'?'Correo sin confirmar':p.state==='password'?'Contraseña pendiente':'Configuración pendiente';
-    const action=p.has_business?'Reenviar acceso':'Retomar alta';
-    return '<div class="hcard" style="margin-top:8px"><strong>'+esc(p.email)+'</strong><p class="meta">'+esc(state)+(p.overdue?' · Más de 48 h':'')+'</p><button type="button" class="btn outline sm" data-master-'+(p.has_business?'resend':'resume')+'="'+index+'">'+action+'</button></div>';
+    const action=p.state==='password'?'Reenviar liga para crear contraseña':'Reenviar código';
+    return '<div class="hcard" style="margin-top:8px"><strong>'+esc(p.email)+'</strong><p class="meta">'+esc(state)+(p.overdue?' · Más de 48 h':'')+'</p>'+(!p.has_business?'<button type="button" class="btn outline sm" data-master-resume="'+index+'">Retomar alta</button>':'')+((p.has_business||p.state==='password')?'<button type="button" class="btn outline sm" data-master-resend="'+index+'">'+action+'</button>':'')+'</div>';
   }).join('');
   const activity=attention.map(p=>'<div class="hcard" style="margin-top:8px"><strong>'+esc(p.name)+'</strong><p class="meta">'+(p.reason==='first_booking'?'7 días o más sin primera cita':'14 días o más sin nuevas citas')+'</p></div>').join('');
   return '<section style="margin:18px 0" data-testid="master-work-queue"><div style="display:flex;flex-wrap:wrap;gap:8px">'+metric('Negocios',counts.total)+metric('Activos',counts.active)+metric('Pausados',counts.paused)+metric('Vencen en 30 días',counts.renewals)+'</div>'
@@ -332,7 +334,7 @@ function renderMasterWork() {
 async function resumeMasterAccount(index, resend=false) {
   if(cuentaBusy)return;
   const row=workQueue?.pending?.[index];
-  if(!row || !!row.has_business!==resend)return;
+  if(!row || (resend ? !(row.has_business||row.state==='password') : row.has_business))return;
   cuentaBusy=true;
   try {
     const result=await data.provisionClient(resend?'resend':'status',{email:row.email});
@@ -353,6 +355,71 @@ async function resumeMasterAccount(index, resend=false) {
   finally{cuentaBusy=false;}
 }
 
+function operatorState(id){return operatorOverview?.businesses?.find(b=>b.id===id);}
+function renderTestControl(b){
+  if(data.kind!=='supabase')return '<button type="button" class="btn ghost sm" data-remove="'+esc(b.id)+'">'+ic('trash',16)+'Quitar de este aparato</button>';
+  const x=operatorState(b.id);
+  if(!x)return '';
+  if(x.test)return '<p class="helper">Negocio de prueba</p><button type="button" class="btn ghost sm" data-test-action="unmark" data-test-id="'+esc(b.id)+'">Conservar como negocio</button>'
+    +(x.eligible&&x.paused?'<button type="button" class="btn danger sm" data-test-action="delete" data-test-id="'+esc(b.id)+'">Eliminar prueba</button>':'<p class="helper">Para eliminar: negocio pausado, sin historial, imágenes ni relación Pro.</p>');
+  if(!x.eligible)return '';
+  return '<button type="button" class="btn ghost sm" data-test-action="mark" data-test-id="'+esc(b.id)+'">Clasificar como prueba</button>';
+}
+async function changeTest(id,action){
+  if(cuentaBusy)return;
+  const b=list.find(x=>x.id===id),state=operatorState(id);
+  if(!b||!state)return;
+  const phrases={mark:'MARCAR PRUEBA',unmark:'CONSERVAR',delete:'ELIMINAR PRUEBA'};
+  const phrase=phrases[action]; if(!phrase)return;
+  const msg=action==='delete'?'Se eliminará únicamente la configuración de esta prueba vacía. No se eliminará la cuenta de acceso.':action==='mark'?'Solo clasifica negocios ficticios. Los negocios reales deben conservarse.':'El negocio dejará de estar marcado como prueba.';
+  const typed=window.prompt(b.name+' — '+msg+' Escribe '+phrase+' para confirmar.');
+  if(typed!==phrase)return;
+  cuentaBusy=true;
+  try{await data.masterTestAction(id,action,typed);toast(action==='delete'?'Prueba eliminada. Acceso conservado.':'Clasificación actualizada.');await refresh();}
+  catch(e){toast(esc(e.message||'No se pudo completar la acción.'));}
+  finally{cuentaBusy=false;}
+}
+const auditLabels={business_created:'Alta de negocio',plan_changed:'Plan o estado actualizado',access_changed:'Acceso o permisos',commercial_action:'Gestión comercial Pro',test_marked:'Marcado como prueba',test_unmarked:'Clasificación retirada',test_deleted:'Prueba eliminada'};
+function masterNav(){
+  const tabs=[['inicio','Inicio'],['negocios','Negocios'],['sistema','Sistema'],['ajustes','Ajustes']];
+  return '<nav aria-label="Panel maestro" class="segm" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:16px 0">'+tabs.map(([id,label])=>'<button type="button" class="btn sm '+(masterTab===id?'primary':'outline')+'" data-master-tab="'+id+'" aria-current="'+(masterTab===id?'page':'false')+'" style="padding:8px 4px">'+label+'</button>').join('')+'</nav>';
+}
+function renderSystem(){
+  const s=operatorOverview?.system;
+  if(!s)return '<h2>Sistema</h2><p class="note" role="status">No se pudo consultar el estado de la infraestructura.</p><button class="btn outline" data-refresh-master>Actualizar</button>';
+  const metric=(label,value)=>'<div class="hcard"><div class="meta">'+esc(label)+'</div><strong>'+esc(String(value))+'</strong></div>';
+  const date=new Date(s.checked_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'});
+  const mib=(Number(s.db_bytes)/1048576).toFixed(1)+' MB';
+  const provider=providerStatus;
+  const external=provider?metric('Cloudflare · consulta externa',provider.cloudflare?.ok?'Respuesta confirmada':'No se confirmó respuesta')+metric('Brevo · acceso a API',provider.brevo?.ok?'Respuesta confirmada':'No disponible')+(provider.brevo?.plans||[]).map(p=>metric('Brevo · '+p.type+' ('+(p.creditsType||'créditos')+')',p.credits)).join('')+'<p class="helper">Créditos reportados por Brevo para toda la cuenta, no solo este entorno. Consulta: '+esc(new Date(provider.checkedAt).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</p>':'<p class="note" role="status">'+(providerBusy?'Consultando proveedores…':providerError?'No se pudo consultar a los proveedores.':'Aún no se consultan proveedores.')+'</p>';
+  return '<h2>Sistema</h2><p class="helper">Última consulta: '+esc(date)+'</p>'+metric('Supabase · respuesta de la base','Conexión confirmada')+metric('Tamaño de la base',mib)+metric('Incidencias pendientes (30 días)',s.incidents)
+    +'<a class="btn outline" href="/app/ops/">Ver incidencias y reportes</a>'
+    +'<h3 style="margin-top:18px">Correo de citas</h3>'+metric('Cambios, cancelaciones y enlaces aceptados hoy',s.mail_sent_today)+metric('En cola',s.mail_pending)+metric('Envíos con problema',s.mail_problem)
+    +(s.mail_oldest_pending?'<p class="helper">Más antiguo en cola: '+esc(new Date(s.mail_oldest_pending).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</p>':'')
+    +'<p class="helper">Registro interno de correo; no representa toda la cuota de Brevo ni confirma recepción en la bandeja del cliente.</p>'
+    +'<h3 style="margin-top:18px">Proveedores</h3>'+external+'<p class="helper">Comprobación puntual; no equivale a seguimiento 24/7 ni a garantía de entrega de correo.</p>'
+    +'<div class="btn-row"><a class="btn outline sm" href="https://dashboard.brevo.com/" target="_blank" rel="noopener noreferrer">Brevo</a><a class="btn outline sm" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer">Supabase</a><a class="btn outline sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare</a><button class="btn outline" data-refresh-master>Actualizar</button></div>';
+}
+async function readProviders(){
+  if(providerBusy)return;providerBusy=true;providerError=false;
+  if(mode==='home'&&masterTab==='sistema')render();
+  try{providerStatus=await data.masterProviderStatus();if(!providerStatus?.ok)throw Error('Consulta no disponible');}
+  catch(_){providerStatus=null;providerError=true;}
+  finally{providerBusy=false;if(mode==='home'&&masterTab==='sistema')render();}
+}
+function renderHistory(){
+  if(historyRows===null)return '<h2>Historial de actividad</h2><p class="note">'+(historyError?'No se pudo consultar el historial.':'Cargando historial…')+'</p><button class="btn outline" data-history-reload>Actualizar</button>';
+  return '<h2>Historial de actividad</h2><p class="helper">Registro desde la activación de esta herramienta.</p>'
+    +(historyRows.length?historyRows.map(e=>'<div class="hcard" style="margin-top:8px"><strong>'+esc(auditLabels[e.action]||e.action)+'</strong><div>'+esc(e.business_name)+'</div><div class="meta">'+esc(e.actor)+(e.actor!=='Tú'&&e.actor_id?' · '+esc(e.actor_id.slice(0,8)):'')+' · '+esc(new Date(e.created_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</div>'+(e.detail?'<p class="helper">'+esc(e.detail)+'</p>':'')+'</div>').join(''):'<p class="helper">No hay acciones registradas todavía.</p>')
+    +(historyMore?'<button type="button" class="btn outline" data-history-more>Ver anteriores</button>':'')+'<button type="button" class="btn outline" data-history-reload>Actualizar</button>';
+}
+async function readHistory(more=false){
+  if(cuentaBusy)return;
+  cuentaBusy=true;historyError=false;
+  try{const rows=await data.masterHistory(more?historyRows.at(-1)?.id:null);historyRows=more?[...historyRows,...rows]:rows;historyMore=rows.length===50;}
+  catch(e){historyError=true;toast(esc(e.message||'No se pudo consultar el historial.'));}
+  finally{cuentaBusy=false;if(mode==='home'&&masterTab==='ajustes')render();}
+}
 function renderHome() {
   const cards = list.map((b) => {
     const g = getGiro(b.giroId);
@@ -371,8 +438,7 @@ function renderHome() {
       + (data.kind==='supabase'?'<button type="button" class="btn outline sm" data-pro-commercial="'+esc(b.id)+'">Gestión comercial Pro</button>':'')
       + (b.plan==='pro'&&data.kind==='supabase'?'':'<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
       + (paused ? ic('check', 16) + 'Reactivar negocio' : ic('eye', 16) + 'Pausar negocio') + '</button>')
-      + (b.plan==='pro'&&data.kind==='supabase'?'':'<button type="button" class="btn ghost sm" data-remove="' + esc(b.id) + '">' + ic('trash', 16)
-      + (data.kind === 'supabase' ? 'Quitar negocio' : 'Quitar de este aparato') + '</button>')
+      + renderTestControl(b)
       + '</div></article>';
   }).join('');
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">' + mascotHtml(48, 'mascot-negocios', 'poses/general-maletin.webp')
@@ -382,13 +448,12 @@ function renderHome() {
       ? 'Entraste como master' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. El negocio queda a nombre del correo del cliente, no de esta cuenta. Aquí solo ves los que diste de alta.'
       : 'Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.')
     + '</p>'
-    + (data.kind==='supabase'?'<button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>':'')
-    + renderMasterWork()
-    + (cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no das de alta ningún negocio con esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>')
-    + '<div class="btn-row">' + (data.kind!=='supabase'?'<button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>':'')
-    + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
-    + '</div>'
-    + renderResetPruebas()
+    + (data.kind==='supabase'?masterNav():'')
+    + (data.kind!=='supabase'||masterTab==='inicio'||masterTab==='negocios'?'<button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>':'')
+    + (data.kind==='supabase'&&masterTab==='inicio'?renderMasterWork()+'<p class="note">Incidencias técnicas: '+(operatorOverview?esc(String(operatorOverview.system.incidents)):'sin confirmar')+'</p><button class="btn outline" data-master-tab="negocios">Ver negocios</button>':'')
+    + (data.kind!=='supabase'||masterTab==='negocios'?(cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no das de alta ningún negocio con esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>'):'')
+    + (data.kind==='supabase'&&masterTab==='sistema'?renderSystem():'')
+    + (data.kind==='supabase'&&masterTab==='ajustes'?renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div>'+renderResetPruebas():'')
     + '</div></div>';
 }
 
@@ -441,8 +506,9 @@ function render() {
 async function refresh() {
   list = await data.list();
   if(data.kind==='supabase') {
-    try { workQueue=await data.masterWorkQueue(); workQueueError=false; }
-    catch (_) {workQueue=null;workQueueError=true;}
+    const [queue,overview]=await Promise.allSettled([data.masterWorkQueue(),data.masterOperatorOverview()]);
+    workQueue=queue.status==='fulfilled'?queue.value:null;workQueueError=!workQueue;
+    operatorOverview=overview.status==='fulfilled'?overview.value:null;
   }
   render();
 }
@@ -594,6 +660,7 @@ function back() {
   if (!alta || alta.step <= 0 || alta.step === 6) {
     for(const d of Object.values(alta?.mediaDrafts||{})) URL.revokeObjectURL(d.preview);
     mode = 'home';
+    masterTab='inicio';
     alta = null;
     refresh();
     return;
@@ -692,7 +759,10 @@ function askRemove(id) {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
-  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;});} return; }
+  if(t.dataset.masterTab){if(cuentaBusy)return;masterTab=t.dataset.masterTab;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();return;}
+  if(t.dataset.testAction){changeTest(t.dataset.testId,t.dataset.testAction);return;}
+  if(t.hasAttribute('data-history-reload')||t.hasAttribute('data-history-more')){readHistory(t.hasAttribute('data-history-more'));return;}
+  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;if(masterTab==='sistema')readProviders();});} return; }
   if (t.hasAttribute('data-master-resume')) { resumeMasterAccount(Number(t.dataset.masterResume)); return; }
   if (t.hasAttribute('data-master-resend')) { resumeMasterAccount(Number(t.dataset.masterResend),true); return; }
   if (t.dataset.reveal) {

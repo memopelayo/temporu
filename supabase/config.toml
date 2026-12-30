@@ -34,3 +34,6 @@ verify_jwt = false
 # Candidate: distinct scheduler secret; no schedule or automatic activation.
 [functions.business-media-maintenance]
 verify_jwt = false
+
+[functions.operator-system]
+verify_jwt = true

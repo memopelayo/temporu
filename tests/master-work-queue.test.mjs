@@ -5,7 +5,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('master work queue can resume a pending account without requesting another code',()=>{
  const admin=read('app/js/admin.js');
  assert.match(admin,/data\.provisionClient\(resend\?'resend':'status'/);
- assert.match(admin,/!!row\.has_business!==resend/);
+ assert.match(admin,/row\.has_business\|\|row\.state==='password'/);
  assert.match(admin,/advanceConfirmed\(result/);
  assert.match(read('app/js/alta-cuenta.js'),/Volver y retomar después/);
  assert.match(read('app/js/data/supabase.js'),/masterWorkQueue:\(\)=>proRpc\('installer_work_queue'\)/);

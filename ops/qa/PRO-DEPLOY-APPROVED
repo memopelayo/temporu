@@ -9,3 +9,5 @@ Cache-version format correction, no change to runtime behavior.
 QA only: exceptional administrative bookings, direct superior notification, plan-scoped absence UI. Two rollback SQL fixtures passed. No production changes.
 
 QA only: master work queue, deferred/resumable pending onboarding, read-only activity signals. Migration 20261230032257 applied; operator scope and unauthorized caller checks passed. No production changes.
+
+QA only: close operator panel v1—explicit password resend, master tabs, protected empty test deletion, scoped audit, technical monitoring and master-only read-only provider probe. No production deployment or reset changes.

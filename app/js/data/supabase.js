@@ -506,6 +506,15 @@ export function createSupabaseAdapter(config) {
     signOut,
     isMaster,
     masterWorkQueue:()=>proRpc('installer_work_queue'),
+    masterOperatorOverview:()=>proRpc('installer_operator_overview'),
+    async masterProviderStatus(){
+      const client=await ensure();const r=await client.functions.invoke('operator-system',{body:{}});
+      const parsed=await readFunction(r.data,r.error);
+      if(r.error||!parsed?.ok)throw Error('No se pudieron consultar proveedores.');
+      return parsed;
+    },
+    masterHistory:(before=null)=>proRpc('installer_operator_history',{p_before:before}),
+    masterTestAction:(id,action,confirm)=>proRpc('installer_test_action',{p_bid:id,p_action:action,p_confirm:confirm}),
     provisionClient,
     sendResumen,
     resetMasterPruebas,

@@ -29,7 +29,7 @@ function renderDatos(email) {
     + '<div class="hello">' + mascotHtml(52, 'mascot-cliente', 'poses/general-maletin.webp')
     + '<div class="copy"><div class="eyebrow">Cuenta del cliente</div>'
     + '<h1 class="h1" style="margin-top:8px">El correo del cliente</h1></div></div>'
-    + '<p class="sub">Anota el correo para iniciar el alta. Puedes retomar el proceso desde el panel maestro sin esperar al cliente. El cliente confirma su correo y crea su contraseña; aquí no se pide ni se ve esa contraseña.</p>'
+    + '<p class="sub">Anota el correo para iniciar el alta. Puedes retomar el proceso desde el panel maestro sin esperar al cliente. El cliente recibe 6 dígitos, te los dicta para confirmar su correo y crea su contraseña en su teléfono; aquí no se pide ni se ve esa contraseña.</p>'
     + '<form class="form" id="cuenta-form">'
     + '<div class="f"><label for="client-email">Correo del cliente</label><div class="inp">'
     + '<input id="client-email" data-testid="client-email" type="email" autocomplete="off" inputmode="email" value="' + esc(email || '') + '"></div></div>'
