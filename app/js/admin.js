@@ -1,3 +1,4 @@
+import {masterDashboardModel,masterKpis,masterPlanMix,masterSystemSummary,masterQueueFrame,masterBusinessMatches,masterFilterBar} from './master-dashboard.js?v=20261230f2';
 /**
  * Alta de negocio. La usa la cuenta master.
  * Sin Supabase, los negocios viven en este aparato.
@@ -31,6 +32,7 @@ let workQueue = null;
 let workQueueError = false;
 let masterTab='inicio', operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
 let providerStatus=null, providerBusy=false, providerError=false;
+let masterFilters={query:'',plan:'all',status:'all',focus:null};
 let mode = 'home';
 let alta = null;
 let accountEmail = '';
@@ -316,19 +318,15 @@ function renderListo() {
 
 function renderMasterWork() {
   if (data.kind !== 'supabase') return '';
-  if (!workQueue) return '<section class="hcard"><h2>Qué atender hoy</h2><p class="note" role="status">'+(workQueueError?'No se pudo consultar el seguimiento. Puedes reintentar.':'Consultando seguimiento…')+'</p><button type="button" class="btn outline sm" data-refresh-master>Actualizar</button></section>';
-  const {counts={},pending=[],attention=[]}=workQueue;
-  const metric=(label,n)=>'<div class="hcard" style="flex:1;min-width:110px"><strong style="font-size:24px">'+esc(String(n??0))+'</strong><div class="meta">'+esc(label)+'</div></div>';
-  const accounts=pending.map((p,index)=>{
+  const model=masterDashboardModel({queue:workQueue,overview:operatorOverview,businesses:list});
+  const pending=(workQueue?.pending||[]).map((p,index)=>({p,index})).sort((a,b)=>Number(b.p.overdue)-Number(a.p.overdue));
+  const accounts=pending.map(({p,index})=>{
     const state=p.state==='email'?'Correo sin confirmar':p.state==='password'?'Contraseña pendiente':'Configuración pendiente';
     const action=p.state==='password'?'Reenviar liga para crear contraseña':'Reenviar código';
-    return '<div class="hcard" style="margin-top:8px"><strong>'+esc(p.email)+'</strong><p class="meta">'+esc(state)+(p.overdue?' · Más de 48 h':'')+'</p>'+(!p.has_business?'<button type="button" class="btn outline sm" data-master-resume="'+index+'">Retomar alta</button>':'')+((p.has_business||p.state==='password')?'<button type="button" class="btn outline sm" data-master-resend="'+index+'">'+action+'</button>':'')+'</div>';
+    return '<article class="md-queue-row'+(p.overdue?' overdue':'')+'"><div class="md-queue-info"><span class="md-icon">'+ic(p.overdue?'warning-circle':'clock',18)+'</span><div><strong>'+esc(p.email)+'</strong><p class="md-state-text">'+esc(state)+(p.overdue?' · Más de 48 h':'')+'</p></div></div><div class="md-queue-actions">'+(!p.has_business?'<button type="button" class="btn primary sm" data-master-resume="'+index+'">Retomar alta</button>':'')+((p.has_business||p.state==='password')?'<button type="button" class="btn outline sm" data-master-resend="'+index+'">'+action+'</button>':'')+'</div></article>';
   }).join('');
-  const activity=attention.map(p=>'<div class="hcard" style="margin-top:8px"><strong>'+esc(p.name)+'</strong><p class="meta">'+(p.reason==='first_booking'?'7 días o más sin primera cita':'14 días o más sin nuevas citas')+'</p></div>').join('');
-  return '<section style="margin:18px 0" data-testid="master-work-queue"><div style="display:flex;flex-wrap:wrap;gap:8px">'+metric('Negocios',counts.total)+metric('Activos',counts.active)+metric('Pausados',counts.paused)+metric('Vencen en 30 días',counts.renewals)+'</div>'
-    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><h2>Qué atender hoy</h2><button type="button" class="btn outline sm" data-refresh-master>Actualizar</button></div>'
-    +'<h3 style="margin-top:12px">Altas pendientes ('+pending.length+')</h3>'+(accounts||'<p class="helper">No hay altas pendientes.</p>')
-    +'<h3 style="margin-top:12px">Seguimiento de negocios ('+attention.length+')</h3>'+(activity||'<p class="helper">No hay negocios que requieran seguimiento por citas.</p>')+'</section>';
+  const activity=(workQueue?.attention||[]).map(p=>'<article class="md-queue-row"><div class="md-queue-info"><span class="md-icon">'+ic('storefront',18)+'</span><div><strong>'+esc(p.name)+'</strong><p>'+(p.reason==='first_booking'?'7 días o más sin primera cita':'14 días o más sin nuevas citas')+'</p></div><button type="button" class="md-text-button" data-master-focus="'+esc(p.id)+'">Ver '+ic('caret-right',14)+'</button></div></article>').join('');
+  return masterKpis(model)+'<div class="md-layout">'+masterQueueFrame(model,accounts,activity,workQueue?'':workQueueError?'No se pudo consultar el seguimiento. Pulsa actualizar.':'Consultando seguimiento…')+'<aside class="md-secondary">'+masterPlanMix(model)+masterSystemSummary(model)+'</aside></div>';
 }
 
 async function resumeMasterAccount(index, resend=false) {
@@ -382,7 +380,7 @@ async function changeTest(id,action){
 const auditLabels={business_created:'Alta de negocio',plan_changed:'Plan o estado actualizado',access_changed:'Acceso o permisos',commercial_action:'Gestión comercial Pro',test_marked:'Marcado como prueba',test_unmarked:'Clasificación retirada',test_deleted:'Prueba eliminada'};
 function masterNav(){
   const tabs=[['inicio','Inicio'],['negocios','Negocios'],['sistema','Sistema'],['ajustes','Ajustes']];
-  return '<nav aria-label="Panel maestro" class="segm" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:16px 0">'+tabs.map(([id,label])=>'<button type="button" class="btn sm '+(masterTab===id?'primary':'outline')+'" data-master-tab="'+id+'" aria-current="'+(masterTab===id?'page':'false')+'" style="padding:8px 4px">'+label+'</button>').join('')+'</nav>';
+  return '<nav aria-label="Panel maestro" class="md-nav">'+tabs.map(([id,label])=>'<button type="button" data-master-tab="'+id+'" aria-current="'+(masterTab===id?'page':'false')+'">'+label+'</button>').join('')+'</nav>';
 }
 function renderSystem(){
   const s=operatorOverview?.system;
@@ -392,12 +390,12 @@ function renderSystem(){
   const mib=(Number(s.db_bytes)/1048576).toFixed(1)+' MB';
   const provider=providerStatus;
   const external=provider?metric('Cloudflare · consulta externa',provider.cloudflare?.ok?'Respuesta confirmada':'No se confirmó respuesta')+metric('Brevo · acceso a API',provider.brevo?.ok?'Respuesta confirmada':'No disponible')+(provider.brevo?.plans||[]).map(p=>metric('Brevo · '+p.type+' ('+(p.creditsType||'créditos')+')',p.credits)).join('')+'<p class="helper">Créditos reportados por Brevo para toda la cuenta, no solo este entorno. Consulta: '+esc(new Date(provider.checkedAt).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</p>':'<p class="note" role="status">'+(providerBusy?'Consultando proveedores…':providerError?'No se pudo consultar a los proveedores.':'Aún no se consultan proveedores.')+'</p>';
-  return '<h2>Sistema</h2><p class="helper">Última consulta: '+esc(date)+'</p>'+metric('Supabase · respuesta de la base','Conexión confirmada')+metric('Tamaño de la base',mib)+metric('Incidencias pendientes (30 días)',s.incidents)
+  return '<h2>Sistema</h2><p class="helper">Última consulta: '+esc(date)+'</p><div class="md-system-metrics">'+metric('Supabase · respuesta de la base','Conexión confirmada')+metric('Tamaño de la base',mib)+metric('Incidencias pendientes (30 días)',s.incidents)+'</div>'
     +'<a class="btn outline" href="/app/ops/">Ver incidencias y reportes</a>'
-    +'<h3 style="margin-top:18px">Correo de citas</h3>'+metric('Cambios, cancelaciones y enlaces aceptados hoy',s.mail_sent_today)+metric('En cola',s.mail_pending)+metric('Envíos con problema',s.mail_problem)
+    +'<h3>Correo de citas</h3><div class="md-system-metrics">'+metric('Cambios, cancelaciones y enlaces aceptados hoy',s.mail_sent_today)+metric('En cola',s.mail_pending)+metric('Envíos con problema',s.mail_problem)+'</div>'
     +(s.mail_oldest_pending?'<p class="helper">Más antiguo en cola: '+esc(new Date(s.mail_oldest_pending).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</p>':'')
     +'<p class="helper">Registro interno de correo; no representa toda la cuota de Brevo ni confirma recepción en la bandeja del cliente.</p>'
-    +'<h3 style="margin-top:18px">Proveedores</h3>'+external+'<p class="helper">Comprobación puntual; no equivale a seguimiento 24/7 ni a garantía de entrega de correo.</p>'
+    +'<h3>Proveedores</h3><div class="md-system-metrics">'+external+'</div>'+'<p class="helper">Comprobación puntual; no equivale a seguimiento 24/7 ni a garantía de entrega de correo.</p>'
     +'<div class="btn-row"><a class="btn outline sm" href="https://dashboard.brevo.com/" target="_blank" rel="noopener noreferrer">Brevo</a><a class="btn outline sm" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer">Supabase</a><a class="btn outline sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare</a><button class="btn outline" data-refresh-master>Actualizar</button></div>';
 }
 async function readProviders(){
@@ -410,7 +408,7 @@ async function readProviders(){
 function renderHistory(){
   if(historyRows===null)return '<h2>Historial de actividad</h2><p class="note">'+(historyError?'No se pudo consultar el historial.':'Cargando historial…')+'</p><button class="btn outline" data-history-reload>Actualizar</button>';
   return '<h2>Historial de actividad</h2><p class="helper">Registro desde la activación de esta herramienta.</p>'
-    +(historyRows.length?historyRows.map(e=>'<div class="hcard" style="margin-top:8px"><strong>'+esc(auditLabels[e.action]||e.action)+'</strong><div>'+esc(e.business_name)+'</div><div class="meta">'+esc(e.actor)+(e.actor!=='Tú'&&e.actor_id?' · '+esc(e.actor_id.slice(0,8)):'')+' · '+esc(new Date(e.created_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</div>'+(e.detail?'<p class="helper">'+esc(e.detail)+'</p>':'')+'</div>').join(''):'<p class="helper">No hay acciones registradas todavía.</p>')
+    +(historyRows.length?historyRows.map(e=>'<div class="md-history-row"><strong>'+esc(auditLabels[e.action]||e.action)+'</strong><div>'+esc(e.business_name)+'</div><div class="meta">'+esc(e.actor)+(e.actor!=='Tú'&&e.actor_id?' · '+esc(e.actor_id.slice(0,8)):'')+' · '+esc(new Date(e.created_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</div>'+(e.detail?'<p class="helper">'+esc(e.detail)+'</p>':'')+'</div>').join(''):'<p class="helper">No hay acciones registradas todavía.</p>')
     +(historyMore?'<button type="button" class="btn outline" data-history-more>Ver anteriores</button>':'')+'<button type="button" class="btn outline" data-history-reload>Actualizar</button>';
 }
 async function readHistory(more=false){
@@ -420,14 +418,14 @@ async function readHistory(more=false){
   catch(e){historyError=true;toast(esc(e.message||'No se pudo consultar el historial.'));}
   finally{cuentaBusy=false;if(mode==='home'&&masterTab==='ajustes')render();}
 }
-function renderHome() {
-  const cards = list.map((b) => {
+function renderBusinessCards(rows) {
+  const cards = rows.map((b) => {
     const g = getGiro(b.giroId);
     const owner = ownerUrl(b.slug);
     const book = bookUrl(b.slug);
     const paused = b.planStatus === 'consulta';
     return '<article class="biz" data-testid="business-card" data-id="' + esc(b.id) + '">'
-      + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + (paused ? ' · pausado' : '') + '</div></div>'
+      + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + '</div>'+(data.kind==='supabase'?'<div class="md-business-status"><span class="'+(paused?'paused':'')+'">'+(paused?'Pausado':'Plan '+(b.planStatus==='activo'?'activo':esc(b.planStatus)))+'</span>'+(operatorState(b.id)?.test?'<span class="test">Prueba</span>':'')+'</div>':'')+'</div>'
       + '<div class="mark" style="width:42px;height:42px">' + esc(initials(b.name)) + '</div></header>'
       + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select" '+(b.plan==='pro'&&data.kind==='supabase'?'disabled':'')+'>'
       + PLANS.filter(p=>data.kind!=='supabase'||p.id!=='pro'||b.plan==='pro').map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.id === 'barberia' ? 'Team' : p.name) + '</option>').join('')
@@ -441,20 +439,35 @@ function renderHome() {
       + renderTestControl(b)
       + '</div></article>';
   }).join('');
-  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">' + mascotHtml(48, 'mascot-negocios', 'poses/general-maletin.webp')
-    + '<div class="copy"><div class="eyebrow">Para quien instala</div>'
-    + '<h1 class="h1" style="margin-top:8px">' + (data.kind==='supabase'?'Panel maestro':'Alta de negocio') + '</h1></div></div>'
-    + '<p class="sub">' + (data.kind === 'supabase'
-      ? 'Entraste como master' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. El negocio queda a nombre del correo del cliente, no de esta cuenta. Aquí solo ves los que diste de alta.'
-      : 'Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.')
-    + '</p>'
-    + (data.kind==='supabase'?masterNav():'')
-    + (data.kind!=='supabase'||masterTab==='inicio'||masterTab==='negocios'?'<button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>':'')
-    + (data.kind==='supabase'&&masterTab==='inicio'?renderMasterWork()+'<p class="note">Incidencias técnicas: '+(operatorOverview?esc(String(operatorOverview.system.incidents)):'sin confirmar')+'</p><button class="btn outline" data-master-tab="negocios">Ver negocios</button>':'')
-    + (data.kind!=='supabase'||masterTab==='negocios'?(cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no das de alta ningún negocio con esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>'):'')
-    + (data.kind==='supabase'&&masterTab==='sistema'?renderSystem():'')
-    + (data.kind==='supabase'&&masterTab==='ajustes'?renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div>'+renderResetPruebas():'')
-    + '</div></div>';
+  return cards;
+}
+function filteredMasterBusinesses(){
+  return list.filter(b=>masterBusinessMatches({...b,giroLabel:getGiro(b.giroId).label},masterFilters,operatorState(b.id)));
+}
+function masterBusinessListHtml(rows){
+  return renderBusinessCards(rows)||'<div class="md-empty md-empty-filter">'+(list.length?'No hay negocios con estos filtros.':'Todavía no das de alta ningún negocio con esta cuenta.')+'</div>';
+}
+function updateMasterBusinessFilter(){
+  const rows=filteredMasterBusinesses(),target=document.getElementById('master-business-results'),counter=document.getElementById('master-filter-count');
+  if(target)target.innerHTML=masterBusinessListHtml(rows);
+  if(counter)counter.textContent=rows.length+' de '+list.length+' registros';
+}
+function resetMasterFilters(){masterFilters={query:'',plan:'all',status:'all',focus:null};}
+function renderHome() {
+  if(data.kind==='supabase'){
+    const btn='<button type="button" class="btn primary sm" data-new data-testid="new-business">'+ic('plus',17)+'Nueva alta</button>';
+    let content='';
+    if(masterTab==='inicio')content=renderMasterWork();
+    if(masterTab==='negocios'){
+      const rows=filteredMasterBusinesses();
+      content='<div class="md-section-head"><h2>Negocios</h2></div>'+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
+    }
+    if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
+    if(masterTab==='ajustes')content='<section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>'+renderResetPruebas();
+    return '<div class="scroll"><main class="master-shell"><header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+masterNav()+content+'</main></div>';
+  }
+  const cards=renderBusinessCards(list);
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">'+mascotHtml(48,'mascot-negocios','poses/general-maletin.webp')+'<div class="copy"><div class="eyebrow">Para quien instala</div><h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div><p class="sub">Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.</p><button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>'+(cards||'<div class="empty">Todavía no hay negocios en este aparato.</div>')+'</div></div>';
 }
 
 function renderResetPruebas() {
@@ -478,6 +491,7 @@ function renderResetPruebas() {
 function render() {
   destroyMap();
   const app = document.getElementById('app');
+  document.body.classList.toggle('master-dashboard',data.kind==='supabase'&&mode==='home');
   if (mode === 'cliente') {
     applyTheme(GIROS[0], null);
     const previousOtp = document.getElementById('otp-code');
@@ -500,7 +514,7 @@ function render() {
     applyTheme(GIROS[0], null);
     app.innerHTML = renderHome();
   }
-  document.title = 'Temporu · Alta';
+  document.title = mode==='home'&&data.kind==='supabase'?'Temporu · Panel maestro':'Temporu · Alta';
 }
 
 async function refresh() {
@@ -759,10 +773,13 @@ function askRemove(id) {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
-  if(t.dataset.masterTab){if(cuentaBusy)return;masterTab=t.dataset.masterTab;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();return;}
+  if(t.dataset.masterFilterPlan){resetMasterFilters();masterFilters.plan=t.dataset.masterFilterPlan;masterTab='negocios';render();return;}
+  if(t.dataset.masterFocus){resetMasterFilters();const b=list.find(x=>x.id===t.dataset.masterFocus);if(!b)return;masterFilters.focus=b.id;masterFilters.query=b.name;masterTab='negocios';render();return;}
+  if(t.hasAttribute('data-master-clear-filters')){resetMasterFilters();render();return;}
+  if(t.dataset.masterTab){if(cuentaBusy)return;if(t.dataset.masterTab==='negocios'&&masterTab!=='negocios')resetMasterFilters();masterTab=t.dataset.masterTab;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();return;}
   if(t.dataset.testAction){changeTest(t.dataset.testId,t.dataset.testAction);return;}
   if(t.hasAttribute('data-history-reload')||t.hasAttribute('data-history-more')){readHistory(t.hasAttribute('data-history-more'));return;}
-  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;if(masterTab==='sistema')readProviders();});} return; }
+  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;t.disabled=true;t.setAttribute('aria-busy','true');refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;t.disabled=false;t.setAttribute('aria-busy','false');if(masterTab==='sistema')readProviders();});} return; }
   if (t.hasAttribute('data-master-resume')) { resumeMasterAccount(Number(t.dataset.masterResume)); return; }
   if (t.hasAttribute('data-master-resend')) { resumeMasterAccount(Number(t.dataset.masterResend),true); return; }
   if (t.dataset.reveal) {
@@ -896,6 +913,7 @@ document.getElementById('app').addEventListener('click', (e) => {
 });
 
 document.getElementById('app').addEventListener('input', (e) => {
+  if(e.target.id==='master-search'){masterFilters.query=e.target.value;masterFilters.focus=null;updateMasterBusinessFilter();return;}
   if (e.target.id === 'reset-confirm') {
     resetConfirm = e.target.value;
     const btn = document.querySelector('[data-reset-pruebas]');
@@ -935,6 +953,7 @@ document.getElementById('app').addEventListener('submit', (e) => {
 
 let logoSelection=0;
 document.getElementById('app').addEventListener('change', async (e) => {
+  if(e.target.id==='master-filter-plan'||e.target.id==='master-filter-status'){masterFilters[e.target.id==='master-filter-plan'?'plan':'status']=e.target.value;masterFilters.focus=null;updateMasterBusinessFilter();return;}
   if(e.target.hasAttribute('data-specialty-select')){const wrap=e.target.closest('[data-specialty]');wrap.querySelector('[data-specialty-custom]').hidden=e.target.value!=='__other';return;}
   if (e.target.id === 'team-owner-attends' && alta && alta.step===4) { capture(); if(!alta.onboarding.ownerAttends) alta.onboarding.ownerName=''; render(); return; }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);

@@ -66,12 +66,15 @@ test('controller saves and refreshes exact version with no auth account',async()
  }finally{globalThis.document=oldDoc;}
 });
 test('staff-only admin can enter module without reading agenda',async()=>{
- const {root,click}=ui(),oldDoc=globalThis.document;let reads=0;
+ const {root,click}=ui(),oldDoc=globalThis.document,oldWindow=globalThis.window,oldLocation=globalThis.location;let reads=0;
+ globalThis.location={href:"https://qa.example.invalid/app/"};
+ globalThis.window={addEventListener(){},removeEventListener(){},setInterval(){return 1;},clearInterval(){}};
  globalThis.document={getElementById:()=>root,addEventListener(){},body:{dataset:{}},querySelector:()=>null,documentElement:{style:{setProperty(){}}}};
  const data={team:{businesses:async()=>[member],permissions:async()=>permissionResponse(disable),staff:async()=>{reads++;return staffRaw;},agenda:async()=>{throw Error('must not read agenda');}}};
  try{
   mountAdmin(data,member,uid);await tick();assert(root.innerHTML.includes('No tienes acceso a la agenda'));
   await click('data-team-manage-staff');await tick();assert.equal(reads,1);assert(root.innerHTML.includes('Profesionales'));assert(!root.innerHTML.includes('data-ts-edit'));
   await click('data-ts-back');await tick();assert(root.innerHTML.includes('No tienes acceso a la agenda'));
- }finally{globalThis.document=oldDoc;}
+ }finally{globalThis.document=oldDoc;globalThis.window=oldWindow;globalThis.location=oldLocation;}
 });
+

@@ -18,3 +18,5 @@ QA only: Pro launch $7,900 / regular $8,900, additional branch $2,500 / $3,000; 
 
 
 QA only: professional weekly schedules/rest, dated vacations with direct rebooking, 14-day public booking/rescheduling, existing indefinite staff toggle. Migration 20261230072441 applied to QA; JS focused tests and all three plan SQL rollback smoke passed. Production untouched.
+
+QA only: platform master dashboard redesign, actual existing counts and queue, client-side business filters, responsive master-only CSS. No database, auth, billing, security or production modifications.
