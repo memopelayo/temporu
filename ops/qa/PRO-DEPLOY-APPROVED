@@ -48,3 +48,5 @@ QA only: legal draft Terms v1.0, privacy v2.0 and contact routes with Temporu ga
 QA only: Temporu Negocios commercial header and footer receive a compact typography suffix beside the existing logo, with responsive sizing; general gateway, Salud and app dashboards unchanged. No production changes.
 
 QA only: replace Salud provisional shell with approved four-professional artwork and source HTML/CSS; verify all ten image hashes and two return-home links. Assets use root-relative static paths to avoid the reserved Salud booking namespace. noindex retained. No production or booking changes.
+
+QA only: refine Negocios and Salud typography lockups to the owner-approved lighter Plus Jakarta Sans 400 descriptor and division colors. Preserve source logo artwork, layout, links and noindex. No production changes.
