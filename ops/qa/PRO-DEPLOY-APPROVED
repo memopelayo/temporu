@@ -26,3 +26,5 @@ QA only: simple master bottom navigation, alert shortcut, in-app announcements a
 QA only: monthly goal, authoritative commercial dates and annual renewal reminders at 30/15/7/1 days, due and overdue; message history read counts. No automatic charges or plan access changes.
 
 QA only: individual notification acknowledgement, unread/recently read views, master message recipient name search. No database or production changes.
+
+QA only: business-detail navigation, scoped admin access removal/reactivation, password recovery, manual renewal and scheduled in-app announcements. Daily owner-only renewal notices. No production change or bulk data deletion.

@@ -33,6 +33,7 @@ let workQueueError = false;
 let masterTab='inicio', operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
 let providerStatus=null, providerBusy=false, providerError=false;
 let panelLedger=null, panelBusy=false, panelError=false;
+let masterDetailId=null;
 let masterFilters={query:'',plan:'all',status:'all',focus:null};
 let mode = 'home';
 let alta = null;
@@ -384,7 +385,7 @@ async function changeTest(id,action){
 const auditLabels={business_created:'Alta de negocio',plan_changed:'Plan o estado actualizado',access_changed:'Acceso o permisos',commercial_action:'Gestión comercial Pro',test_marked:'Marcado como prueba',test_unmarked:'Clasificación retirada',test_deleted:'Prueba eliminada'};
 function masterNav(){
  const tabs=[['inicio','Inicio','chart-bar'],['negocios','Negocios','storefront'],['ingresos','Ingresos','coins'],['mensajes','Mensajes','chat-circle-text'],['ajustes','Ajustes','sliders-horizontal']];
- return '<nav aria-label="Panel maestro" class="md-nav">'+tabs.map(([id,label,icon])=>'<button type="button" data-master-tab="'+id+'" aria-current="'+(masterTab===id?'page':'false')+'">'+ic(icon,23)+'<span>'+label+'</span></button>').join('')+'</nav>';
+ return '<nav aria-label="Panel maestro" class="md-nav">'+tabs.map(([id,label,icon])=>'<button type="button" data-master-tab="'+id+'" aria-current="'+(masterTab===id||(masterTab==='detalle'&&id==='negocios')?'page':'false')+'">'+ic(icon,23)+'<span>'+label+'</span></button>').join('')+'</nav>';
 }
 const masterMoney=n=>Number(n).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
 const todayMX=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Mexico_City'}).format(new Date());
@@ -426,9 +427,39 @@ function filterMessageRecipients(form){
 function ledgerStatus(){
  return panelLedger?'':'<p class="md-empty" role="status">'+(panelError?'No se pudo consultar.':'Cargando…')+'</p><button type="button" class="btn outline" data-panel-reload>Actualizar</button>';
 }
+function messageComposer(b=null){
+ const recipient=b?'<input type="hidden" name="audience" value="business"><input type="hidden" name="business" value="'+esc(b.id)+'"><p class="helper">Destinatario: '+esc(b.name)+'</p>':'<label>Destinatarios<select name="audience" required><option value="all">Todos los negocios</option><option value="solo">Solo</option><option value="barberia">Team</option><option value="pro">Pro</option><option value="business">Un negocio específico</option></select></label><div data-message-business hidden><label>Buscar negocio<input type="search" name="business_search" placeholder="Nombre del negocio" autocomplete="off"></label><label>Negocio<select name="business">'+masterBusinessOptions()+'</select></label><p class="helper" data-message-match-count>'+list.length+' negocios encontrados</p></div>';
+ return '<form data-panel-form="send">'+recipient+'<label>Importancia<select name="priority"><option value="normal">Normal</option><option value="high">Importante</option></select></label><label>Título<input name="title" required maxlength="100"></label><label>Mensaje<textarea name="body" required maxlength="1000" rows="4"></textarea></label><label>Programar envío (opcional)<input type="datetime-local" name="schedule_at"></label><p class="helper">Hora de Ciudad de México. Si no eliges fecha, se publica de inmediato en la campanita.</p><button type="submit" class="btn primary" '+(panelBusy||!panelLedger?'disabled':'')+'>'+ic('paper-plane-right',18)+'Enviar o programar</button></form>';
+}
+function masterMessageHistory(b=null){
+ const history=(panelLedger?.messages||[]).filter(m=>!b||m.recipients?.includes(b.id));
+ return '<section class="md-card md-form-card"><h2>Historial de comunicados</h2>'+ledgerStatus()+(panelLedger?(history.length?history.map(m=>{
+  const scheduled=m.deliver_at&&new Date(m.deliver_at)>new Date(),cancelled=!!m.cancelled_at,stamp=m.deliver_at||m.created_at;
+  const status=cancelled?'Cancelado':scheduled?'Programado':'Disponible';
+  return '<article class="md-history-row"><strong>'+esc(m.title)+'</strong><span class="md-detail-chip">'+status+'</span><p class="helper">'+esc(m.body)+'</p><div class="meta">'+esc(new Date(stamp).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+' · '+esc(masterAudience(m))+' · '+esc(m.reader_count??'—')+' usuarios que lo leyeron</div>'+(!cancelled&&scheduled&&!m.renewal_cycle?'<button class="btn outline sm" data-cancel-message="'+esc(m.id)+'">Cancelar envío</button>':'')+'</article>';
+ }).join(''):'<p class="md-empty">Aún no has enviado comunicados.</p>'):'')+'</section>';
+}
 function renderMasterMessages(){
- const history=panelLedger?.messages||[];
- return '<section class="md-card md-form-card"><h2>Nuevo comunicado</h2><p class="helper">Aparecerá en la campanita de los negocios seleccionados. No se enviará correo ni WhatsApp.</p><form data-panel-form="send"><label>Destinatarios<select name="audience" required><option value="all">Todos los negocios</option><option value="solo">Solo</option><option value="barberia">Team</option><option value="pro">Pro</option><option value="business">Un negocio específico</option></select></label><div data-message-business hidden><label>Buscar negocio<input type="search" name="business_search" placeholder="Nombre del negocio" autocomplete="off"></label><label>Negocio<select name="business">'+masterBusinessOptions()+'</select></label><p class="helper" data-message-match-count>'+list.length+' negocios encontrados</p></div><label>Importancia<select name="priority"><option value="normal">Normal</option><option value="high">Importante</option></select></label><label>Título<input name="title" required maxlength="100"></label><label>Mensaje<textarea name="body" required maxlength="1000" rows="5"></textarea></label><button type="submit" class="btn primary" '+(panelBusy||!panelLedger?'disabled':'')+'>'+ic('paper-plane-right',18)+'Enviar comunicado</button></form></section><section class="md-card md-form-card"><h2>Historial de comunicados</h2>'+ledgerStatus()+(panelLedger?(history.length?history.map(m=>'<article class="md-history-row"><strong>'+esc(m.title)+'</strong><p class="helper">'+esc(m.body)+'</p><div class="meta">'+esc(masterDate(m.created_at))+' · '+esc(masterAudience(m))+' · '+esc(m.recipient_count)+' registros destinatarios · '+(m.priority==='high'?'Importante':'Normal')+' · '+esc(m.reader_count??'—')+' usuarios que lo leyeron'+'</div></article>').join(''):'<p class="md-empty">Aún no has enviado comunicados.</p>'):'')+'</section>';
+ return '<section class="md-card md-form-card"><h2>Nuevo comunicado</h2><p class="helper">Aparecerá en la campanita. No se envía correo ni WhatsApp.</p>'+messageComposer()+'</section>'+masterMessageHistory();
+}
+const masterRole=r=>({owner:'Dueño',admin:'Administrador',general_manager:'Gerente general',local_admin:'Administrador de sucursal'})[r]||r;
+function masterDetailCard(b){
+ const c=masterCommercial()?.businesses?.find(x=>x.id===b.id),d=panelLedger?.detail?.id===b.id?panelLedger.detail:null;
+ const fields='<input type="hidden" name="business" value="'+esc(b.id)+'">';
+ const access=d?d.users.map(u=>{
+  const action=u.delegated?'revoke_pro':u.suspended?'reactivate':'suspend';
+  return '<article class="md-detail-user"><strong>'+esc(u.email)+'</strong><p class="helper">'+esc(masterRole(u.role))+(u.location?' · '+esc(u.location):'')+' · '+(u.suspended?'Desactivado':'Activo')+'</p><div class="md-detail-actions"><button type="button" class="btn outline sm" data-master-recovery="'+esc(u.user_id)+'">Enviar recuperación</button>'+(u.role!=='owner'?'<form data-panel-form="access">'+fields+'<input type="hidden" name="user" value="'+esc(u.user_id)+'"><input type="hidden" name="kind" value="'+action+'"><button type="submit" class="btn outline sm">'+(u.delegated?'Retirar acceso':u.suspended?'Reactivar acceso':'Desactivar acceso')+'</button></form>':'')+'</div></article>';
+ }).join(''):'';
+ const payments=(panelLedger?.payments||[]).filter(p=>p.business_id===b.id);
+ return '<button type="button" class="btn ghost sm md-detail-back" data-master-detail-back>'+ic('arrow-left',18)+'Volver a negocios</button><section class="md-card md-form-card md-detail-header"><div class="md-section-head"><div><h2>'+esc(b.name)+'</h2><p class="helper">'+planNameHtml(b.plan)+' · '+esc(getGiro(b.giroId).label)+'</p></div><span class="md-detail-chip">'+(b.planStatus==='consulta'?'Modo consulta / pausado':esc(b.planStatus||'Activo'))+'</span></div>'+masterBusinessDates(b)+'</section>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('chat-circle-text',22)+'Enviar mensaje</summary>'+messageComposer(b)+'</details>'
+ +(!c?.is_branch&&c?'<details class="md-card md-form-card md-detail-section"><summary>'+ic('calendar',22)+'Registrar renovación</summary><p class="helper">Registra un pago recibido y amplía un año desde '+esc(masterDate(c.renew_on))+'. Se cancelan avisos del ciclo anterior.</p><form data-panel-form="renew_paid">'+fields+'<input type="hidden" name="expected_date" value="'+esc(c.renew_on)+'"><label>Importe recibido (MXN)<input type="number" min="0.01" max="999999999.99" step="0.01" name="amount" required></label><label>Fecha de pago<input type="date" name="date" max="'+todayMX()+'" value="'+todayMX()+'" required></label><label>Referencia<input name="reference" maxlength="120"></label><button class="btn primary" type="submit">Confirmar renovación</button></form></details>':'')
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('storefront',22)+'Plan, sucursales y estado</summary>'+renderBusinessCards([b],true)+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('users',22)+'Usuarios y accesos</summary>'+(d?(access||'<p class="md-empty">No hay accesos registrados.</p>')+'<p class="helper">El dueño conserva su acceso. Para añadir o sustituir un administrador Pro, el dueño utiliza su gestión de accesos. Retirar un acceso revoca los permisos de este negocio, no la cuenta de otros negocios.</p><a class="btn outline sm" href="'+esc(ownerUrl(b.slug))+'">Abrir liga del negocio</a>': '<p class="helper">Consultando accesos o sin permiso para este negocio.</p><button class="btn outline sm" data-panel-reload>Actualizar</button>')+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('coins',22)+'Historial de pagos</summary>'+(payments.length?payments.map(p=>'<article class="md-history-row"><strong>'+masterMoney(p.amount)+'</strong><p class="helper">'+esc(masterDate(p.paid_on))+' · '+esc(p.reference)+'</p></article>').join(''):'<p class="md-empty">Sin pagos registrados.</p>')+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('note-pencil',22)+'Notas internas</summary>'+(d?'<form data-panel-form="note">'+fields+'<label>Nota privada<textarea name="note" maxlength="2000" rows="4">'+esc(d.note)+'</textarea></label><button type="submit" class="btn primary">Guardar nota</button></form>':'<p class="helper">Notas no disponibles.</p>')+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('clock-counter-clockwise',22)+'Historial administrativo</summary>'+(d?.events?.length?d.events.map(e=>'<div class="md-history-row"><strong>'+esc(auditLabels[e.action]||({renewal_recorded:'Renovación registrada'})[e.action]||e.action)+'</strong><p class="helper">'+esc(e.detail||'')+' · '+esc(masterDate(e.created_at))+'</p></div>').join(''):'<p class="md-empty">Sin actividad registrada.</p>')+'</details>'
+ + '<details class="md-card md-form-card md-detail-section"><summary>'+ic('lock-simple',22)+'Acciones delicadas</summary><p class="helper">Solo se puede eliminar una prueba vacía que cumpla las protecciones existentes. No se borran bases de datos reales.</p>'+renderTestControl(b)+'</details>'+masterMessageHistory(b);
 }
 function renderMasterIncome(){
  const payments=panelLedger?.payments||[];
@@ -436,7 +467,7 @@ function renderMasterIncome(){
 }
 async function loadPanelLedger(){
  if(panelBusy)return;panelBusy=true;panelError=false;
- try{panelLedger=await data.masterPanelAction('list');}
+ try{panelLedger=await data.masterPanelAction(masterTab==='detalle'?'detail':'list',masterTab==='detalle'?{business:masterDetailId}:{});}
  catch(e){panelError=true;panelLedger=null;}
  finally{panelBusy=false;if(mode==='home')render();}
 }
@@ -444,19 +475,21 @@ async function submitPanelForm(form){
  if(panelBusy)return;
  const action=form.dataset.panelForm;
  const payload=Object.fromEntries(new FormData(form));
- if(['send','payment'].includes(action)){payload.id=form.dataset.requestId||crypto.randomUUID();form.dataset.requestId=payload.id;}
+ if(['send','payment','renew_paid'].includes(action)){payload.id=form.dataset.requestId||crypto.randomUUID();form.dataset.requestId=payload.id;}
  delete payload.business_search;
  if(action==='send'&&(!payload.title.trim()||!payload.body.trim()||(payload.audience==='business'&&!payload.business))){toast('Completa el comunicado.');return;}
- const audience=form.elements.audience?.selectedOptions[0]?.textContent;
- if(['send','payment'].includes(action)&&!confirm(action==='send'?'¿Enviar comunicado a '+(payload.audience==='business'?form.elements.business.selectedOptions[0].textContent:audience)+'?':'¿Registrar '+masterMoney(payload.amount)+' como pago recibido?'))return;
+ const audience=form.elements.audience?.selectedOptions?.[0]?.textContent;
+ const targetName=list.find(b=>b.id===payload.business)?.name||audience||'el negocio';
+ if(['send','payment','renew_paid','access'].includes(action)&&!confirm(action==='send'?(payload.schedule_at?'¿Programar comunicado a ':'¿Enviar comunicado a ')+(payload.audience==='business'?targetName:audience)+'?':action==='access'?'¿Confirmar cambio de acceso?':action==='renew_paid'?'¿Registrar '+masterMoney(payload.amount)+' y ampliar la anualidad un año?':'¿Registrar '+masterMoney(payload.amount)+' como pago recibido?'))return;
+ const detailIndex=masterTab==='detalle'?[...document.querySelectorAll('.md-detail-section')].indexOf(form.closest('.md-detail-section')):-1;
  panelBusy=true;const btn=form.querySelector('[type="submit"]');btn.disabled=true;
- try{panelLedger=await data.masterPanelAction(action,payload);toast(({send:'Comunicado registrado.',payment:'Pago registrado.',goal:'Meta guardada.',renewal:'Fecha guardada.'})[action]);panelBusy=false;render();}
+ try{panelLedger=await data.masterPanelAction(action,payload);toast(({send:payload.schedule_at?'Comunicado programado.':'Comunicado registrado.',payment:'Pago registrado.',renew_paid:'Renovación registrada.',access:'Acceso actualizado.',note:'Nota guardada.',goal:'Meta guardada.',renewal:'Fecha guardada.'})[action]);panelBusy=false;render();if(detailIndex>=0){const section=document.querySelectorAll('.md-detail-section')[detailIndex];if(section)section.open=true;}}
  catch(e){toast(esc(e.message||'No se pudo registrar.'));btn.disabled=false;}
  finally{panelBusy=false;if(document.contains(btn))btn.disabled=false;else{const current=document.querySelector('[data-panel-form] [type="submit"]');if(current)current.disabled=false;}}
 }
 document.getElementById('app').addEventListener('input',e=>{const f=e.target.closest('[data-panel-form]');if(f&&!panelBusy){delete f.dataset.requestId;if(f.dataset.panelForm==='send'&&e.target.name==='business_search')filterMessageRecipients(f);}});
 document.getElementById('app').addEventListener('submit',e=>{const f=e.target.closest('[data-panel-form]');if(f){e.preventDefault();submitPanelForm(f);}});
-document.getElementById('app').addEventListener('change',e=>{const f=e.target.closest('[data-panel-form="send"]');if(f&&e.target.name==='audience'){const one=e.target.value==='business';f.querySelector('[data-message-business]').hidden=!one;f.elements.business.required=one;if(one)filterMessageRecipients(f);}});
+document.getElementById('app').addEventListener('change',e=>{const f=e.target.closest('[data-panel-form="send"]');if(f&&e.target.name==='audience'&&f.querySelector('[data-message-business]')){const one=e.target.value==='business';f.querySelector('[data-message-business]').hidden=!one;f.elements.business.required=one;if(one)filterMessageRecipients(f);}});
 function renderSystem(){
   const s=operatorOverview?.system;
   if(!s)return '<h2>Sistema</h2><p class="note" role="status">No se pudo consultar el estado de la infraestructura.</p><button class="btn outline" data-refresh-master>Actualizar</button>';
@@ -493,16 +526,17 @@ async function readHistory(more=false){
   catch(e){historyError=true;toast(esc(e.message||'No se pudo consultar el historial.'));}
   finally{cuentaBusy=false;if(mode==='home'&&masterTab==='ajustes')render();}
 }
-function renderBusinessCards(rows) {
+function renderBusinessCards(rows,detail=false) {
   const cards = rows.map((b) => {
     const g = getGiro(b.giroId);
     const owner = ownerUrl(b.slug);
     const book = bookUrl(b.slug);
     const paused = b.planStatus === 'consulta';
-    return '<article class="biz" data-testid="business-card" data-id="' + esc(b.id) + '">'
+    if(data.kind==='supabase'&&!detail)return '<article class="biz" data-testid="business-card" data-id="'+esc(b.id)+'"><header><div><h2>'+esc(b.name)+'</h2><div class="meta">'+esc(g.label)+' · '+planNameHtml(b.plan)+'</div><div class="md-business-status"><span class="'+(paused?'paused':'')+'">'+(paused?'Pausado':'Activo')+'</span>'+(operatorState(b.id)?.test?'<span class="test">Prueba</span>':'')+'</div></div><div class="mark" style="width:42px;height:42px">'+esc(initials(b.name))+'</div></header><button class="btn outline sm" data-master-detail="'+esc(b.id)+'">Ver negocio '+ic('caret-right',16)+'</button></article>';
+    return '<article class="biz" data-testid="'+(detail?'business-plan-detail':'business-card')+'" data-id="' + esc(b.id) + '">'
       + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + '</div>'+(data.kind==='supabase'?'<div class="md-business-status"><span class="'+(paused?'paused':'')+'">'+(paused?'Pausado':'Plan '+(b.planStatus==='activo'?'activo':esc(b.planStatus)))+'</span>'+(operatorState(b.id)?.test?'<span class="test">Prueba</span>':'')+'</div>':'')+'</div>'
       + '<div class="mark" style="width:42px;height:42px">' + esc(initials(b.name)) + '</div></header>'
-      + (data.kind==='supabase'?masterBusinessDates(b):'')
+      + (data.kind==='supabase'&&!detail?masterBusinessDates(b):'')
       + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select" '+(b.plan==='pro'&&data.kind==='supabase'?'disabled':'')+'>'
       + PLANS.filter(p=>data.kind!=='supabase'||p.id!=='pro'||b.plan==='pro').map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.id === 'barberia' ? 'Team' : p.name) + '</option>').join('')
       + '</select></div></div>'
@@ -512,7 +546,7 @@ function renderBusinessCards(rows) {
       + (data.kind==='supabase'?'<button type="button" class="btn outline sm" data-pro-commercial="'+esc(b.id)+'">Gestión comercial Pro</button>':'')
       + (b.plan==='pro'&&data.kind==='supabase'?'':'<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
       + (paused ? ic('check', 16) + 'Reactivar negocio' : ic('eye', 16) + 'Pausar negocio') + '</button>')
-      + renderTestControl(b)
+      + (detail?'':renderTestControl(b))
       + '</div></article>';
   }).join('');
   return cards;
@@ -540,6 +574,7 @@ function renderHome() {
       const rows=filteredMasterBusinesses();
       content='<div class="md-section-head"><h2>Negocios</h2></div>'+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
     }
+    if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<button class="btn outline" data-master-detail-back>Volver a negocios</button><p class="md-empty">Negocio no disponible.</p>';}
     if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
     if(masterTab==='ajustes')content=masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button></section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>'+renderResetPruebas();
     return '<div class="scroll"><main class="master-shell"><header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
@@ -598,7 +633,7 @@ function render() {
 async function refresh() {
   list = await data.list();
   if(data.kind==='supabase') {
-    const [queue,overview,ledger]=await Promise.allSettled([data.masterWorkQueue(),data.masterOperatorOverview(),data.masterPanelAction('list')]);
+    const [queue,overview,ledger]=await Promise.allSettled([data.masterWorkQueue(),data.masterOperatorOverview(),data.masterPanelAction(masterTab==='detalle'?'detail':'list',masterTab==='detalle'?{business:masterDetailId}:{})]);
     workQueue=queue.status==='fulfilled'?queue.value:null;workQueueError=!workQueue;
     operatorOverview=overview.status==='fulfilled'?overview.value:null;
     panelLedger=ledger.status==='fulfilled'?ledger.value:null;panelError=!panelLedger;
@@ -766,6 +801,7 @@ async function setConsulta(id) {
   const current = list.find((b) => b.id === id);
   if (!current) return;
   const status = current.planStatus === 'consulta' ? 'activo' : 'consulta';
+  if(data.kind==='supabase'&&masterTab==='detalle'&&!confirm((status==='consulta'?'¿Poner en modo consulta ':'¿Reactivar ')+current.name+'?'))return;
   try {
     await data.setBusinessPlan(id, current.plan, status);
   } catch (err) {
@@ -852,6 +888,10 @@ function askRemove(id) {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
+  if(t.dataset.masterDetail){if(panelBusy||cuentaBusy)return;masterDetailId=t.dataset.masterDetail;masterTab='detalle';render();loadPanelLedger();return;}
+  if(t.hasAttribute('data-master-detail-back')){if(panelBusy||cuentaBusy)return;masterTab='negocios';masterDetailId=null;render();return;}
+  if(t.dataset.cancelMessage){if(panelBusy||!confirm('¿Cancelar el comunicado programado?'))return;panelBusy=true;t.disabled=true;data.masterPanelAction('cancel_message',{message:t.dataset.cancelMessage,...(masterTab==='detalle'?{business:masterDetailId}:{})}).then(v=>{panelLedger=v;toast('Comunicado cancelado.');}).catch(e=>toast(esc(e.message))).finally(()=>{panelBusy=false;render();});return;}
+  if(t.dataset.masterRecovery){const u=panelLedger?.detail?.users?.find(x=>x.user_id===t.dataset.masterRecovery);if(!u||panelBusy||!confirm('¿Solicitar enlace de recuperación para '+u.email+'?'))return;panelBusy=true;t.disabled=true;Promise.all([import('./password-recovery.js?v=456a9f7d32'),import('./data/config.js?v=aca6cf2e39')]).then(async([mod,config])=>{const recovery=await mod.createRecovery(config.supabaseConfig,location.origin);await recovery.request(u.email);toast('Solicitud de recuperación realizada.');}).catch(e=>toast(esc(e.message))).finally(()=>{panelBusy=false;t.disabled=false;});return;}
   if(t.dataset.masterFilterPlan){resetMasterFilters();masterFilters.plan=t.dataset.masterFilterPlan;masterTab='negocios';render();return;}
   if(t.dataset.masterFocus){resetMasterFilters();const b=list.find(x=>x.id===t.dataset.masterFocus);if(!b)return;masterFilters.focus=b.id;masterFilters.query=b.name;masterTab='negocios';render();return;}
   if(t.hasAttribute('data-master-clear-filters')){resetMasterFilters();render();return;}

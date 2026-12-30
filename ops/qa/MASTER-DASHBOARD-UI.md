@@ -26,3 +26,10 @@ Usa exactamente los RPC, permisos y controles del panel v1. No hay cambios en Su
 - El destinatario puede marcar una notificación como leída de forma individual o todas las visibles. La vista principal solo muestra pendientes; las leídas recientes conservan el historial. El control es por usuario y utiliza el RPC existente.
 - Al elegir un negocio específico, el master puede filtrar los nombres sin acentos y seleccionar explícitamente el destinatario. No cambia el envío a todos o por plan.
 - La automatización de recordatorios de renovación se mantiene pendiente de definir el registro manual de una renovación y el cambio de ciclo. No hay envío automático nuevo en esta entrega.
+
+## Ficha de negocio y programación
+- Negocios: lista compacta, detalle con mensaje al negocio, renovación, plan, pagos, usuarios, notas, auditoría y acciones delicadas de prueba. Mismo Dashboard.
+- Comunicado inmediato o programado en zona CDMX; destinatarios se capturan al programar; se muestra en la campana al llegar la hora, sin correo o WhatsApp. Se puede cancelar mientras esté programado.
+- Renovación manual: pago y siguiente aniversario en una operación; no cobra. Vencimiento oficial existente se amplía; si no existe se actualiza el seguimiento administrativo. La tarea diaria QA a las 09:00 CDMX prepara avisos a 30,15,7,1 y 0 días, solo al dueño, sin duplicarlos, excluye pruebas marcadas y sucursales, y oculta avisos obsoletos. 
+- Permisos: el master del negocio puede desactivar/reactivar admin Team o retirar asignación Pro. La creación de nuevos accesos Pro queda con el dueño, sin eludir su verificación. Recuperación usa el cliente auth aislado existente. No se revocan sesiones globales ni se introduce un tercer estado de negocio; se conserva modo consulta/gestión comercial Pro.
+- Pruebas SQL rollback: horario futuro, cancelación, nota, renovación/aviso anterior, acceso Team, denegación no-master. No se borraron datos ni se enviaron correos.

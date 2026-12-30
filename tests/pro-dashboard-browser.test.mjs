@@ -77,6 +77,7 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   await page.getByText('Principal · Alta prioridad',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Marcar visibles como leídas'}).click();
   await page.getByText('0 sin leer',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Ver leídas recientes'}).click();
   await page.getByRole('button',{name:'Ver alerta',exact:true}).click();
   await page.getByRole('heading',{name:'Cancelaciones frecuentes',exact:true}).waitFor();
   await page.locator('.pa-back').first().click();
@@ -270,3 +271,4 @@ test('Pro dashboard owner, manager and local admin: scope, finance, CSV and stal
   assert.equal(await page.getByLabel('Importes financieros').isDisabled(),true);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
+
