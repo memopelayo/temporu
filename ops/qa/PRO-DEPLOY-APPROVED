@@ -1,1 +1,3 @@
 QA Pro only — replace absence proposals with automatic direct rebooking links, manual contact fallback and live customer availability. QA migration 20261230015914 and Edge v7 applied. Production untouched. 15 targeted tests and rollback SQL smoke passed.
+
+QA only: archive elapsed management, preserve valid customer link; manual confirmation visible.

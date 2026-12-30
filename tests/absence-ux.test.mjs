@@ -41,3 +41,14 @@ test('automatic suggestions preserve a maximum of three diverse choices',async()
 
 import {startsInMinutes,nearStartText} from '../app/js/team/agenda-editor.js';
 test('near appointment warning uses actual minutes, not past or distant times',()=>{const clock={date:'2026-12-29',minute:960};assert.equal(startsInMinutes(clock.date,'16:15',clock),15);assert.equal(startsInMinutes(clock.date,'16:00',clock),0);assert.equal(startsInMinutes(clock.date,'15:59',clock),null);assert.equal(startsInMinutes(clock.date,'16:16',clock),null);assert.equal(startsInMinutes(clock.date,'',clock),null);assert.match(nearStartText(clock.date,961,clock),/1 minuto/);});
+
+
+test('a returned professional with an elapsed unanswered link is archived, not urgent or pending',async()=>{
+ const {adminDone,elapsedAdmin}=await import('../app/js/absence-management.js');
+ const evening={date:'2026-12-29',minute:1205};
+ const item={outcome:'proposal',finished_at:null,original:{date:evening.date,start_min:980,end_min:1040},current:{status:'confirmada'},offer:{token:'demo'}};
+ assert.equal(elapsedAdmin(item,evening),true);assert.equal(adminDone(item,evening),true);
+ assert.equal(caseGroup({...c,released_at:'yes',items:[item]},evening),'history');
+ assert.equal(caseGroup({...c,released_at:'yes',items:[{...item,original:{...item.original,end_min:1300}}]},evening),'pending');
+ assert.equal(adminDone({...item,outcome:'rescheduled',current:{status:'confirmada',date:'2026-12-30',end_min:600}},evening),false);
+});

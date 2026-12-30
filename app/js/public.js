@@ -1,14 +1,14 @@
-import {nearStartText} from './team/agenda-editor.js?v=20261229b3';
-import {appointmentTimeEnded} from './agenda-time.js?v=20261229b3';
+import {nearStartText} from './team/agenda-editor.js?v=20261229c4';
+import {appointmentTimeEnded} from './agenda-time.js?v=20261229c4';
 // Absence return history release.
 import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
-import {mountAbsenceOffer} from './absence-management.js?v=20261229b3';
+import {mountAbsenceOffer} from './absence-management.js?v=20261229c4';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
 import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
 import { waHref } from './messages.js?v=5d6d731a5f';
 import { showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261229b3';
+import { createData } from './data/index.js?v=20261229c4';
 import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
 import { mascotHtml, sealHtml } from './brand.js?v=2357325906';
