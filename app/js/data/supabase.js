@@ -492,6 +492,7 @@ export function createSupabaseAdapter(config) {
     signOut,
     isMaster,
     masterPanelAction:(action,payload={})=>proRpc('master_panel_action',{p_action:action,p_payload:payload}),
+    async masterMarketDensity(body){const client=await ensure();const result=await client.functions.invoke('commercial-market-density',{body});const parsed=await readFunction(result.data,result.error);if(result.error||!parsed?.ok)throw Error(parsed?.message||'Análisis de mercado no disponible.');return parsed;},
     masterCommercialMap:()=>proRpc('master_commercial_map'),
     masterCommercialProspect:(id,stage,note)=>proRpc('master_commercial_prospect',{p_place_id:id,p_stage:stage,p_note:note}),
     masterWorkQueue:()=>proRpc('installer_work_queue'),

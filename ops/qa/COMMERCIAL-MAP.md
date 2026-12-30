@@ -7,3 +7,8 @@ Internal master panel: Negocios → Mapa comercial. Existing account and tenant 
 - Heat: only own business coordinates, grid density with fixed 1 km-ish cells. No derived heatmap from Places search results. Actual market density awaits separately configured server Places Aggregate API and review of its display/usage terms; no fabricated market counts.
 - Current scope is existing installer scope, not broader cross-master data access. Own-client duplicate suppression is heuristic (name + distance), not guaranteed.
 - Next: Google key + billing quota, live QA map/Places verification, review commercial notes retention and CRM integration, then production approval; no production migration or deploy authorized by this change.
+
+## Market density extension
+- Apply `ops/qa/sql/master_market_density_quota.sql` in QA and deploy `commercial-market-density` there with JWT verification. Separate secret `GOOGLE_PLACES_AGGREGATE_KEY`, restricted to Places Aggregate API; never place it in the browser or repository. Browser key remains restricted to Maps JavaScript and Places API (New).
+- The user explicitly requests a 3x3 grid around the center. Each cell approximately 1 km², operational businesses of the selected primary type, nine count-only queries; 10 analyses/day across all masters, atomic reservation (90 requests/day maximum). No requests on pan/zoom. No counts are persisted. Grey means unknown, not zero. The layer shows potential market, not an exact count of unconverted prospects.
+- Google Maps attribution is visible; Google market data is distinct from first-party client counts. Validate live provider access only after the account keys, billing and API quotas are configured. Separate server and browser key restrictions.
