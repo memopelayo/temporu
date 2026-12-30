@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 QA_URL = 'https://rtvtfhdwfemyjfqjpnrm.supabase.co'
 PROD_PROJECT = 'akykvhposjgtfuferewp'
 PROD_ORIGIN = 'https://temporu.com'
-STATIC_DIRS = {'app', 'assets', 'alta', 'precios', 'preguntas', 'privacidad', 'que-incluye', 'demo-barberia', 'demo-salon', 'demo-unas'}
-ROOT_FILES = {'index.html', '404.html', 'reservar.html', 'cita.html', 'precios.html', 'preguntas.html', 'privacidad.html', 'que-incluye.html', '.nojekyll'}
+STATIC_DIRS = {'app', 'assets', 'alta', 'precios', 'preguntas', 'privacidad', 'que-incluye', 'demo-barberia', 'demo-salon', 'demo-unas', 'img', 'negocios', 'salud', 'terminos'}
+ROOT_FILES = {'index.html', 'styles.css', 'main.js', '404.html', 'reservar.html', 'cita.html', 'precios.html', 'preguntas.html', 'privacidad.html', 'que-incluye.html', '.nojekyll'}
 TEXT = {'.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg'}
 
 
@@ -61,7 +61,7 @@ def build(target):
                 dest.write_text(value)
             else:
                 shutil.copyfile(src, dest)
-        for required in ('index.html', 'reservar.html', 'app/js/data/config.js', 'app/js/paths.js'):
+        for required in ('index.html', 'styles.css', 'main.js', 'img/temporu-logo.svg', 'negocios/index.html', 'salud/index.html', 'terminos/index.html', 'reservar.html', 'app/js/data/config.js', 'app/js/paths.js'):
             if not (stage / required).is_file():
                 raise ValueError('Missing required entry: ' + required)
         paths = (stage / 'app/js/paths.js').read_text()

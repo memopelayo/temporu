@@ -1,7 +1,7 @@
 // One public link per business, no source-specific variants.
 // Health is reserved, not routed to the business booking system.
 const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RESERVED_ROOT=new Set(['negocios','salud','app','alta','reservar','cita','precios','preguntas','privacidad','que-incluye','assets','demo-barberia','demo-salon','demo-unas','index','404']);
+const RESERVED_ROOT=new Set(['negocios','salud','app','alta','reservar','cita','precios','preguntas','privacidad','que-incluye','assets','demo-barberia','demo-salon','demo-unas','index','404','terminos','img']);
 export function validBookingSlug(value){return typeof value==='string'&&value.length<=40&&SLUG.test(value);}
 export function bookingPath(slug,category='negocios'){
  if(!validBookingSlug(slug)||!['negocios','salud'].includes(category))return null;

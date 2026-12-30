@@ -6,13 +6,13 @@ export function createRouter({fetcher=fetch}={}){
   const u=new URL(request.url);
   // Fixed host configured by operator (QA first); never fetch a user supplied URL or follow redirects.
   if(u.protocol!=='https:'||u.hostname!==env?.BOOKING_HOST||u.port||!['GET','HEAD'].includes(request.method))return page(404,'Página no encontrada','Revisa la liga.',request.method);
-  if(u.pathname==='/salud'||u.pathname.startsWith('/salud/'))return page(404,'Temporu Salud','Esta sección todavía no está disponible.',request.method);
-  if(u.pathname==='/negocios'||u.pathname==='/negocios/')return new Response(null,{status:302,headers:{location:'/', 'cache-control':'no-store'}});
+  const landing=/^\/(negocios|salud)\/?$/.exec(u.pathname);
+  if(!landing&&u.pathname.startsWith('/salud/'))return page(404,'Temporu Salud','Esta sección todavía no está disponible.',request.method);
   const parsed=parseBookingPath(u.pathname);
-  if((!parsed||parsed.category!=='negocios')&&!parseProBookingPath(u.pathname))return page(404,'Página no encontrada','Revisa la liga.',request.method);
+  if(!landing&&(!parsed||parsed.category!=='negocios')&&!parseProBookingPath(u.pathname))return page(404,'Página no encontrada','Revisa la liga.',request.method);
   try{
-   const upstream=await fetcher(new URL('/reservar.html',u.origin),{method:request.method,redirect:'manual',headers:{accept:'text/html'}});
-   // A route serves the same static shell, not a redirect. URL and original referrer remain in browser.
+   const upstream=await fetcher(new URL(landing?'/'+landing[1]+'/index.html':'/reservar.html',u.origin),{method:request.method,redirect:'manual',headers:{accept:'text/html'}});
+   // Division roots serve their own page; booking paths keep the existing booking shell.
    if(upstream.status!==200||!/^text\/html(?:;|$)/i.test(upstream.headers.get('content-type')||''))return page(503,'Agenda no disponible','Inténtalo de nuevo en un momento.',request.method);
    return new Response(request.method==='HEAD'?null:upstream.body,{status:200,headers:{...headers,'referrer-policy':'strict-origin-when-cross-origin'}});
   }catch{return page(503,'Agenda no disponible','Inténtalo de nuevo en un momento.',request.method);}

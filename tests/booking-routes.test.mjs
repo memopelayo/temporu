@@ -22,7 +22,7 @@ test('strict path validation; clean path wins over query, salud never falls back
  assert.equal(fallbackBookingPath('/salon-shamala-abc'),'/reservar.html?n=salon-shamala-abc');
  assert.equal(fallbackBookingPath('/negocios/foo/bar'),'/reservar.html?n=foo&s=bar');
  assert.equal(fallbackBookingPath('/negocios/salon-shamala/'),'/reservar.html?n=salon-shamala');
- for(const p of ['/salud/salon-shamala','/salud','/precios','/app','/negocios/foo/bar/baz','/foo.js'])assert.equal(fallbackBookingPath(p),null);
+ for(const p of ['/salud/salon-shamala','/salud','/precios','/terminos','/img','/app','/negocios/foo/bar/baz','/foo.js'])assert.equal(fallbackBookingPath(p),null);
 });
 test('router serves a 200 shell without forwarding query, cookie or authorization',async()=>{
  const calls=[],r=createRouter({fetcher:async(url,opts)=>{calls.push([url.href,opts]);return new Response('<html>shell</html>',{headers:{'content-type':'text/html; charset=utf-8','set-cookie':'should-not-forward'}});}});
@@ -32,7 +32,8 @@ test('router serves a 200 shell without forwarding query, cookie or authorizatio
  assert.deepEqual(calls,[['https://qa.example.invalid/reservar.html',{method:'GET',redirect:'manual',headers:{accept:'text/html'}}]]);
  for(const url of ['https://qa.example.invalid/salud/salon-shamala','https://qa.example.invalid/negocios/a%2Fb','https://wrong.example/negocios/salon-shamala'])assert.equal((await r.fetch(new Request(url),env)).status,404);
  assert.equal(calls.length,1);
- const root=await r.fetch(new Request('https://qa.example.invalid/negocios/'),env);assert.equal(root.status,302);assert.equal(root.headers.get('location'),'/');
+ const root=await r.fetch(new Request('https://qa.example.invalid/negocios/'),env);assert.equal(root.status,200);assert.equal(calls.at(-1)[0],'https://qa.example.invalid/negocios/index.html');
+ const salud=await r.fetch(new Request('https://qa.example.invalid/salud'),env);assert.equal(salud.status,200);assert.equal(calls.at(-1)[0],'https://qa.example.invalid/salud/index.html');
 });
 test('origin errors do not redirect, reflect arbitrary paths or return false success',async()=>{
  const env={BOOKING_HOST:'qa.example.invalid'};
