@@ -1,3 +1,4 @@
+import {masterTabFromSearch,masterBottomNav,masterBreadcrumb} from './admin-chrome.js?v=20261230admin1';
 import {masterDashboardModel,masterKpis,masterPlanMix,masterSystemSummary,masterQueueFrame,masterBusinessMatches,masterFilterBar} from './master-dashboard.js?v=20261230f2';
 /**
  * Alta de negocio. La usa la cuenta master.
@@ -30,7 +31,7 @@ const STEPS = 6;
 let list = [];
 let workQueue = null;
 let workQueueError = false;
-let masterTab='inicio', operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
+let masterTab=masterTabFromSearch(location.search), operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
 let providerStatus=null, providerBusy=false, providerError=false;
 let panelLedger=null, panelBusy=false, panelError=false;
 let masterDetailId=null;
@@ -383,10 +384,7 @@ async function changeTest(id,action){
   finally{cuentaBusy=false;}
 }
 const auditLabels={business_created:'Alta de negocio',plan_changed:'Plan o estado actualizado',access_changed:'Acceso o permisos',commercial_action:'Gestión comercial Pro',test_marked:'Marcado como prueba',test_unmarked:'Clasificación retirada',test_deleted:'Prueba eliminada'};
-function masterNav(){
- const tabs=[['inicio','Inicio','chart-bar'],['negocios','Negocios','storefront'],['ingresos','Ingresos','coins'],['mensajes','Mensajes','chat-circle-text'],['ajustes','Ajustes','sliders-horizontal']];
- return '<nav aria-label="Panel maestro" class="md-nav">'+tabs.map(([id,label,icon])=>'<button type="button" data-master-tab="'+id+'" aria-current="'+(masterTab===id||(masterTab==='detalle'&&id==='negocios')?'page':'false')+'">'+ic(icon,23)+'<span>'+label+'</span></button>').join('')+'</nav>';
-}
+function masterNav(){return masterBottomNav(masterTab);}
 const masterMoney=n=>Number(n).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
 const todayMX=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Mexico_City'}).format(new Date());
 const masterDate=v=>v?new Date(v.length===10?v+'T12:00:00Z':v).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City'}):'Sin fecha';
@@ -451,7 +449,7 @@ function masterDetailCard(b){
   return '<article class="md-detail-user"><strong>'+esc(u.email)+'</strong><p class="helper">'+esc(masterRole(u.role))+(u.location?' · '+esc(u.location):'')+' · '+(u.suspended?'Desactivado':'Activo')+'</p><div class="md-detail-actions"><button type="button" class="btn outline sm" data-master-recovery="'+esc(u.user_id)+'">Enviar recuperación</button>'+(u.role!=='owner'?'<form data-panel-form="access">'+fields+'<input type="hidden" name="user" value="'+esc(u.user_id)+'"><input type="hidden" name="kind" value="'+action+'"><button type="submit" class="btn outline sm">'+(u.delegated?'Retirar acceso':u.suspended?'Reactivar acceso':'Desactivar acceso')+'</button></form>':'')+'</div></article>';
  }).join(''):'';
  const payments=(panelLedger?.payments||[]).filter(p=>p.business_id===b.id);
- return '<button type="button" class="btn ghost sm md-detail-back" data-master-detail-back>'+ic('arrow-left',18)+'Volver a negocios</button><section class="md-card md-form-card md-detail-header"><div class="md-section-head"><div><h2>'+esc(b.name)+'</h2><p class="helper">'+planNameHtml(b.plan)+' · '+esc(getGiro(b.giroId).label)+'</p></div><span class="md-detail-chip">'+(b.planStatus==='consulta'?'Modo consulta / pausado':esc(b.planStatus||'Activo'))+'</span></div>'+masterBusinessDates(b)+'</section>'
+ return '<section class="md-card md-form-card md-detail-header"><div class="md-section-head"><div><h2>'+esc(b.name)+'</h2><p class="helper">'+planNameHtml(b.plan)+' · '+esc(getGiro(b.giroId).label)+'</p></div><span class="md-detail-chip">'+(b.planStatus==='consulta'?'Modo consulta / pausado':esc(b.planStatus||'Activo'))+'</span></div>'+masterBusinessDates(b)+'</section>'
  +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('chat-circle-text',22)+'Enviar mensaje</summary>'+messageComposer(b)+'</details>'
  +(!c?.is_branch&&c?'<details class="md-card md-form-card md-detail-section"><summary>'+ic('calendar',22)+'Registrar renovación</summary><p class="helper">Registra un pago recibido y amplía un año desde '+esc(masterDate(c.renew_on))+'. Se cancelan avisos del ciclo anterior.</p><form data-panel-form="renew_paid">'+fields+'<input type="hidden" name="expected_date" value="'+esc(c.renew_on)+'"><label>Importe recibido (MXN)<input type="number" min="0.01" max="999999999.99" step="0.01" name="amount" required></label><label>Fecha de pago<input type="date" name="date" max="'+todayMX()+'" value="'+todayMX()+'" required></label><label>Referencia<input name="reference" maxlength="120"></label><button class="btn primary" type="submit">Confirmar renovación</button></form></details>':'')
  +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('storefront',22)+'Plan, sucursales y estado</summary>'+renderBusinessCards([b],true)+'</details>'
@@ -504,7 +502,7 @@ function renderSystem(){
     +(s.mail_oldest_pending?'<p class="helper">Más antiguo en cola: '+esc(new Date(s.mail_oldest_pending).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</p>':'')
     +'<p class="helper">Registro interno de correo; no representa toda la cuota de Brevo ni confirma recepción en la bandeja del cliente.</p>'
     +'<h3>Proveedores</h3><div class="md-system-metrics">'+external+'</div>'+'<p class="helper">Comprobación puntual; no equivale a seguimiento 24/7 ni a garantía de entrega de correo.</p>'
-    +'<div class="btn-row"><a class="btn outline sm" href="https://dashboard.brevo.com/" target="_blank" rel="noopener noreferrer">Brevo</a><a class="btn outline sm" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer">Supabase</a><a class="btn outline sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare</a><button class="btn outline" data-refresh-master>Actualizar</button></div>';
+    +'<h3>Consolas externas</h3><p class="helper">Brevo: correo y créditos · Supabase: base de datos y autenticación · Cloudflare: alojamiento y tráfico. Se abren en otra pestaña y requieren acceso propio.</p><div class="btn-row"><a class="btn outline sm" href="https://app.brevo.com/" target="_blank" rel="noopener noreferrer">Abrir Brevo '+ic('arrow-square-out',14)+'</a><a class="btn outline sm" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer">Abrir Supabase '+ic('arrow-square-out',14)+'</a><a class="btn outline sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Abrir Cloudflare '+ic('arrow-square-out',14)+'</a><button class="btn outline" data-refresh-master>Actualizar</button></div>';
 }
 async function readProviders(){
   if(providerBusy)return;providerBusy=true;providerError=false;
@@ -574,10 +572,10 @@ function renderHome() {
       const rows=filteredMasterBusinesses();
       content='<div class="md-section-head"><h2>Negocios</h2></div>'+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
     }
-    if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<button class="btn outline" data-master-detail-back>Volver a negocios</button><p class="md-empty">Negocio no disponible.</p>';}
+    if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<p class="md-empty">Negocio no disponible.</p>';}
     if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
     if(masterTab==='ajustes')content=masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button></section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>'+renderResetPruebas();
-    return '<div class="scroll"><main class="master-shell"><header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
+    return '<div class="scroll"><main class="master-shell">'+masterBreadcrumb(masterTab,list.find(x=>x.id===masterDetailId)?.name)+'<header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
   }
   const cards=renderBusinessCards(list);
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">'+mascotHtml(48,'mascot-negocios','poses/general-maletin.webp')+'<div class="copy"><div class="eyebrow">Para quien instala</div><h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div><p class="sub">Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.</p><button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>'+(cards||'<div class="empty">Todavía no hay negocios en este aparato.</div>')+'</div></div>';
@@ -627,7 +625,7 @@ function render() {
     applyTheme(GIROS[0], null);
     app.innerHTML = renderHome();
   }
-  document.title = mode==='home'&&data.kind==='supabase'?'Temporu · Panel maestro':'Temporu · Alta';
+  document.title = mode==='home'&&data.kind==='supabase'?'Temporu Admin · Panel maestro':'Temporu · Alta';
 }
 
 async function refresh() {
@@ -896,7 +894,7 @@ document.getElementById('app').addEventListener('click', (e) => {
   if(t.dataset.masterFocus){resetMasterFilters();const b=list.find(x=>x.id===t.dataset.masterFocus);if(!b)return;masterFilters.focus=b.id;masterFilters.query=b.name;masterTab='negocios';render();return;}
   if(t.hasAttribute('data-master-clear-filters')){resetMasterFilters();render();return;}
   if(t.hasAttribute('data-panel-reload')){loadPanelLedger();return;}
-  if(t.dataset.masterTab){if(cuentaBusy||panelBusy)return;if(t.dataset.masterTab==='negocios'&&masterTab!=='negocios')resetMasterFilters();masterTab=t.dataset.masterTab;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();if(['ingresos','mensajes'].includes(masterTab))loadPanelLedger();return;}
+  if(t.dataset.masterTab||t.dataset.masterCrumb){if(cuentaBusy||panelBusy)return;const next=t.dataset.masterTab||t.dataset.masterCrumb;if(next==='negocios'&&masterTab!=='negocios'&&masterTab!=='detalle')resetMasterFilters();masterTab=next;masterDetailId=null;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();if(['ingresos','mensajes'].includes(masterTab))loadPanelLedger();return;}
   if(t.dataset.testAction){changeTest(t.dataset.testId,t.dataset.testAction);return;}
   if(t.hasAttribute('data-history-reload')||t.hasAttribute('data-history-more')){readHistory(t.hasAttribute('data-history-more'));return;}
   if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;t.disabled=true;t.setAttribute('aria-busy','true');refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;t.disabled=false;t.setAttribute('aria-busy','false');if(masterTab==='sistema')readProviders();});} return; }
@@ -1442,12 +1440,15 @@ async function boot() {
         document.getElementById('app').innerHTML = renderNoMaster(accountEmail, master.pending);
         return;
       }
+      document.body.classList.add('admin-context');
     } catch (err) {
       showBlocked(err.message || 'No se pudo entrar.');
       return;
     }
   }
-  refresh();
+  await refresh();
+  if(masterTab==='sistema')readProviders();
+  if(masterTab==='ajustes')readHistory();
 }
 
 boot();
