@@ -26,3 +26,6 @@ Estado: **NO GO comercial, QA parcial aprobado**. Estas puertas son acumulativas
 
 ## Puerta adicional tras hotfix público (27 diciembre)
 Producción ya ejecutó booking_security_and_pro_prelaunch_gate_v1. No repetir el script Grok ni booking_security_hotfix_v1 ni pro_grok_booking_security_v1; preservar la columna y funciones de referencia ya vigentes. El guard SQL temporal businesses_no_pro_until_launch impide incluso updates directos a Pro. Solo quitarlo dentro del despliegue Pro autorizado, después de instalar/verificar sus fundamentos y guardrails comerciales; nunca retirarlo por separado. QA Pro no lleva esa restricción. Usar historial Supabase real y no db push indiscriminado. Actualizar los paquetes de Edge completos desde el candidato integrado QA tras pruebas Auth; no enviar correos reales sin destinatario autorizado.
+
+## Activación diferida de seguridad y respaldos
+Consultar [SECURITY-BACKUP-ACTIVATION.md](SECURITY-BACKUP-ACTIVATION.md). Por decisión de Guillermo del 30 dic 2026, no ejecutar hasta confirmar el primer cliente y disponer de autorización; completar las puertas antes de aceptar datos reales. El nuevo control de catálogo requiere ampliar la cobertura V2 antes de capturar. No existe botón de activación/restauración en Admin; no se programó ningún proceso ni se autorizó producción por esta preparación.

@@ -2,6 +2,7 @@
 """Stage a reviewed frozen QA export only after matching independent source inventories.
 No DB connection, no network, no production, no archive registration. Input stays private.
 """
+from catalog_coverage import verify_bundle
 import argparse
 import os
 import re
@@ -151,11 +152,12 @@ def check_capture(source, media_root, before, after):
 def main():
     os.umask(0o077)
     p=argparse.ArgumentParser(description=__doc__)
-    for arg in ("source","media-root","before","after","spool","cert"):
+    for arg in ("source","media-root","before","after","catalog-before","catalog-after","spool","cert"):
         p.add_argument("--"+arg,type=Path,required=True)
     p.add_argument("--fingerprint",required=True)
     a=p.parse_args()
     try:
+        verify_bundle(a.source,a.catalog_before,a.catalog_after,COPY_TABLES)
         _,versions=check_capture(a.source,a.media_root,a.before,a.after)
         # Stage only after all dependencies pass. No cloud writes.
         with lock(a.spool):

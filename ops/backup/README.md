@@ -23,3 +23,6 @@ Examples (placeholders are paths/config names, not credentials):
 - Source acquisition/automation, independent recovery ledger, cloud credentials, database restore and actual provider roundtrip remain pending. No production activation before verifying these, confirming costs, and passing E2E restore.
 
 References: https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore ; https://rclone.org/commands/rclone_copyto/ ; https://rclone.org/commands/rclone_cat/
+
+## Preparation update (30 December 2026)
+The live-QA wrapper now requires catalog snapshots before and after capture and checks exact coverage against COPY_TABLES; see QA-LIVE-CAPTURE.md. V2 predates newer operational tables: reconcile the catalog and row-fingerprint inventory before any live backup. Do not use raw runner stage to bypass this gate. Security/backup operations remain deferred until explicit owner authorization at the first commercial customer, **before** accepting real data. No schedule, credentials, paid services, or production support has been activated by this preparation.
