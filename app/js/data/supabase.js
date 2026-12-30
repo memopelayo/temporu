@@ -492,6 +492,8 @@ export function createSupabaseAdapter(config) {
     signOut,
     isMaster,
     masterPanelAction:(action,payload={})=>proRpc('master_panel_action',{p_action:action,p_payload:payload}),
+    masterCommercialMap:()=>proRpc('master_commercial_map'),
+    masterCommercialProspect:(id,stage,note)=>proRpc('master_commercial_prospect',{p_place_id:id,p_stage:stage,p_note:note}),
     masterWorkQueue:()=>proRpc('installer_work_queue'),
     masterOperatorOverview:()=>proRpc('installer_operator_overview'),
     async masterProviderStatus(){

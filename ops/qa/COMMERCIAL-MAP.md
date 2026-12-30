@@ -1,0 +1,9 @@
+# Mapa comercial (QA)
+Internal master panel: Negocios → Mapa comercial. Existing account and tenant interfaces are unchanged.
+
+- Database: apply `ops/qa/sql/master_commercial_map.sql` only to the intended environment. QA project first. No new business-location copies; reads the existing installer scope and business address/coordinates. Public RPC wrappers are invoker functions; private implementations check verified master membership. Prospect table is private with no client table grants. Persist only place ID, operator stage, and own note.
+- Default: Puebla, real clients only, except if operator enables test/unknown. Missing coordinates remain in cards, never invented or auto-geocoded.
+- Google activation: in the master map enter a restricted **browser** key for the QA origin (Maps JavaScript API and Places API (New), with billing and quotas configured). Key is session-only; no server key in source. Configure a proper Google map ID in place of DEMO_MAP_ID before production. No Places requests on drag, zoom or load: only explicit search. Google Nearby Search capped at 20 results, radius 5 km, one selected giro. Saved places are re-fetched individually. Native map provider attribution must remain visible.
+- Heat: only own business coordinates, grid density with fixed 1 km-ish cells. No derived heatmap from Places search results. Actual market density awaits separately configured server Places Aggregate API and review of its display/usage terms; no fabricated market counts.
+- Current scope is existing installer scope, not broader cross-master data access. Own-client duplicate suppression is heuristic (name + distance), not guaranteed.
+- Next: Google key + billing quota, live QA map/Places verification, review commercial notes retention and CRM integration, then production approval; no production migration or deploy authorized by this change.

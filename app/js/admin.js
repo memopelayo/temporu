@@ -1,4 +1,5 @@
-import {masterTabFromSearch,masterBottomNav,masterBreadcrumb,applyAdminTheme,setAdminTheme,renderAdminAppearance} from './admin-chrome.js?v=20261230themes1';
+import {commercialMapEntry,commercialMapFrame,mountCommercialMap} from './commercial-map.js?v=20261230cm1';
+import {masterTabFromSearch,masterBottomNav,masterBreadcrumb,applyAdminTheme,setAdminTheme,renderAdminAppearance} from './admin-chrome.js?v=20261230cm1';
 import {masterDashboardModel,masterKpis,masterPlanMix,masterSystemSummary,masterQueueFrame,masterBusinessMatches,masterFilterBar} from './master-dashboard.js?v=20261230f2';
 /**
  * Alta de negocio. La usa la cuenta master.
@@ -11,7 +12,7 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261230dc';
+import { createData } from './data/index.js?v=20261230cm1';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -34,7 +35,7 @@ let workQueueError = false;
 let masterTab=masterTabFromSearch(location.search), operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
 let providerStatus=null, providerBusy=false, providerError=false;
 let panelLedger=null, panelBusy=false, panelError=false;
-let masterDetailId=null;
+let masterDetailId=null, masterDetailOrigin='negocios', unmountCommercialMap=null;
 let masterFilters={query:'',plan:'all',status:'all',focus:null};
 let mode = 'home';
 let alta = null;
@@ -579,12 +580,13 @@ function renderHome() {
     if(masterTab==='ingresos')content=renderMasterIncome();
     if(masterTab==='negocios'){
       const rows=filteredMasterBusinesses();
-      content='<div class="md-section-head"><h2>Negocios</h2></div>'+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
+      content='<div class="md-section-head"><h2>Negocios</h2></div>'+commercialMapEntry()+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
     }
+    if(masterTab==='mapa')content=commercialMapFrame();
     if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<p class="md-empty">Negocio no disponible.</p>';}
     if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
     if(masterTab==='ajustes')content=renderAdminAppearance()+masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button></section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>';
-    return '<div class="scroll"><main class="master-shell">'+masterBreadcrumb(masterTab,list.find(x=>x.id===masterDetailId)?.name)+'<header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
+    return '<div class="scroll"><main class="master-shell">'+masterBreadcrumb(masterTab,list.find(x=>x.id===masterDetailId)?.name,false,masterDetailOrigin)+'<header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
   }
   const cards=renderBusinessCards(list);
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">'+mascotHtml(48,'mascot-negocios','poses/general-maletin.webp')+'<div class="copy"><div class="eyebrow">Para quien instala</div><h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div><p class="sub">Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.</p><button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>'+(cards||'<div class="empty">Todavía no hay negocios en este aparato.</div>')+'</div></div>';
@@ -592,6 +594,7 @@ function renderHome() {
 
 
 function render() {
+  if(unmountCommercialMap){unmountCommercialMap();unmountCommercialMap=null;}
   destroyMap();
   const app = document.getElementById('app');
   document.body.classList.toggle('master-dashboard',data.kind==='supabase'&&mode==='home');
@@ -616,6 +619,7 @@ function render() {
   } else {
     applyTheme(GIROS[0], null);
     app.innerHTML = renderHome();
+    if(data.kind==='supabase'&&masterTab==='mapa')unmountCommercialMap=mountCommercialMap(app.querySelector('#commercial-map'),{data,businesses:list,overview:operatorOverview?.businesses});
   }
   document.title = mode==='home'&&data.kind==='supabase'?'Temporu Admin · Panel maestro':'Temporu · Alta';
 }
@@ -878,8 +882,8 @@ function askRemove(id) {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
-  if(t.dataset.masterDetail){if(panelBusy||cuentaBusy)return;masterDetailId=t.dataset.masterDetail;masterTab='detalle';render();loadPanelLedger();return;}
-  if(t.hasAttribute('data-master-detail-back')){if(panelBusy||cuentaBusy)return;masterTab='negocios';masterDetailId=null;render();return;}
+  if(t.dataset.masterDetail){if(panelBusy||cuentaBusy)return;masterDetailOrigin=masterTab==='mapa'?'mapa':'negocios';masterDetailId=t.dataset.masterDetail;masterTab='detalle';render();loadPanelLedger();return;}
+  if(t.hasAttribute('data-master-detail-back')){if(panelBusy||cuentaBusy)return;masterTab=masterDetailOrigin;masterDetailId=null;render();return;}
   if(t.dataset.cancelMessage){if(panelBusy||!confirm('¿Cancelar el comunicado programado?'))return;panelBusy=true;t.disabled=true;data.masterPanelAction('cancel_message',{message:t.dataset.cancelMessage,...(masterTab==='detalle'?{business:masterDetailId}:{})}).then(v=>{panelLedger=v;toast('Comunicado cancelado.');}).catch(e=>toast(esc(e.message))).finally(()=>{panelBusy=false;render();});return;}
   if(t.dataset.masterRecovery){if(panelLedger?.detail?.id!==masterDetailId)return;const u=panelLedger?.detail?.users?.find(x=>x.user_id===t.dataset.masterRecovery);if(!u||panelBusy||!confirm('¿Solicitar enlace de recuperación para '+u.email+'?'))return;panelBusy=true;t.disabled=true;Promise.all([import('./password-recovery.js?v=456a9f7d32'),import('./data/config.js?v=aca6cf2e39')]).then(async([mod,config])=>{const recovery=await mod.createRecovery(config.supabaseConfig,location.origin);await recovery.request(u.email);toast('Solicitud de recuperación realizada.');}).catch(e=>toast(esc(e.message))).finally(()=>{panelBusy=false;t.disabled=false;});return;}
   if(t.dataset.masterFilterPlan){resetMasterFilters();masterFilters.plan=t.dataset.masterFilterPlan;masterTab='negocios';render();return;}
