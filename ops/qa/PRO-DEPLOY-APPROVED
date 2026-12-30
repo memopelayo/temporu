@@ -36,3 +36,5 @@ QA only: shared Admin identity, persistent navigation and hierarchical breadcrum
 QA only: personal Admin appearance selector (Borgoña default, Grafito, Verde petróleo), local browser persistence across master and incident routes; no tenant theme, database or production changes.
 
 QA only: Admin brand lockup follows the approved Pro symbol/wordmark and compact suffix treatment, without a separator; cache version format corrected. No tenant or database changes.
+
+QA only: retire bulk reset UI and remote adapter, prepare non-destructive legacy Edge endpoint for separately authorized deployment, clarify access changes, reconcile public form validation and include 33 passing targeted local checks. No database, Edge deployment, production changes or data deletion.
