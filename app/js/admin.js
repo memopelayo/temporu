@@ -10,7 +10,7 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261230f1';
+import { createData } from './data/index.js?v=20261230f3';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -32,6 +32,7 @@ let workQueue = null;
 let workQueueError = false;
 let masterTab='inicio', operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
 let providerStatus=null, providerBusy=false, providerError=false;
+let panelLedger=null, panelBusy=false, panelError=false;
 let masterFilters={query:'',plan:'all',status:'all',focus:null};
 let mode = 'home';
 let alta = null;
@@ -316,7 +317,7 @@ function renderListo() {
     + '</div></div></div>';
 }
 
-function renderMasterWork() {
+function renderMasterWork(queueOnly=false) {
   if (data.kind !== 'supabase') return '';
   const model=masterDashboardModel({queue:workQueue,overview:operatorOverview,businesses:list});
   const pending=(workQueue?.pending||[]).map((p,index)=>({p,index})).sort((a,b)=>Number(b.p.overdue)-Number(a.p.overdue));
@@ -326,7 +327,9 @@ function renderMasterWork() {
     return '<article class="md-queue-row'+(p.overdue?' overdue':'')+'"><div class="md-queue-info"><span class="md-icon">'+ic(p.overdue?'warning-circle':'clock',18)+'</span><div><strong>'+esc(p.email)+'</strong><p class="md-state-text">'+esc(state)+(p.overdue?' · Más de 48 h':'')+'</p></div></div><div class="md-queue-actions">'+(!p.has_business?'<button type="button" class="btn primary sm" data-master-resume="'+index+'">Retomar alta</button>':'')+((p.has_business||p.state==='password')?'<button type="button" class="btn outline sm" data-master-resend="'+index+'">'+action+'</button>':'')+'</div></article>';
   }).join('');
   const activity=(workQueue?.attention||[]).map(p=>'<article class="md-queue-row"><div class="md-queue-info"><span class="md-icon">'+ic('storefront',18)+'</span><div><strong>'+esc(p.name)+'</strong><p>'+(p.reason==='first_booking'?'7 días o más sin primera cita':'14 días o más sin nuevas citas')+'</p></div><button type="button" class="md-text-button" data-master-focus="'+esc(p.id)+'">Ver '+ic('caret-right',14)+'</button></div></article>').join('');
-  return masterKpis(model)+'<div class="md-layout">'+masterQueueFrame(model,accounts,activity,workQueue?'':workQueueError?'No se pudo consultar el seguimiento. Pulsa actualizar.':'Consultando seguimiento…')+'<aside class="md-secondary">'+masterPlanMix(model)+masterSystemSummary(model)+'</aside></div>';
+  const queueHtml=masterQueueFrame(model,accounts,activity,workQueue?'':workQueueError?'No se pudo consultar el seguimiento. Pulsa actualizar.':'Consultando seguimiento…');
+  if(queueOnly)return queueHtml;
+  return masterKpis(model)+'<div class="md-layout">'+queueHtml+'<aside class="md-secondary">'+masterPlanMix(model)+masterSystemSummary(model)+'</aside></div>';
 }
 
 async function resumeMasterAccount(index, resend=false) {
@@ -379,9 +382,49 @@ async function changeTest(id,action){
 }
 const auditLabels={business_created:'Alta de negocio',plan_changed:'Plan o estado actualizado',access_changed:'Acceso o permisos',commercial_action:'Gestión comercial Pro',test_marked:'Marcado como prueba',test_unmarked:'Clasificación retirada',test_deleted:'Prueba eliminada'};
 function masterNav(){
-  const tabs=[['inicio','Inicio'],['negocios','Negocios'],['sistema','Sistema'],['ajustes','Ajustes']];
-  return '<nav aria-label="Panel maestro" class="md-nav">'+tabs.map(([id,label])=>'<button type="button" data-master-tab="'+id+'" aria-current="'+(masterTab===id?'page':'false')+'">'+label+'</button>').join('')+'</nav>';
+ const tabs=[['inicio','Inicio','chart-bar'],['negocios','Negocios','storefront'],['ingresos','Ingresos','coins'],['mensajes','Mensajes','chat-circle-text'],['ajustes','Ajustes','sliders-horizontal']];
+ return '<nav aria-label="Panel maestro" class="md-nav">'+tabs.map(([id,label,icon])=>'<button type="button" data-master-tab="'+id+'" aria-current="'+(masterTab===id?'page':'false')+'">'+ic(icon,23)+'<span>'+label+'</span></button>').join('')+'</nav>';
 }
+const masterMoney=n=>Number(n).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
+const todayMX=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Mexico_City'}).format(new Date());
+const masterDate=v=>v?new Date(v.length===10?v+'T12:00:00':v).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City'}):'Sin fecha';
+function masterBusinessOptions(){
+ return '<option value="">Seleccionar negocio</option>'+list.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
+}
+function ledgerStatus(){
+ return panelLedger?'':'<p class="md-empty" role="status">'+(panelError?'No se pudo consultar.':'Cargando…')+'</p><button type="button" class="btn outline" data-panel-reload>Actualizar</button>';
+}
+function renderMasterMessages(){
+ const history=panelLedger?.messages||[];
+ return '<section class="md-card md-form-card"><h2>Nuevo comunicado</h2><p class="helper">Aparecerá en la campanita de los negocios seleccionados. No se enviará correo ni WhatsApp.</p><form data-panel-form="send"><label>Destinatarios<select name="audience" required><option value="all">Todos los negocios</option><option value="solo">Solo</option><option value="barberia">Team</option><option value="pro">Pro</option><option value="business">Un negocio específico</option></select></label><label data-message-business hidden>Negocio<select name="business">'+masterBusinessOptions()+'</select></label><label>Importancia<select name="priority"><option value="normal">Normal</option><option value="high">Importante</option></select></label><label>Título<input name="title" required maxlength="100"></label><label>Mensaje<textarea name="body" required maxlength="1000" rows="5"></textarea></label><button type="submit" class="btn primary" '+(panelBusy||!panelLedger?'disabled':'')+'>'+ic('paper-plane-right',18)+'Enviar comunicado</button></form></section><section class="md-card md-form-card"><h2>Comunicados enviados</h2>'+ledgerStatus()+(panelLedger?(history.length?history.map(m=>'<article class="md-history-row"><strong>'+esc(m.title)+'</strong><p class="helper">'+esc(m.body)+'</p><div class="meta">'+esc(masterDate(m.created_at))+' · '+esc(m.recipient_count)+' registros destinatarios · '+(m.priority==='high'?'Importante':'Normal')+'</div></article>').join(''):'<p class="md-empty">Aún no has enviado comunicados.</p>'):'')+'</section>';
+}
+function renderMasterIncome(){
+ const payments=panelLedger?.payments||[];
+ const renew=list.filter(b=>b.planExpiresAt && b.planExpiresAt<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)).sort((a,b)=>a.planExpiresAt.localeCompare(b.planExpiresAt));
+ return '<section class="md-card md-form-card"><div class="md-kpi hero"><span>Pagos registrados este año</span><strong>'+ (panelLedger?masterMoney(panelLedger.year_total):'—')+'</strong><span>Registro manual · MXN</span></div>'+ledgerStatus()+'<h2>Registrar pago</h2><form data-panel-form="payment"><label>Negocio<select name="business" required>'+masterBusinessOptions()+'</select></label><label>Importe (MXN)<input type="number" name="amount" min="0.01" max="999999999.99" step="0.01" required></label><label>Fecha de pago<input type="date" name="date" max="'+todayMX()+'" value="'+todayMX()+'" required></label><label>Referencia o nota<input name="reference" maxlength="150"></label><p class="helper">Solo registra un pago recibido. No hace cobros ni modifica el plan o vencimiento.</p><button class="btn primary" type="submit" '+(panelBusy||!panelLedger?'disabled':'')+'>Registrar pago</button></form></section><section class="md-card md-form-card"><h2>Renovaciones próximas o vencidas</h2>'+(renew.length?renew.map(b=>'<button class="md-history-row md-renew-row" data-master-focus="'+esc(b.id)+'"><strong>'+esc(b.name)+'</strong><span>'+esc(masterDate(b.planExpiresAt))+'</span></button>').join(''):'<p class="md-empty">No hay vencimientos registrados en los próximos 30 días.</p>')+'</section><section class="md-card md-form-card"><h2>Últimos pagos registrados</h2>'+(panelLedger?(payments.length?payments.map(p=>'<article class="md-history-row"><strong>'+esc(p.business_name)+' · '+masterMoney(p.amount)+'</strong><div class="meta">'+esc(masterDate(p.paid_on))+'</div><p class="helper">'+esc(p.reference)+'</p></article>').join(''):'<p class="md-empty">Sin pagos registrados.</p>'):ledgerStatus())+'</section>';
+}
+async function loadPanelLedger(){
+ if(panelBusy)return;panelBusy=true;panelError=false;
+ try{panelLedger=await data.masterPanelAction('list');}
+ catch(e){panelError=true;panelLedger=null;}
+ finally{panelBusy=false;if(mode==='home'&&['ingresos','mensajes'].includes(masterTab))render();}
+}
+async function submitPanelForm(form){
+ if(panelBusy)return;
+ const action=form.dataset.panelForm;
+ const payload=Object.fromEntries(new FormData(form));
+ payload.id=form.dataset.requestId||crypto.randomUUID();form.dataset.requestId=payload.id;
+ if(action==='send'&&(!payload.title.trim()||!payload.body.trim()||(payload.audience==='business'&&!payload.business))){toast('Completa el comunicado.');return;}
+ const audience=form.elements.audience?.selectedOptions[0]?.textContent;
+ if(!confirm(action==='send'?'¿Enviar comunicado a '+(payload.audience==='business'?form.elements.business.selectedOptions[0].textContent:audience)+'?':'¿Registrar '+masterMoney(payload.amount)+' como pago recibido?'))return;
+ panelBusy=true;const btn=form.querySelector('[type="submit"]');btn.disabled=true;
+ try{panelLedger=await data.masterPanelAction(action,payload);toast(action==='send'?'Comunicado registrado.':'Pago registrado.');render();}
+ catch(e){toast(esc(e.message||'No se pudo registrar.'));btn.disabled=false;}
+ finally{panelBusy=false;if(document.contains(btn))btn.disabled=false;else{const current=document.querySelector('[data-panel-form] [type="submit"]');if(current)current.disabled=false;}}
+}
+document.getElementById('app').addEventListener('input',e=>{const f=e.target.closest('[data-panel-form]');if(f&&!panelBusy)delete f.dataset.requestId;});
+document.getElementById('app').addEventListener('submit',e=>{const f=e.target.closest('[data-panel-form]');if(f){e.preventDefault();submitPanelForm(f);}});
+document.getElementById('app').addEventListener('change',e=>{const f=e.target.closest('[data-panel-form="send"]');if(f&&e.target.name==='audience'){const one=e.target.value==='business';f.querySelector('[data-message-business]').hidden=!one;f.elements.business.required=one;}});
 function renderSystem(){
   const s=operatorOverview?.system;
   if(!s)return '<h2>Sistema</h2><p class="note" role="status">No se pudo consultar el estado de la infraestructura.</p><button class="btn outline" data-refresh-master>Actualizar</button>';
@@ -457,14 +500,16 @@ function renderHome() {
   if(data.kind==='supabase'){
     const btn='<button type="button" class="btn primary sm" data-new data-testid="new-business">'+ic('plus',17)+'Nueva alta</button>';
     let content='';
-    if(masterTab==='inicio')content=renderMasterWork();
+    if(masterTab==='inicio'||masterTab==='alertas')content=renderMasterWork(masterTab==='alertas');
+    if(masterTab==='mensajes')content=renderMasterMessages();
+    if(masterTab==='ingresos')content=renderMasterIncome();
     if(masterTab==='negocios'){
       const rows=filteredMasterBusinesses();
       content='<div class="md-section-head"><h2>Negocios</h2></div>'+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
     }
     if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
-    if(masterTab==='ajustes')content='<section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>'+renderResetPruebas();
-    return '<div class="scroll"><main class="master-shell"><header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+masterNav()+content+'</main></div>';
+    if(masterTab==='ajustes')content='<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button></section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>'+renderResetPruebas();
+    return '<div class="scroll"><main class="master-shell"><header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
   }
   const cards=renderBusinessCards(list);
   return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">'+mascotHtml(48,'mascot-negocios','poses/general-maletin.webp')+'<div class="copy"><div class="eyebrow">Para quien instala</div><h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div><p class="sub">Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.</p><button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>'+(cards||'<div class="empty">Todavía no hay negocios en este aparato.</div>')+'</div></div>';
@@ -776,10 +821,11 @@ document.getElementById('app').addEventListener('click', (e) => {
   if(t.dataset.masterFilterPlan){resetMasterFilters();masterFilters.plan=t.dataset.masterFilterPlan;masterTab='negocios';render();return;}
   if(t.dataset.masterFocus){resetMasterFilters();const b=list.find(x=>x.id===t.dataset.masterFocus);if(!b)return;masterFilters.focus=b.id;masterFilters.query=b.name;masterTab='negocios';render();return;}
   if(t.hasAttribute('data-master-clear-filters')){resetMasterFilters();render();return;}
-  if(t.dataset.masterTab){if(cuentaBusy)return;if(t.dataset.masterTab==='negocios'&&masterTab!=='negocios')resetMasterFilters();masterTab=t.dataset.masterTab;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();return;}
+  if(t.hasAttribute('data-panel-reload')){loadPanelLedger();return;}
+  if(t.dataset.masterTab){if(cuentaBusy||panelBusy)return;if(t.dataset.masterTab==='negocios'&&masterTab!=='negocios')resetMasterFilters();masterTab=t.dataset.masterTab;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();if(['ingresos','mensajes'].includes(masterTab))loadPanelLedger();return;}
   if(t.dataset.testAction){changeTest(t.dataset.testId,t.dataset.testAction);return;}
   if(t.hasAttribute('data-history-reload')||t.hasAttribute('data-history-more')){readHistory(t.hasAttribute('data-history-more'));return;}
-  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;t.disabled=true;t.setAttribute('aria-busy','true');refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;t.disabled=false;t.setAttribute('aria-busy','false');if(masterTab==='sistema')readProviders();});} return; }
+  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;t.disabled=true;t.setAttribute('aria-busy','true');refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;t.disabled=false;t.setAttribute('aria-busy','false');if(masterTab==='sistema')readProviders();if(['ingresos','mensajes'].includes(masterTab))loadPanelLedger();});} return; }
   if (t.hasAttribute('data-master-resume')) { resumeMasterAccount(Number(t.dataset.masterResume)); return; }
   if (t.hasAttribute('data-master-resend')) { resumeMasterAccount(Number(t.dataset.masterResend),true); return; }
   if (t.dataset.reveal) {

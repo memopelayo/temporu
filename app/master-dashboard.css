@@ -104,3 +104,16 @@ body.narrow.master-dashboard .app{max-width:1240px;margin:0 auto;border:0;border
 .master-dashboard .brandbar{padding-left:max(24px,calc((100vw - 1180px)/2 + 28px))}
 }
 @media(max-width:400px){.master-shell{padding:18px 13px 30px}.md-header{gap:8px}.md-header-actions .btn{padding:9px;font-size:12px}.md-header-actions{gap:5px}.md-card{padding:14px}.md-kpi{padding:12px}.md-queue-actions{padding-left:0}}
+
+/* Master navigation mirrors the product's mobile navigation. */
+.master-dashboard .master-shell{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.master-dashboard .md-nav{position:fixed;z-index:20;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,1180px);grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border:0;border-top:1px solid var(--md-line);border-radius:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px));margin:0;box-shadow:0 -3px 20px #1937260b}
+.master-dashboard .md-nav button{height:57px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;font-size:11px;font-weight:650;color:#6a756e}
+.master-dashboard .md-nav button[aria-current=page]{background:#eaf0e8;color:#254b39;box-shadow:none}
+.md-bell{position:relative}.md-bell-dot{position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:#da805e;border:1px solid white}
+.md-form-card{margin-bottom:14px}.md-form-card h2{font-size:20px;font-weight:750;letter-spacing:-.035em;margin-bottom:12px}
+.md-form-card form{display:grid;gap:13px;margin-top:14px}.md-form-card label{display:grid;gap:6px;font-size:13px;font-weight:650;color:var(--md-muted)}
+.md-form-card [hidden]{display:none!important}.md-form-card :is(input,select,textarea){border:1px solid var(--md-line);border-radius:12px;background:#fff;color:var(--md-ink);padding:12px;width:100%;font:inherit;font-size:16px;font-weight:400}
+.md-form-card textarea{resize:vertical;min-height:100px}.md-form-card .md-history-row{border:1px solid var(--md-line);border-radius:12px;margin:9px 0;padding:12px;overflow-wrap:anywhere}.md-renew-row{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left}
+.md-form-card .md-kpi{margin-bottom:18px}.md-form-card .md-kpi strong{font-size:clamp(26px,6vw,36px);overflow-wrap:anywhere}
+@media(max-width:520px){.md-header{flex-wrap:wrap}.md-header-main{flex:1}.md-header-actions{flex-shrink:0}.md-header h1{font-size:27px}.md-header-actions .btn{font-size:11px;padding:8px}.md-refresh{width:38px;height:38px}.md-nav button span{white-space:nowrap}}

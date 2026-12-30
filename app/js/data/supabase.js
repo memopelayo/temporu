@@ -506,6 +506,7 @@ export function createSupabaseAdapter(config) {
     signUp,
     signOut,
     isMaster,
+    masterPanelAction:(action,payload={})=>proRpc('master_panel_action',{p_action:action,p_payload:payload}),
     masterWorkQueue:()=>proRpc('installer_work_queue'),
     masterOperatorOverview:()=>proRpc('installer_operator_overview'),
     async masterProviderStatus(){
@@ -570,5 +571,6 @@ function parseLogo(dataUrl) {
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   return { bytes, type, ext };
 }
+
 
 
