@@ -3,7 +3,7 @@ import {createRouter} from './index.mjs';
 import {fallbackBookingPath} from '../../../app/js/booking-routes.js';
 
 const QA_HOSTS=new Set(['temporu-booking-router-test.memopelayo.workers.dev','temporu-pro-test.memopelayo.workers.dev']);
-const dirs=new Set(['/app','/alta','/demo-barberia','/demo-salon','/demo-unas','/precios','/preguntas','/privacidad','/que-incluye','/app/admin','/terminos']);
+const dirs=new Set(['/app','/alta','/demo-barberia','/demo-salon','/demo-unas','/precios','/preguntas','/privacidad','/que-incluye','/app/admin','/terminos','/contacto']);
 const redirect=location=>new Response(null,{status:302,headers:{location,'cache-control':'private, no-store','x-robots-tag':'noindex, nofollow'}});
 export function createQaEntry(HOST){
  if(!QA_HOSTS.has(HOST))throw Error('Invalid QA host');

@@ -1,0 +1,45 @@
+/* Temporu · documentos y contacto. Complemento de la identidad original. */
+.info-main{width:min(1120px,100%);margin:0 auto;padding:clamp(24px,5vw,64px) var(--gutter) clamp(48px,7vw,92px);display:block;flex:1}
+.info-main a{text-underline-offset:3px}
+.crumbs{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin-bottom:28px}
+.crumbs a:hover{text-decoration:underline}
+.info-hero{max-width:760px;margin-bottom:34px}
+.info-hero h1{font-size:clamp(36px,5.5vw,58px);line-height:1.1;font-weight:500;letter-spacing:-.045em}
+.info-hero .lede{font-size:clamp(16px,2vw,19px);color:var(--text-secondary);line-height:1.65;margin-top:14px;max-width:650px}
+.version{font-size:13px;color:var(--text-secondary);margin-top:12px}
+.document-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.contents{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px}
+.contents h2{font-size:16px;font-weight:600;margin-bottom:12px;color:var(--forest)}
+.contents ol{list-style:none;display:grid;gap:6px}
+.contents a{display:block;padding:6px 0;font-size:13px;line-height:1.45;color:var(--forest);overflow-wrap:anywhere}
+.contents a:hover{text-decoration:underline}
+.doc{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,4vw,44px);min-width:0}
+.doc section{scroll-margin-top:20px;padding:24px 0;border-bottom:1px solid var(--line)}
+.doc section:first-of-type{padding-top:0}
+.doc section:last-of-type{border-bottom:0;padding-bottom:0}
+.doc h2{font-weight:600;font-size:clamp(19px,2.5vw,23px);letter-spacing:-.025em;line-height:1.35;color:var(--forest);margin-bottom:12px}
+.doc h3{font-size:16px;line-height:1.5;font-weight:600;margin:18px 0 8px}
+.doc p,.doc li{font-size:15px;line-height:1.75;color:var(--ink);overflow-wrap:anywhere}
+.doc p+p,.doc ul+p{margin-top:12px}
+.doc ul{padding-left:21px;margin:8px 0 12px}
+.doc li+li{margin-top:6px}
+.doc a{color:var(--forest);text-decoration:underline;text-decoration-color:var(--coral)}
+.note{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:13px;line-height:1.6;margin-bottom:24px;color:var(--ink)}
+.contact-hero{display:grid;gap:20px;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:clamp(22px,4vw,42px);align-items:center}
+.contact-hero h1{font-size:clamp(36px,5vw,52px)}
+.contact-hero p{line-height:1.65;color:var(--text-secondary);margin-top:14px;max-width:500px}
+.contact-hero img{max-height:220px;width:auto;margin:0 auto;object-fit:contain}
+.contact-grid{display:grid;gap:14px;margin-top:20px}
+.contact-card{border:1px solid var(--line);border-radius:22px;background:var(--card);padding:24px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
+.contact-card .topic{font-size:13px;color:var(--text-secondary)}
+.contact-card h2{font-size:24px;color:var(--forest);font-weight:500;letter-spacing:-.025em}
+.contact-card p{font-size:15px;line-height:1.6;color:var(--text-secondary);overflow-wrap:anywhere}
+.contact-card .action{display:inline-flex;align-items:center;justify-content:center;gap:14px;padding:12px 19px;min-height:44px;border:1px solid var(--forest);background:var(--forest);color:white;border-radius:999px;margin-top:auto;font-size:14px;font-weight:600}
+.contact-card .action.secondary{color:var(--forest);background:transparent}
+.contact-card .action:hover{opacity:.86}
+.contact-extras{margin-top:20px;padding:22px 24px;border:1px solid var(--line);border-radius:22px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.contact-extras h2{font-size:18px;color:var(--forest);font-weight:600}
+.contact-extras a{font-size:14px;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:760px){.contact-hero{grid-template-columns:minmax(0,1fr) minmax(180px,250px)}.contact-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:980px){.document-layout{grid-template-columns:240px minmax(0,1fr);gap:24px}.contents{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto}}
+@media print{.site-header,.site-footer,.crumbs,.contents,.note{display:none!important}.info-main{margin:0;padding:0;width:100%}.document-layout{display:block}.doc{border:0;padding:0}.doc section{break-inside:auto}.doc h2{break-after:avoid}}
