@@ -9,7 +9,7 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261231leads';
+import { createData } from './data/index.js?v=20261231resetoff';
 import {masterLeadsFrame,mountMasterLeads} from './master-leads.js?v=20261231leads';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
@@ -38,9 +38,6 @@ let cuentaBusy = false;
 let waitToken = 0;
 let waitTimer = null;
 let waitClock = null;
-let resetConfirm = '';
-let resetBusy = false;
-let resetSummaryText = '';
 
 function ownerUrl(slug) {
   return ownerAgendaUrl(slug);
@@ -347,27 +344,9 @@ function renderHome() {
     + '<div class="btn-row"><button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>'
     + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
     + '</div>'
-    + renderResetPruebas()
     + '</div></div>';
 }
 
-function renderResetPruebas() {
-  if (data.kind !== 'supabase') return '';
-  const ready = resetConfirm === 'BORRAR' && !resetBusy;
-  return '<section class="reset-pruebas" data-testid="reset-pruebas">'
-    + '<div class="reset-pruebas-head">' + ic('trash', 18) + '<h2>Herramienta temporal de pruebas</h2></div>'
-    + '<p class="note">' + ic('info', 16) + '<span>Solo para pruebas. Se quitará antes de salir a producción comercial.</span></p>'
-    + '<p class="sub">Borra todos los negocios y las cuentas de prueba. Tu cuenta master no se toca.</p>'
-    + '<div class="f"><label for="reset-confirm">Escribe BORRAR para confirmar</label>'
-    + '<div class="inp"><input id="reset-confirm" data-testid="reset-confirm" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(resetConfirm) + '"'
-    + (resetBusy ? ' readonly' : '') + '></div></div>'
-    + '<button type="button" class="btn danger" data-reset-pruebas data-testid="reset-pruebas-go"'
-    + (ready ? '' : ' disabled') + '>'
-    + (resetBusy ? 'Borrando negocios y cuentas…' : 'Borrar todos los negocios y cuentas de prueba')
-    + '</button>'
-    + (resetSummaryText ? '<p class="reset-pruebas-result" data-testid="reset-pruebas-result">' + esc(resetSummaryText) + '</p>' : '')
-    + '</section>';
-}
 
 function render() {
   destroyMap();
@@ -768,19 +747,9 @@ document.getElementById('app').addEventListener('click', (e) => {
   }
   if (t.dataset.consulta) { setConsulta(t.dataset.consulta); return; }
   if (t.dataset.remove) { askRemove(t.dataset.remove); return; }
-  if (t.hasAttribute('data-reset-pruebas')) { resetPruebas(); return; }
 });
 
 document.getElementById('app').addEventListener('input', (e) => {
-  if (e.target.id === 'reset-confirm') {
-    resetConfirm = e.target.value;
-    const btn = document.querySelector('[data-reset-pruebas]');
-    if (btn) {
-      if (resetConfirm === 'BORRAR' && !resetBusy) btn.removeAttribute('disabled');
-      else btn.setAttribute('disabled', 'disabled');
-    }
-    return;
-  }
   if (!alta) return;
   if (e.target.id === 'biz-name' && !alta.slugTouched) {
     const slug = document.getElementById('biz-slug');
@@ -1120,43 +1089,6 @@ async function resendLink() {
     showErr(err.message || 'No se pudo volver a mandar el correo.');
   } finally {
     cuentaBusy = false;
-  }
-}
-
-function resetSummaryMessage(deletedBusinesses, deletedUsers) {
-  const biz = deletedBusinesses === 1 ? '1 negocio' : deletedBusinesses + ' negocios';
-  const accounts = deletedUsers === 1 ? '1 cuenta de prueba' : deletedUsers + ' cuentas de prueba';
-  return 'Se borraron ' + biz + ' y ' + accounts + '. Tu cuenta master sigue intacta.';
-}
-
-async function resetPruebas() {
-  if (resetBusy || data.kind !== 'supabase') return;
-  const input = document.getElementById('reset-confirm');
-  const typed = input ? input.value : resetConfirm;
-  if (typed !== 'BORRAR') {
-    showErr('Escribe BORRAR para confirmar.');
-    return;
-  }
-  resetBusy = true;
-  resetSummaryText = '';
-  render();
-  try {
-    const res = await data.resetMasterPruebas('BORRAR');
-    if (!res || !res.ok) {
-      resetBusy = false;
-      render();
-      showErr((res && res.message) || 'No se pudieron borrar los negocios de prueba.');
-      return;
-    }
-    resetConfirm = '';
-    resetBusy = false;
-    resetSummaryText = resetSummaryMessage(res.deletedBusinesses || 0, res.deletedUsers || 0);
-    await refresh();
-    toast(resetSummaryText);
-  } catch (err) {
-    resetBusy = false;
-    render();
-    showErr(err.message || 'No se pudieron borrar los negocios de prueba.');
   }
 }
 
