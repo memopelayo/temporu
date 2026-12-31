@@ -5,15 +5,15 @@ import {
 } from './availability.js?v=1e4c457e45';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261231paridad1';
+import { createData } from './data/index.js?v=20261231paridad2';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261231paridad1';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261231paridad2';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
 import { mountOwnerTeam } from './team/owner-panel.js?v=a29af2e344';
-import {mountBusinessMedia} from './team/business-media.js?v=20261231paridad1';
+import {mountBusinessMedia} from './team/business-media.js?v=20261231paridad2';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
 import { mascotHtml } from './brand.js?v=2357325906';
@@ -30,8 +30,8 @@ import {
 } from './util.js?v=4eeeb7f0e3';
 import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
-import {appointmentTimeAttributes,refreshElapsedCards} from './agenda-time.js?v=20261231paridad1';
-import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=20261231paridad1';
+import {appointmentTimeAttributes,refreshElapsedCards} from './agenda-time.js?v=20261231paridad2';
+import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=20261231paridad2';
 
 import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=9e277f21ed';
 // The notification feed excludes activity by the signed-in actor on the server.
