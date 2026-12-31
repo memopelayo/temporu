@@ -1,0 +1,123 @@
+/* ==========================================================================
+   Temporu Herramientas · tokens.css
+   Variables compartidas. Identidad vía body.neg / body.sal
+   Importar PRIMERO.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../assets/fonts/PlusJakartaSans-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../assets/fonts/PlusJakartaSans-Italic-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  /* Superficies neutras */
+  --bg: #F9F9F7;
+  --card: #FFFFFF;
+  --muted: #6C706D;
+
+  /* Tipografía */
+  --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --track-tight: -0.032em;
+  --track-ui: -0.012em;
+  --fs-eyebrow: 12px;
+  --fs-body: 15px;
+  --fs-lead: clamp(15.5px, 1.25vw, 18px);
+  --fs-h1: clamp(32px, 4.1vw, 54px);
+  --fs-h2: clamp(24px, 2.8vw, 38px);
+  --fs-h3: clamp(18px, 1.5vw, 22px);
+
+  /* Espaciado y layout */
+  --gutter: clamp(18px, 4.2vw, 64px);
+  --maxw: 1312px;
+  --space-xs: 8px;
+  --space-sm: 14px;
+  --space-md: 24px;
+  --space-lg: 40px;
+  --space-xl: 72px;
+
+  /* Radios */
+  --r-lg: 28px;
+  --r-md: 20px;
+  --r-sm: 14px;
+  --r-pill: 999px;
+
+  /* Movimiento */
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-fast: 180ms;
+  --dur-med: 380ms;
+  --dur-slow: 650ms;
+
+  /* Elevación (muy sutil; preferir hairlines) */
+  --shadow-soft: 0 10px 28px rgba(22, 42, 34, 0.06);
+
+  /* Z-index */
+  --z-header: 30;
+  --z-mrb: 40;
+  --z-toast: 50;
+
+  /* Breakpoints (documentación; usar en media queries) */
+  --bp-xs: 360px;
+  --bp-sm: 390px;
+  --bp-md: 768px;
+  --bp-lg: 960px;
+  --bp-xl: 1100px;
+  --bp-xxl: 1440px;
+
+  /* Alerta (utilidad negativa / error) */
+  --danger-bg: #8C3424;
+  --danger-soft: #FDF1EE;
+  --danger-text: #8C3424;
+  --success-bg: #1B4332;
+  --success-soft: #E9F0EC;
+  --success-text: #1B4332;
+
+  /* Altura de barra móvil (actualizada por JS) */
+  --mrb-h: 72px;
+}
+
+body.neg {
+  --surface: #F4EFE6;
+  --surface-2: #EBE3D5;
+  --line: #E5E1D9;
+  --line-strong: #D6CEBF;
+  --p: #1B4332;
+  --p-hover: #143426;
+  --p-tint: #E9F0EC;
+  --ink: #162A22;
+  --sec: #525754;
+  --acc: #E07A5F;
+  --acc-text: #A84A32;
+  --brass: #C89F52;
+  --soft: #F7F4EE;
+  --success-bg: #1B4332;
+  --success-soft: #E9F0EC;
+  --success-text: #1B4332;
+}
+
+body.sal {
+  --surface: #EAF1F6;
+  --surface-2: #DCE7F0;
+  --line: #D6E1EA;
+  --line-strong: #B8CDDD;
+  --p: #1F4E6E;
+  --p-hover: #183E58;
+  --p-tint: #E6EFF6;
+  --ink: #14293A;
+  --sec: #4E5C67;
+  --acc: #5B8DB8;
+  --acc-text: #27587E;
+  --brass: #C89F52;
+  --soft: #F2F7FA;
+  --success-bg: #1F4E6E;
+  --success-soft: #E6EFF6;
+  --success-text: #1F4E6E;
+}
