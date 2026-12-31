@@ -7,7 +7,7 @@ import { resolve, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.woff2':'font/woff2','.png':'image/png'};
+const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.webp':'image/webp','.woff2':'font/woff2','.png':'image/png'};
 const server=createServer(async(req,res)=>{
  try{
   const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
@@ -22,8 +22,12 @@ try{
  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true});
  const p=await browser.newPage({viewport:{width:390,height:844}});
  await p.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',m=>{if(m.type()==='error'&&/module script|MIME type/i.test(m.text()))errors.push(m.text());});
  await p.goto(base+'/alta/index.html?vista=equipo');
- await p.getByText('¿Quién administrará tu negocio?',{exact:true}).waitFor();
+ try{await p.getByText('¿Quién administrará tu negocio?',{exact:true}).waitFor();}
+ catch(e){throw new Error('Onboarding preview did not load: '+(errors.join(' | ')||'no module errors captured'),{cause:e});}
  await p.getByRole('button',{name:/Otra persona me ayuda/}).click();
  await p.locator('#team-admin-name').fill('Encargada');
  await p.locator('#team-admin-email').fill('admin@example.invalid');

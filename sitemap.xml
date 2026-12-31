@@ -2,22 +2,34 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://temporu.com/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://temporu.com/precios/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://temporu.com/que-incluye/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://temporu.com/preguntas/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://temporu.com/privacidad/</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-30</lastmod>
+  </url>
+  <url>
+    <loc>https://temporu.com/negocios/</loc>
+    <lastmod>2026-12-30</lastmod>
+  </url>
+  <url>
+    <loc>https://temporu.com/contacto/</loc>
+    <lastmod>2026-12-30</lastmod>
+  </url>
+  <url>
+    <loc>https://temporu.com/terminos/</loc>
+    <lastmod>2026-12-30</lastmod>
   </url>
 </urlset>

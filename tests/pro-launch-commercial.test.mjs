@@ -9,7 +9,7 @@ test('commercial candidate describes verified Pro entitlements and launch offer'
  assert.match(p,/Dueño, gerente general y administradores locales/);
  assert.match(p,/Precio de lanzamiento/);assert.match(p,/\$7,900/);assert.match(p,/\$8,900/);assert.match(p,/\$2,500/);assert.match(p,/\$3,000/);assert.match(p,/data-pick-pro/);
  assert.match(p,/\$3,500/);assert.match(p,/\$4,500/);
- for(const path of ['precios/index.html','index.html','preguntas/index.html','que-incluye/index.html'])assert.doesNotMatch(read(path),/sin límite|\$5,500/i);
+ for(const path of ['precios/index.html','index.html','negocios/index.html','preguntas/index.html','que-incluye/index.html'])assert.doesNotMatch(read(path),/sin límite|\$5,500/i);
  assert.equal(getPlan('pro').maxStaff,12);
  assert.match(planPriceLine('pro'),/\$8,900.*\$7,900/);
  assert.equal(getPlan('pro').extraLocationPriceLabel,'$3,000');
@@ -32,7 +32,7 @@ test('public branch selection supports known valid branch navigation and a retry
  assert.match(s,/else if\(locations.length===1\) \{ slug=locations\[0\]\.slug; \}/);
 });
 test('professional roles do not promise individual accounts or professional login',()=>{
- const home=read('index.html'),prices=read('precios/index.html'),features=read('que-incluye/index.html'),faq=read('preguntas/index.html');
+ const home=read('negocios/index.html'),prices=read('precios/index.html'),features=read('que-incluye/index.html'),faq=read('preguntas/index.html');
  assert.doesNotMatch(home,/Consulta su propia agenda/);
  assert.match(home,/Atiende las citas que se le asignan/);
  assert.match(prices,/los profesionales no necesitan una cuenta individual/);
