@@ -26,3 +26,5 @@
 
 #lead-challenge:not([hidden]){min-width:0;max-width:100%;display:flex;justify-content:flex-start;margin-top:12px}
 .conversion-feedback[data-state="error"]{color:#903c2d}
+
+#lead-challenge:not([hidden]){width:100%;margin:12px 0;min-width:0} .conversion-form-panel .conversion-feedback+.btn{margin-top:10px} .conversion-form-panel [hidden]{display:none!important}
