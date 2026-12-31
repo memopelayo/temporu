@@ -1,0 +1,13 @@
+/* Shared commercial division wordmark; preserves the original logo artwork. */
+.division-lockup{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;vertical-align:middle;flex:none;text-decoration:none}
+.division-lockup .logo{display:block;flex:none;object-fit:contain}
+.division-label{color:var(--forest,#1B4332);font-size:19px;letter-spacing:0;font-weight:400;line-height:1.1;transform:translateY(1px)}
+.foot .division-label{font-size:16px}
+@media(max-width:900px){.nav .division-lockup{gap:6px}.nav .division-lockup .logo{height:28px;max-width:112px}.nav .division-label{font-size:15px;letter-spacing:0}}
+@media(max-width:480px){.nav .division-lockup .logo{height:24px;max-width:96px}.nav .division-label{font-size:13px;letter-spacing:0}.nav .menu-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.nav .menu-btn{padding:0 12px}.nav .nav-end{gap:7px}}
+@media(max-width:359px){.nav .division-lockup .logo{height:21px;max-width:85px}.nav .division-label{font-size:12px}.nav .nav-end .btn{padding:8px 9px;font-size:13px}.nav .menu-btn{padding:0 9px}.nav{gap:6px}}
+
+/* Salud's descriptor follows the approved cream/espresso logo and blue typography. */
+.salud-brand.division-lockup{gap:10px}
+.salud-brand .division-label{color:#5B8DB8;font-size:19px;font-weight:400;letter-spacing:0;transform:translateY(-3px)}
+@media(min-width:900px){.salud-brand .division-label{font-size:23px;transform:translateY(-4px)}.salud-brand.division-lockup{gap:12px}}
