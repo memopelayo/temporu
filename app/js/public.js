@@ -205,7 +205,7 @@ function renderHorario() {
       + roleAvatar(p.id==='any'?'generic':'professional',giro.id,40) + '<div class="n">' + esc(p.name) + '</div><div class="r">' + esc(p.role || '') + '</div></button>';
   }).join('');
   const days = [];
-  for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
+  for (let i = 0; i < 14; i++) days.push(addDays(todayISO(), i));
   const dayBtns = days.map((ds) => {
     const closed = daySchedule(state.business, ds).closed;
     const on = book.date === ds;
@@ -478,7 +478,7 @@ function renderChange() {
   const appt = found.appt;
   const dur = appt.durationMin;
   const days = [];
-  for (let i = 0; i < 7; i++) days.push(addDays(todayISO(), i));
+  for (let i = 0; i < 14; i++) days.push(addDays(todayISO(), i));
   const dayBtns = days.map((ds) => '<button type="button" class="day' + (book.date === ds ? ' on' : '') + '" data-date="' + ds + '" data-testid="pick-date"><span class="w">' + DOW_S[dow(ds)] + '</span><span class="n">' + ds.slice(8) + '</span></button>').join('');
   const slots = freeSlots(state, appt.staffId, book.date, dur, appt.id);
   const end = book.start ? addMinutes(book.start, dur) : '';
