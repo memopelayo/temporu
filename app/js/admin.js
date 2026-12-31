@@ -9,7 +9,8 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=e87d9c5048';
+import { createData } from './data/index.js?v=20261231leads';
+import {masterLeadsFrame,mountMasterLeads} from './master-leads.js?v=20261231leads';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -308,6 +309,11 @@ function renderListo() {
     + '</div></div></div>';
 }
 
+function renderLeadOnly(scopes,master){
+  const app=document.getElementById('app');
+  app.innerHTML='<div class="scroll"><main class="pad ml-live"><div class="ml-top">'+(master?'<a class="btn outline sm" href="/alta/">Volver a Inicio</a>':'')+'<button class="btn ghost sm" type="button" data-sign-out>Cerrar sesión</button></div>'+masterLeadsFrame()+'</main></div>';
+  mountMasterLeads(app.querySelector('#master-leads'),{data,scopes});
+}
 function renderHome() {
   const cards = list.map((b) => {
     const g = getGiro(b.giroId);
@@ -336,6 +342,7 @@ function renderHome() {
       ? 'Entraste como master' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. El negocio queda a nombre del correo del cliente, no de esta cuenta. Aquí solo ves los que diste de alta.'
       : 'Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.')
     + '</p>'
+    + (data.kind === 'supabase' ? '<a class="btn outline" href="/alta/?tab=leads" style="margin:12px 0">Leads</a>' : '')
     + (cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no das de alta ningún negocio con esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>')
     + '<div class="btn-row"><button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>'
     + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
@@ -1169,9 +1176,12 @@ async function boot() {
       }
       const master = await data.isMaster();
       if (!master.ok) {
+        const scopes=await data.commercialLeadScopes().catch(()=>[]);
+        if(Array.isArray(scopes)&&scopes.length){renderLeadOnly(scopes,false);return;}
         document.getElementById('app').innerHTML = renderNoMaster(accountEmail, master.pending);
         return;
       }
+      if(new URLSearchParams(location.search).get('tab')==='leads'){renderLeadOnly(null,true);return;}
     } catch (err) {
       showBlocked(err.message || 'No se pudo entrar.');
       return;

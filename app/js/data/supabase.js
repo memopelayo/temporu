@@ -415,7 +415,13 @@ export function createSupabaseAdapter(config) {
     if (error) throw fail(error);
   }
 
+  async function leadRpc(name,args={}){const client=await ensure();const {data,error}=await client.rpc(name,args);if(error)throw fail(error);return data;}
   return {
+    commercialLeadScopes:()=>leadRpc('commercial_lead_scopes'),
+    commercialLeadsList:(division,limit=100,offset=0)=>leadRpc('commercial_leads_list',{p_division:division,p_limit:limit,p_offset:offset}),
+    commercialLeadSave:(division,payload)=>leadRpc('commercial_lead_save',{p_division:division,p_payload:payload}),
+    commercialLeadNotes:(division,id)=>leadRpc('commercial_lead_notes_list',{p_division:division,p_id:id}),
+    commercialLeadDelete:(division,id)=>leadRpc('commercial_lead_delete',{p_division:division,p_id:id}),
     kind: 'supabase',
     connected: true,
     team: createTeamAccess(ensure,url),
