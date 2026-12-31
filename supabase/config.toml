@@ -37,3 +37,7 @@ verify_jwt = false
 
 [functions.operator-system]
 verify_jwt = true
+
+
+[functions.lead-capture]
+verify_jwt = false

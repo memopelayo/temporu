@@ -127,3 +127,14 @@ body.narrow.master-dashboard .app{max-width:1240px;margin:0 auto;border:0;border
 .md-detail-section>summary::-webkit-details-marker{display:none}.md-detail-section>summary:after{content:'›';margin-left:auto;font-size:22px}.md-detail-section[open]>summary:after{transform:rotate(90deg)}
 .md-detail-section[open]>summary{margin-bottom:15px;border-bottom:1px solid var(--md-line);padding-bottom:12px}
 .md-detail-section .biz{padding:0;border:0;box-shadow:none}.md-detail-user{padding:12px 0;border-bottom:1px solid var(--md-line);overflow-wrap:anywhere}.md-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.md-detail-actions .btn{width:auto}.md-detail-actions form{display:inline-block;margin:0}.md-business-list .biz>button{margin-top:12px;justify-content:space-between}
+
+
+/* Admin Maestro — Leads */
+.master-dashboard .md-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+.ml-head,.ml-tabs,.ml-filters,.ml-page{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ml-head{margin:12px 0 16px}.ml-tabs{margin-right:auto}.ml-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ml-kpis .md-card{display:flex;flex-direction:column;gap:6px;padding:14px}.ml-kpis strong{font-size:26px;color:var(--md-ink)}
+.ml-list,.ml-detail{padding:16px;margin:12px 0}.ml-filters label,.ml-detail label{display:grid;gap:5px;font-size:13px;min-width:0}
+.ml-filters label:first-child{flex:1}.ml-filters input:not([type=checkbox]),.ml-filters select,.ml-detail input,.ml-detail select,.ml-detail textarea{width:100%;min-width:0;padding:10px;border:1px solid #d6d9d6;border-radius:9px;background:#fff;font:inherit;color:#222}
+.ml-filters .ml-check{display:flex;align-items:center}.ml-row{width:100%;background:none;border:0;border-bottom:1px solid #e5e5e5;padding:13px 0;text-align:left;display:grid;grid-template-columns:1fr 1fr;gap:12px;color:inherit;cursor:pointer}.ml-row span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.ml-row small,.ml-muted,.ml-kpis small,.ml-note small{font-size:12px;color:#64716a}.ml-row .ml-chip{display:inline-block;justify-self:start;background:#eaf0e8;border-radius:999px;padding:4px 8px;color:#244b39;font-size:12px}.ml-page{justify-content:space-between;margin-top:12px}.ml-detail{display:grid;gap:12px;max-width:690px}.ml-feedback{font-size:13px;min-height:1em}.ml-note{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #eee;padding-top:10px}.ml-note small{display:block;margin-bottom:4px}
+@media(max-width:520px){.ml-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ml-head .btn{font-size:12px;padding:8px}.ml-filters label:first-child{flex-basis:100%}.master-dashboard .md-nav button{font-size:10px}.ml-row{grid-template-columns:1.15fr 1fr}}

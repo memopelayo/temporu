@@ -491,6 +491,11 @@ export function createSupabaseAdapter(config) {
     signUp,
     signOut,
     isMaster,
+    commercialLeadScopes:()=>proRpc('commercial_lead_scopes'),
+    commercialLeadsList:(division,limit=100,offset=0)=>proRpc('commercial_leads_list',{p_division:division,p_limit:limit,p_offset:offset}),
+    commercialLeadSave:(division,payload)=>proRpc('commercial_lead_save',{p_division:division,p_payload:payload}),
+    commercialLeadNotes:(division,id)=>proRpc('commercial_lead_notes_list',{p_division:division,p_id:id}),
+    commercialLeadDelete:(division,id)=>proRpc('commercial_lead_delete',{p_division:division,p_id:id}),
     masterPanelAction:(action,payload={})=>proRpc('master_panel_action',{p_action:action,p_payload:payload}),
     async masterMarketDensity(body){const client=await ensure();const result=await client.functions.invoke('commercial-market-density',{body});const parsed=await readFunction(result.data,result.error);if(result.error||!parsed?.ok)throw Error(parsed?.message||'Análisis de mercado no disponible.');return parsed;},
     masterCommercialMap:()=>proRpc('master_commercial_map'),
@@ -559,6 +564,7 @@ function parseLogo(dataUrl) {
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   return { bytes, type, ext };
 }
+
 
 
 

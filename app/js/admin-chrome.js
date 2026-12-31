@@ -1,8 +1,8 @@
 import {ic} from './icons.js?v=9435651878';
 import {esc} from './util.js?v=4eeeb7f0e3';
-const tabs=[['inicio','Inicio','chart-bar'],['negocios','Negocios','storefront'],['ingresos','Ingresos','coins'],['mensajes','Mensajes','chat-circle-text'],['ajustes','Ajustes','sliders-horizontal']];
-const labels={inicio:'Inicio',negocios:'Negocios',ingresos:'Ingresos',mensajes:'Mensajes',ajustes:'Ajustes',sistema:'Sistema',alertas:'Alertas',incidencias:'Incidencias',mapa:'Mapa comercial'};
-export function masterTabFromSearch(search){const tab=new URLSearchParams(search).get('tab');return ['inicio','negocios','ingresos','mensajes','ajustes','sistema','alertas','mapa'].includes(tab)?tab:'inicio';}
+const tabs=[['inicio','Inicio','chart-bar'],['negocios','Negocios','storefront'],['ingresos','Ingresos','coins'],['mensajes','Mensajes','chat-circle-text'],['leads','Leads','users'],['ajustes','Ajustes','sliders-horizontal']];
+const labels={inicio:'Inicio',negocios:'Negocios',ingresos:'Ingresos',mensajes:'Mensajes',leads:'Leads',ajustes:'Ajustes',sistema:'Sistema',alertas:'Alertas',incidencias:'Incidencias',mapa:'Mapa comercial'};
+export function masterTabFromSearch(search){const tab=new URLSearchParams(search).get('tab');return ['inicio','negocios','ingresos','mensajes','leads','ajustes','sistema','alertas','mapa'].includes(tab)?tab:'inicio';}
 export function masterHref(tab){return '/alta/'+(tab==='inicio'?'':'?tab='+encodeURIComponent(tab));}
 export function masterParent(tab,detailOrigin='negocios'){return tab==='detalle'?detailOrigin:tab==='mapa'?'negocios':tab==='incidencias'?'sistema':tab==='sistema'?'ajustes':tab==='inicio'?null:'inicio';}
 export function masterTrail(tab,detailName='Detalle del negocio',detailOrigin='negocios'){
@@ -48,3 +48,4 @@ export function renderAdminAppearance(){
  const selected=getAdminTheme();
  return '<section class="md-card md-appearance" aria-labelledby="admin-appearance-title"><h2 id="admin-appearance-title">Apariencia</h2><p class="helper">Personaliza Temporu Admin. Solo cambia tu panel en este navegador.</p><fieldset class="admin-theme-grid"><legend class="admin-sr-only">Tema de color</legend>'+ADMIN_THEMES.map(t=>'<label class="admin-theme-option"><input type="radio" name="admin-theme" value="'+t.id+'"'+(t.id===selected?' checked':'')+'><span class="admin-theme-info"><strong>'+esc(t.name)+'</strong><small>'+esc(t.description)+'</small><span class="admin-theme-swatches" aria-hidden="true">'+t.colors.map(c=>'<i style="background:'+c+'"></i>').join('')+'</span></span></label>').join('')+'</fieldset><p class="helper admin-theme-status" role="status" data-theme-status></p></section>';
 }
+

@@ -1,5 +1,6 @@
+import {masterLeadsFrame,mountMasterLeads} from './master-leads.js?v=20261231leads';
 import {commercialMapEntry,commercialMapFrame,mountCommercialMap} from './commercial-map.js?v=a39e6bc820';
-import {masterTabFromSearch,masterBottomNav,masterBreadcrumb,applyAdminTheme,setAdminTheme,renderAdminAppearance} from './admin-chrome.js?v=a39e6bc820';
+import {masterTabFromSearch,masterBottomNav,masterBreadcrumb,applyAdminTheme,setAdminTheme,renderAdminAppearance} from './admin-chrome.js?v=20261231leads';
 import {masterDashboardModel,masterKpis,masterPlanMix,masterSystemSummary,masterQueueFrame,masterBusinessMatches,masterFilterBar} from './master-dashboard.js?v=20261230f2';
 /**
  * Alta de negocio. La usa la cuenta master.
@@ -12,7 +13,7 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=a39e6bc820';
+import { createData } from './data/index.js?v=20261231leads';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -35,7 +36,7 @@ let workQueueError = false;
 let masterTab=masterTabFromSearch(location.search), operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
 let providerStatus=null, providerBusy=false, providerError=false;
 let panelLedger=null, panelBusy=false, panelError=false;
-let masterDetailId=null, masterDetailOrigin='negocios', unmountCommercialMap=null;
+let masterDetailId=null, masterDetailOrigin='negocios', unmountCommercialMap=null, unmountMasterLeads=null;
 let masterFilters={query:'',plan:'all',status:'all',focus:null};
 let mode = 'home';
 let alta = null;
@@ -582,6 +583,7 @@ function renderHome() {
       const rows=filteredMasterBusinesses();
       content='<div class="md-section-head"><h2>Negocios</h2></div>'+commercialMapEntry()+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
     }
+    if(masterTab==='leads')content=masterLeadsFrame();
     if(masterTab==='mapa')content=commercialMapFrame();
     if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<p class="md-empty">Negocio no disponible.</p>';}
     if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
@@ -594,6 +596,7 @@ function renderHome() {
 
 
 function render() {
+  if(unmountMasterLeads){unmountMasterLeads();unmountMasterLeads=null;}
   if(unmountCommercialMap){unmountCommercialMap();unmountCommercialMap=null;}
   destroyMap();
   const app = document.getElementById('app');
@@ -619,6 +622,7 @@ function render() {
   } else {
     applyTheme(GIROS[0], null);
     app.innerHTML = renderHome();
+    if(data.kind==='supabase'&&masterTab==='leads')unmountMasterLeads=mountMasterLeads(app.querySelector('#master-leads'),{data});
     if(data.kind==='supabase'&&masterTab==='mapa')unmountCommercialMap=mountCommercialMap(app.querySelector('#commercial-map'),{data,businesses:list,overview:operatorOverview?.businesses});
   }
   document.title = mode==='home'&&data.kind==='supabase'?'Temporu Admin · Panel maestro':'Temporu · Alta';
@@ -1387,6 +1391,15 @@ async function boot() {
       }
       const master = await data.isMaster();
       if (!master.ok) {
+        const scopes=await data.commercialLeadScopes().catch(()=>[]);
+        if(scopes.length){
+          applyAdminTheme();document.body.classList.add('admin-context','master-dashboard');
+          const app=document.getElementById('app');
+          app.innerHTML='<div class="scroll"><main class="master-shell"><header class="md-header"><h1>Temporu · Leads</h1><button type="button" class="btn outline" id="lead-scope-logout">Cerrar sesión</button></header>'+masterLeadsFrame()+'</main></div>';
+          document.getElementById('lead-scope-logout').addEventListener('click',async()=>{await data.signOut();location.reload();});
+          unmountMasterLeads=mountMasterLeads(app.querySelector('#master-leads'),{data,scopes});
+          return;
+        }
         document.getElementById('app').innerHTML = renderNoMaster(accountEmail, master.pending);
         return;
       }
@@ -1403,5 +1416,6 @@ async function boot() {
 }
 
 boot();
+
 
 
