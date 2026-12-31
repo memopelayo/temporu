@@ -228,6 +228,7 @@ export function createSupabaseAdapter(config) {
   }
 
   async function slugTaken(slug, exceptId) {
+    if(String(slug).trim().toLowerCase()==='herramientas')return true;
     const client = await ensure();
     const { data, error } = await client.rpc('slug_taken', {
       p_slug: slug,
