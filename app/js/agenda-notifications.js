@@ -32,6 +32,7 @@ function notificationContext(row){
   return '';
 }
 function notificationTitle(row){
+  if(row.outside_hours===true)return 'Cita fuera de horario';
   if(row.kind==='new'&&row.event_origin==='internal')return row.appointment_source==='sincita'?'Atención sin cita registrada':'Nueva cita registrada';
   return kinds[row.kind];
 }

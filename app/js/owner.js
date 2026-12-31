@@ -1,15 +1,16 @@
+import {cityClock} from './team/agenda-editor.js?v=20261231excepcion';
 import {staffHoursEditor,changeStaffHoursEditor,readStaffHours,saveWeeklyHours} from './staff-hours.js?v=20261231ausencias';
 import {openAbsenceManager,dispatchPendingAbsenceMail} from './absence-management.js?v=20261231ausencias';
 import {contactErrors,fieldFeedback,pendingButton,mailStatus} from './booking-feedback.js?v=11045699ca';
 /** Agenda del dueño. Sin Supabase abre directo. Con Supabase pide la cuenta del dueño. */
 import {
-  activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree,
-} from './availability.js?v=20261231ausencias';
+  activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree, exceptionalOwnerStaff,
+} from './availability.js?v=20261231excepcion';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
 import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=20261231ausencias';
+import { createData } from './data/index.js?v=20261231excepcion';
 import { chooseMembership, memberships } from './team/access.js?v=20261231ausencias';
-import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261231ausencias';
+import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261231excepcion';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
@@ -28,14 +29,14 @@ import { loadExample, wipeOperations } from './seed.js?v=fd2a7b118b';
 import { createTourHost } from './tour.js?v=ad0a648bba';
 import {
   addDays, addMinutes, cap, diffDays, digits, DOW_L, DOW_S, dow, durTxt, esc, firstName,
-  initials, longDate, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart, appointmentReference, makeReferenceCode,
+  initials, longDate, hhmm, minutes, money, MON, phoneOk, phonePretty, qs, slugify, t12, todayISO, uid, uniqueCode, weekStart, appointmentReference, makeReferenceCode,
 } from './util.js?v=4eeeb7f0e3';
 import { appointmentOriginLabel } from './booking-origin.js?v=beee3d9696';
 
 import {appointmentTimeAttributes,refreshElapsedCards} from './agenda-time.js?v=20261231paridad2';
 import {createAgendaRefresh,bindAgendaPolling,refreshButton,setRefreshBusy,renderAtScroll,sameAgenda} from './agenda-refresh.js?v=20261231paridad2';
 
-import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=20261231ausencias';
+import {createAgendaNotifications,notificationButton} from './agenda-notifications.js?v=20261231excepcion';
 // The notification feed excludes activity by the signed-in actor on the server.
 
 const data = createData();
@@ -308,7 +309,7 @@ function updateBookingForm(show=false){
   const errs=ownerContactErrors(ui.draft,n.value,p.value,e.value,walk);
   for(const [key,input] of [['name',n],['phone',p],['email',e]])fieldFeedback(input,errs[key],show);
   const button=document.querySelector(form?'[data-save-appt]':'[data-save-walk]');
-  if(button&&!saving)button.disabled=!!(reloadRequired||ro()||Object.values(errs).some(Boolean)||(form?(!ui.draft.start):!nextWalkin(state,ui.walk.staffId,durationFor(state,ui.walk.serviceId,45))));
+  if(button&&!saving)button.disabled=!!(reloadRequired||ro()||Object.values(errs).some(Boolean)||(form?(!ui.draft.start):!ownerWalkSpot(ui.walk,durationFor(state,ui.walk.serviceId,45))));
 }
 function updateClientSearch(){
  const q=document.getElementById('c-search'),list=document.getElementById('c-results');if(!q||!list)return;
@@ -362,12 +363,24 @@ function screenForm() {
     + '<div class="sec"><h3>' + esc(v().staffOne) + '</h3></div><div class="chips">' + staffBtns + '</div>'
     + '<div class="sec"><h3>Día</h3></div><div class="days">' + dayBtns + '</div>'
     + '<div class="sec"><h3>Hora de inicio</h3></div>'
+    + (!d.id&&canBookException()?'<button type="button" class="btn outline sm" data-exception-toggle>'+ (d.exceptional?'Volver a horario habitual':'Horario excepcional')+'</button>':'')
+    + (d.exceptional?'<p class="note" style="background:#fcf0d7;color:#805100">Fuera del horario comercial. El horario público no cambia.</p>':'')
     + (slotBtns ? '<div class="slots">' + slotBtns + '</div>' : '<div class="empty">Este día está cerrado o no hay hueco para este servicio.</div>')
     + '<p class="err" id="err" hidden></p></div>', { sub: d.id ? 'Cambiar cita' : v().newAppointment, action, tab: 'agenda' });
 }
 
+function canBookException(){return data.kind==='supabase'&&typeof data.team?.bookException==='function';}
+function ownerWalkSpot(w,dur){
+ if(!w.exceptional)return nextWalkin(state,w.staffId,dur);
+ const now=cityClock(),start=hhmm(now.minute),staffId=exceptionalOwnerStaff(state,w.staffId,now.date,start,dur);
+ return staffId?{date:now.date,start,end:addMinutes(start,dur),staffId}:null;
+}
 function listSlots(d) {
   const dur = durationFor(state, d.serviceId, d.durationMin || 45);
+  if(d.exceptional&&!d.id&&canBookException()){
+   const now=cityClock();if(d.date<now.date)return [];
+   return Array.from({length:96},(_,i)=>i*15).filter(t=>d.date!==now.date||t>now.minute).filter(t=>!!exceptionalOwnerStaff(state,d.staffId,d.date,hhmm(t),dur)).map(t=>({start:hhmm(t),end:hhmm(t+dur),free:true}));
+  }
   const sched = daySchedule(state.business, d.date);
   if (sched.closed || !d.staffId) return [];
   const out = [];
@@ -410,7 +423,7 @@ function screenWalk() {
   const dur = durationFor(state, w.serviceId, 45);
   const soloOne = people.length <= 1 || state.business.plan === 'solo';
   if (soloOne && people[0]) w.staffId = people[0].id;
-  const spot = nextWalkin(state, w.staffId, dur);
+  const spot = ownerWalkSpot(w,dur);
   const staffBtns = (soloOne ? people : [{ id: 'any', name: 'Quien esté libre' }].concat(people)).map((p) => '<button type="button" class="bb' + (w.staffId === p.id ? ' on' : '') + '" data-wi-staff="' + p.id + '"><div class="n">' + esc(p.name) + '</div></button>').join('');
   const svcBtns = services.map((s) => '<button type="button" class="row' + (w.serviceId === s.id ? ' on' : '') + '" data-wi-svc="' + s.id + '"><span class="t"><span class="n">' + esc(s.name) + '</span><span class="d">' + durTxt(s.durationMin) + '</span></span><span class="p">' + money(s.price) + '</span></button>').join('');
   const preview = spot
@@ -421,6 +434,8 @@ function screenWalk() {
     + '<p class="sub">' + esc(v().walkInHelp) + '</p>'
     + '<div class="sec"><h3>¿Quién atiende?</h3></div><div class="staffs">' + staffBtns + '</div>'
     + '<div class="sec"><h3>Servicio</h3></div><div class="list">' + svcBtns + '</div>'
+    + (canBookException()?'<button type="button" class="btn outline sm" data-walk-exception>'+ (w.exceptional?'Volver a horario habitual':'Registrar atención fuera de horario')+'</button>':'')
+    + (w.exceptional?'<p class="note" style="background:#fcf0d7;color:#805100">Se utilizará la hora actual. El horario público no cambia.</p>':'')
     + preview
     + '<div class="form"><div class="f"><label for="wi-name">Nombre (opcional)</label><div class="inp"><input id="wi-name" data-testid="walkin-name" value="' + esc(w.name) + '" placeholder="Nombre"></div></div>'
     + '<div class="f"><label for="wi-phone"><i>WhatsApp</i> (opcional)</label><div class="inp"><span class="pre">+52</span><input id="wi-phone" data-testid="walkin-phone" inputmode="numeric" value="' + esc(w.phone) + '" placeholder="222 000 0000"></div></div><div class="f"><label for="wi-email">Correo (opcional)</label><div class="inp"><input type="email" id="wi-email" value="' + esc(w.email||'') + '" placeholder="nombre@correo.com"></div></div></div>'
@@ -782,6 +797,21 @@ function openEdit(id) {
   render();
 }
 
+async function saveOwnerException(form,payload,selector){
+ if(!canBookException()||!confirm('¿Confirmas la cita fuera del horario comercial a las '+t12(hhmm(payload.startMin))+'? El horario público no cambia.'))return;
+ const bid=state.business.id,requestId=form.exceptionRequestId||(form.exceptionRequestId=crypto.randomUUID());
+ const input={...payload,bid,requestId,reason:'Atención fuera del horario comercial'};
+ saving=true;agendaEpoch++;const finish=pendingButton(document.querySelector(selector),'Generando cita…');
+ let saved=null;
+ try{saved=await data.team.bookException(input);}catch{/* Reconcile by the request ID; never blindly repeat. */}
+ try{
+  const fresh=await data.load(bid);if(!fresh)throw Error('No se pudo actualizar');
+  state=fresh;const made=state.appointments.find(a=>a.id===requestId&&a.date===input.date&&minutes(a.start)===input.startMin&&a.serviceId===input.serviceId&&a.status==='confirmada');
+  if(made&&(!saved||saved.id===requestId)){reloadRequired=false;showCreated(made);return;}
+  reloadRequired=true;showErr('No se confirmó la cita excepcional. Actualiza la agenda antes de repetir.');
+ }catch{reloadRequired=true;showErr('No pudimos confirmar el resultado. Actualiza la agenda antes de repetir.');}
+ finally{saving=false;finish();if(!ui.created)updateBookingForm();}
+}
 async function saveAppt() {
   if (!writeOk()) return;
   readForm();
@@ -792,6 +822,11 @@ async function saveAppt() {
   const email=String(d.clientEmail||'').trim().toLowerCase();
   if (!d.start) { showErr('Elige una hora de inicio.'); return; }
   const dur = durationFor(state, d.serviceId, d.durationMin);
+  if(d.exceptional&&!d.id&&canBookException()){
+   const staffId=exceptionalOwnerStaff(state,d.staffId,d.date,d.start,dur);
+   if(!staffId){showErr('Ese horario excepcional ya no está libre.');return;}
+   return saveOwnerException(d,{clientId:d.clientId||null,name:d.clientName.trim(),phone:digits(d.whatsapp),email,serviceId:d.serviceId,staffId,date:d.date,startMin:minutes(d.start),source:'local',notes:d.notes||''},'[data-save-appt]');
+  }
   const staffId = assignStaff(state, d.staffId, d.date, d.start, dur, d.id);
   if (!staffId) { showErr('Ese horario ya no está libre.'); return; }
   const end = addMinutes(d.start, dur);
@@ -865,10 +900,12 @@ async function saveWalk() {
   if(Object.values(errors).some(Boolean)){updateBookingForm(true);showErr(Object.values(errors).find(Boolean));return;}
   const email=String(w.email||'').trim().toLowerCase();
   if (email && (email.length>320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) { showErr('Revisa el correo.'); return; }
-  w.name=w.name.trim()||'Cliente sin cita';
+  w.name=w.name.trim();
   const dur = durationFor(state, w.serviceId, 45);
-  const spot = nextWalkin(state, w.staffId, dur);
+  const spot = ownerWalkSpot(w,dur);
   if (!spot) { showErr('Ya no hay hueco hoy.'); return; }
+  if(w.exceptional&&canBookException())return saveOwnerException(w,{name:w.name,phone:digits(w.phone),email,serviceId:w.serviceId,staffId:spot.staffId,date:spot.date,startMin:minutes(spot.start),source:'sincita',notes:'Sin cita'},'[data-save-walk]');
+  w.name=w.name||'Cliente sin cita';
   const svc = serviceById(state, w.serviceId);
   const st = staffById(state, spot.staffId);
   let client = phoneOk(w.phone)?state.clients.find((c) => digits(c.whatsapp) === digits(w.phone)):null;
@@ -1029,6 +1066,8 @@ document.getElementById('app').addEventListener('click', (e) => {
     openSheet('<h3>¿Cancelar esta cita?</h3><p>El horario queda libre para alguien más. La cita sigue visible, marcada como cancelada.</p><div class="btn-row"><button type="button" class="btn danger" data-cancel-yes="' + t.dataset.askCancel + '" data-testid="confirm-cancel">Sí, cancelar</button><button type="button" class="btn outline" data-sheet-no>No, dejarla</button></div>');
     return;
   }
+  if(t.hasAttribute('data-exception-toggle')&&canBookException()&&!ui.draft.id){readForm();ui.draft.exceptional=!ui.draft.exceptional;ui.draft.start='';render();return;}
+  if(t.hasAttribute('data-walk-exception')&&canBookException()){ui.walk.name=document.getElementById('wi-name').value;ui.walk.phone=document.getElementById('wi-phone').value;ui.walk.email=document.getElementById('wi-email')?.value||'';ui.walk.exceptional=!ui.walk.exceptional;render();return;}
   if (t.dataset.wiStaff) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.email = document.getElementById('wi-email')?.value || ''; ui.walk.staffId = t.dataset.wiStaff; render(); return; }
   if (t.dataset.wiSvc) { ui.walk.name = document.getElementById('wi-name').value; ui.walk.phone = document.getElementById('wi-phone').value; ui.walk.email = document.getElementById('wi-email')?.value || ''; ui.walk.serviceId = t.dataset.wiSvc; render(); return; }
   if (t.hasAttribute('data-save-walk')) { saveWalk(); return; }

@@ -1,4 +1,4 @@
-import {professionalHoursAllow} from '../availability.js?v=20261231ausencias';
+import {professionalHoursAllow} from '../availability.js?v=20261231excepcion';
 import { esc, hhmm, t12 } from '../util.js?v=4eeeb7f0e3';
 import { getGiro } from '../giros/index.js?v=3251423e05';
 import { mayBook, mayReschedule } from './access.js?v=20261231ausencias';
@@ -42,6 +42,14 @@ export function availableStarts(agenda,date,staffId,duration,ignoreId=null,now=c
  }
  return out;
 }
+export function exceptionalStarts(agenda,date,staffId,duration,source='local',now=cityClock()){
+ if(!validDate(date)||date<now.date||agenda.business.read_only||!Number.isInteger(duration)||duration<1||duration>480)return [];
+ const active=agenda.staff.filter(s=>s.active&&UUID.test(s.id)&&(staffId==='any'||s.id===staffId));
+ const h=agenda.business.hours.find(h=>h.dow===new Date(date+'T00:00:00Z').getUTCDay());
+ const open=h&&!h.closed?mins(h.open):-1,close=h&&!h.closed?mins(h.close):-1;
+ const candidates=source==='sincita'?(date===now.date?[now.minute]:[]):Array.from({length:96},(_,i)=>i*15).filter(t=>date!==now.date||t>now.minute);
+ return candidates.filter(t=>t+duration<=1440&&!(open>=0&&close>open&&t>=open&&t+duration<=close)&&active.some(s=>professionalHoursAllow(s.weekly_hours,date,t,t+duration)&&!agenda.blocks.some(b=>(b.staff_id===null||b.staff_id===s.id)&&((b.kind==='dia'&&b.date===date)||((b.kind==='comida'||b.kind==='horas'&&b.date===date)&&overlap(t,t+duration,b.start_min,b.end_min))))&&!agenda.appointments.some(a=>a.staff_id===s.id&&a.date===date&&a.status!=='cancelada'&&overlap(t,t+duration,a.start_min,a.end_min))));
+}
 export function newEditor(agenda,date,source='local',requestId=globalThis.crypto.randomUUID()){
  return {kind:'book',date,source,requestId,staffId:'any',serviceId:agenda.services.find(s=>s.active)?.id||'',startMin:'',name:'',phone:'',email:''};
 }
@@ -66,15 +74,16 @@ export function validateEditor(editor,agenda,perms,now=cityClock()){
   if(!mayReschedule(perms,agenda,editor.original)||editor.staffId==='any')throw new Error('No tienes permiso para cambiar esta cita.');
  }else throw new Error('Acción no disponible.');
  const start=editor.startMin===''?-1:Number(editor.startMin);
- if(!availableStarts(agenda,editor.date,editor.staffId,editorDuration(editor,agenda),editor.kind==='move'?editor.original.id:null,now).includes(start))throw new Error('Selecciona un horario disponible.');
+ const exceptional=editor.kind==='book'&&editor.exceptional===true;
+ if(!(exceptional?exceptionalStarts(agenda,editor.date,editor.staffId,editorDuration(editor,agenda),editor.source,now):availableStarts(agenda,editor.date,editor.staffId,editorDuration(editor,agenda),editor.kind==='move'?editor.original.id:null,now)).includes(start))throw new Error('Selecciona un horario disponible.');
  const common={bid:agenda.business.id,staffId:editor.staffId==='any'?null:editor.staffId,date:editor.date,startMin:start};
- return editor.kind==='book'?{...common,requestId:editor.requestId,...(editor.clientId?{clientId:editor.clientId,name:null,phone:editor.phone.trim()||null}:{name:editor.name.trim()||'Cliente sin cita',phone:editor.phone.trim()}),email:String(editor.email||'').trim().toLowerCase()||null,serviceId:editor.serviceId,source:editor.source}:{...common,id:editor.original.id,expected:editor.original.updated_at};
+ return editor.kind==='book'?{...common,requestId:editor.requestId,...(editor.clientId?{clientId:editor.clientId,name:null,phone:editor.phone.trim()||null}:{name:editor.name.trim()||(exceptional?'':'Cliente sin cita'),phone:editor.phone.trim()}),email:String(editor.email||'').trim().toLowerCase()||null,serviceId:editor.serviceId,source:editor.source,...(exceptional?{exceptional:true,reason:'Atención fuera del horario comercial'}:{})}:{...common,id:editor.original.id,expected:editor.original.updated_at};
 }
 const option=(v,label,current)=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
 function select(id,label,options){return '<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><select id="'+id+'">'+options+'</select></div></div>';}
 export function renderEditor(editor,agenda,message='',now=cityClock()){
  const giro=getGiro(agenda.business.giro_id),move=editor.kind==='move';
- const duration=editorDuration(editor,agenda),slots=availableStarts(agenda,editor.date,editor.staffId,duration,move?editor.original.id:null,now);
+ const duration=editorDuration(editor,agenda),exceptional=!move&&editor.exceptional===true,slots=exceptional?exceptionalStarts(agenda,editor.date,editor.staffId,duration,editor.source,now):availableStarts(agenda,editor.date,editor.staffId,duration,move?editor.original.id:null,now);
  const staff=agenda.staff.filter(s=>s.active&&UUID.test(s.id));
  const services=agenda.services.filter(s=>s.active&&UUID.test(s.id)&&Number.isInteger(s.duration_min));
  const title=move?'Cambiar horario':editor.source==='sincita'?giro.vocab.walkInTitle:giro.vocab.newAppointment;
@@ -83,6 +92,8 @@ export function renderEditor(editor,agenda,message='',now=cityClock()){
   +'<div class="form">'+(!move?select('team-ed-service','Servicio',option('','Selecciona',editor.serviceId)+services.map(s=>option(s.id,s.name+' · '+s.duration_min+' min',editor.serviceId)).join('')):'')
   +select('team-ed-staff',giro.vocab.staffOne,(move?option('','Selecciona',editor.staffId):option('any','Quien esté libre',editor.staffId))+staff.map(s=>option(s.id,s.name,editor.staffId)).join(''))
   +'<div class="f"><label for="team-ed-date">Fecha</label><div class="inp"><input type="date" id="team-ed-date" min="'+now.date+'" value="'+esc(editor.date)+'"'+(editor.source==='sincita'?' disabled':'')+'></div></div>'
+  +(!move&&editor.allowExceptional?'<label class="note"><input type="checkbox" id="team-ed-exception" '+(exceptional?'checked':'')+'> Horario excepcional (fuera del horario comercial)</label>':'')
+  +(exceptional?'<p class="note" role="status" style="background:#fcf0d7;color:#805100">Se avisará al superior correspondiente, si existe. El horario público no cambia.</p>':'')
   +select('team-ed-start','Horario',option('','Selecciona',editor.startMin)+slots.map(t=>option(t,t12(hhmm(t))+' a '+t12(hhmm(t+duration)),editor.startMin)).join(''))
   +(!slots.length?'<p class="helper">No hay horarios libres para esta selección.</p>':'')
   +(!move?(editor.clientId?'<div class="hcard"><div class="hh">'+esc(editor.clientLabel)+'</div><button type="button" class="btn outline sm" data-team-client-clear>Usar otro cliente</button></div>':'<button type="button" class="btn outline" data-team-clients>Elegir cliente existente</button><div class="f"><label for="team-ed-name">Nombre del cliente'+(editor.source==='sincita'?' (opcional)':'')+'</label><div class="inp"><input id="team-ed-name" maxlength="80" autocomplete="off" value="'+esc(editor.name)+'"></div></div>')+(editor.clientId&&editor.clientHasPhone?'':'<div class="f"><label for="team-ed-phone">WhatsApp'+(editor.source==='sincita'?' (opcional)':'')+'</label><div class="inp"><span class="pre">+52</span><input id="team-ed-phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" value="'+esc(editor.phone)+'"></div></div>')+'<div class="f"><label for="team-ed-email">Correo electrónico (opcional)</label><div class="inp"><input id="team-ed-email" type="email" autocomplete="email" maxlength="320" value="'+esc(editor.email||'')+'" placeholder="nombre@correo.com"></div></div><p class="helper">'+(editor.source==='sincita'?'Los datos de contacto son recomendables para futuros avisos.':'Si registras el correo, enviaremos la confirmación de la cita.')+'</p>':'')

@@ -64,6 +64,7 @@ export function createTeamAccess(ensure,baseUrl=null) {
     saveStaff:({bid,id=null,expected=null,name,role='',color=null})=>rpc('team_admin_save_staff',{p_bid:bid,p_id:id,p_expected:expected,p_name:name,p_role:role,p_color:color}),
     staffActive:({bid,id,expected,active})=>rpc('team_admin_staff_active',{p_bid:bid,p_id:id,p_expected:expected,p_active:active}),
     saveClient:({bid,id=null,expected=null,name,phone='',freq=null})=>rpc('team_admin_save_client',{p_bid:bid,p_id:id,p_expected:expected,p_name:name,p_phone:phone,p_freq:freq}),
+    bookException:({bid,requestId,clientId=null,name,phone,email,serviceId,staffId,date,startMin,source='local',reason,notes=''})=>rpc('team_admin_book_exception',{p_bid:bid,p_request:requestId,p_client:clientId,p_name:name,p_phone:phone,p_email:email||null,p_service:serviceId,p_staff:staffId,p_date:date,p_start:startMin,p_source:source,p_reason:reason,p_notes:notes}),
     book:({bid,requestId,clientId=null,name,phone,email,serviceId,staffId,date,startMin,source='local'})=>rpc('team_admin_book_contact',{p_bid:bid,p_request:requestId,p_client:clientId,p_name:name,p_phone:phone,p_email:email||null,p_service:serviceId,p_staff:staffId,p_date:date,p_start:startMin,p_source:source}),
     reschedule:({bid,id,expected,staffId,date,startMin})=>rpc('team_admin_reschedule',{p_bid:bid,p_id:id,p_expected:expected,p_staff:staffId,p_date:date,p_start:startMin}),
     cancel:(bid,id,expected)=>rpc('team_admin_cancel',{p_bid:bid,p_appointment:id,p_expected_updated_at:expected})
