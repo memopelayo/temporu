@@ -1,5 +1,5 @@
 import {createMfaAccess} from './mfa.js?v=cf2e346f0d';
-import {logoUrl} from '../data/map.js?v=9635d3b3b8';
+import {logoUrl} from '../data/map.js?v=20261231ausencias';
 import {knownLogoPath,uploadSpec} from './brand-media.js?v=7adf3f81ea';
 // Pass the one existing lazy client factory. No new Supabase client/session.
 export function createTeamAccess(ensure,baseUrl=null) {

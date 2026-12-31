@@ -19,6 +19,13 @@ export function daySchedule(business, dateISO) {
   return { closed: false, open: row.open, close: row.close, openMin, closeMin };
 }
 
+export function professionalHoursAllow(hours, dateISO, start, end) {
+  if (hours == null) return true;
+  if (!Array.isArray(hours)) return false;
+  const row = hours.find(h => h.dow === parseISO(dateISO).getDay());
+  return Boolean(row && !row.closed && minutes(row.open) <= start && end <= minutes(row.close));
+}
+
 export function blockCovers(block, dateISO, staffId, start, end) {
   if (block.staffId !== 'all' && block.staffId !== staffId) return false;
   if (block.kind === 'comida') {
@@ -46,6 +53,8 @@ export function staffFree(state, staffId, dateISO, start, durationMin, ignoreId)
   const s = minutes(start);
   const e = minutes(end);
   if (s < sched.openMin || e > sched.closeMin || e <= s) return false;
+  const person = staffById(state, staffId);
+  if (!person || person.active === false || !professionalHoursAllow(person.weeklyHours,dateISO,s,e)) return false;
   for (const b of state.blocks || []) {
     if (blockCovers(b, dateISO, staffId, start, end)) return false;
   }

@@ -7,7 +7,7 @@
 import {
   authErrorMessage, classifyKey, createPayload, isUuid, logoUrl, publicErrorMessage, stateFromRows,
   supabaseUrlOk, withLogo,
-} from './map.js?v=9635d3b3b8';
+} from './map.js?v=20261231ausencias';
 import { saveExistingBusinessAtomic, saveSnapshot } from './sync.js?v=900aed9688';
 import { normalizeBookingOrigin } from '../booking-origin.js?v=beee3d9696';
 import { createTeamAccess } from '../team/connection.js?v=27a57fc9ee';
@@ -216,6 +216,7 @@ export function createSupabaseAdapter(config) {
     });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cambiar el horario.');
+    void sendAppointmentUpdate({code:input.code});
     return data;
   }
 
@@ -224,6 +225,7 @@ export function createSupabaseAdapter(config) {
     const { data, error } = await client.rpc('public_cancel', { p_code: code });
     if (error) throw fail(error);
     if (!data) throw new Error('No se pudo cancelar la cita.');
+    void sendAppointmentUpdate({code});
     return data;
   }
 
@@ -398,7 +400,30 @@ export function createSupabaseAdapter(config) {
   }
 
   async function leadRpc(name,args={}){const client=await ensure();const {data,error}=await client.rpc(name,args);if(error)throw fail(error);return data;}
+  async function sendAppointmentUpdate(input={}) {
+    try {
+      const client=await ensure();const r=await client.functions.invoke('appointment-updates',{body:input});
+      const parsed=await readFunction(r.data,r.error);
+      return parsed||{ok:false,reason:'pending'};
+    } catch {return {ok:false,reason:'pending'};}
+  }
   return {
+    sendAppointmentUpdate,
+    staffWeeklyHoursSave:({bid,id,expected,hours,confirm})=>leadRpc('staff_weekly_hours_save',{p_bid:bid,p_staff:id,p_expected:expected,p_hours:hours,p_confirm:confirm}),
+    absenceList:bid=>leadRpc('absence_list',{p_bid:bid}),
+    absenceStartRebooking:(bid,id)=>leadRpc('absence_start_rebooking',{p_bid:bid,p_case:id}),
+    absenceManualRebook:(bid,item,r,method)=>leadRpc('absence_manual_rebook',{p_bid:bid,p_item:item,p_business:r.business_id,p_staff:r.staff_id,p_service:r.service_id,p_day:r.day,p_start:r.start_min,p_price:r.price,p_method:method}),
+    absenceRegister:args=>leadRpc('absence_register',args),
+    absenceRelease:(bid,id)=>leadRpc('absence_release',{p_bid:bid,p_case:id}),
+    absenceCandidates:(bid,item,day)=>leadRpc('absence_candidates',{p_bid:bid,p_item:item,p_day:day}),
+    absenceOfferCreate:(bid,item,options,id)=>leadRpc('absence_offer_create',{p_bid:bid,p_item:item,p_options:options,p_request:id}),
+    absenceManual:args=>leadRpc('absence_manual',args),
+    absenceLatestToken:token=>leadRpc('absence_latest_token',{p_token:token}),
+    absencePublicOffer:token=>leadRpc('absence_public_offer',{p_token:token}),
+    absenceAccept:(token,id)=>leadRpc('absence_accept',{p_token:token,p_option:id}),
+    absenceOtherCandidates:(token,day)=>leadRpc('absence_other_candidates',{p_token:token,p_day:day}),
+    absenceAcceptOther:(token,r)=>leadRpc('absence_accept_other',{p_token:token,p_business:r.business_id,p_staff:r.staff_id,p_service:r.service_id,p_day:r.day,p_start:r.start_min,p_price:r.price}),
+    absenceRequestOther:token=>leadRpc('absence_request_other',{p_token:token}),
     commercialLeadScopes:()=>leadRpc('commercial_lead_scopes'),
     commercialLeadsList:(division,limit=100,offset=0)=>leadRpc('commercial_leads_list',{p_division:division,p_limit:limit,p_offset:offset}),
     commercialLeadSave:(division,payload)=>leadRpc('commercial_lead_save',{p_division:division,p_payload:payload}),

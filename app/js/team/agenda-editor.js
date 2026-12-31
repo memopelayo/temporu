@@ -1,6 +1,7 @@
+import {professionalHoursAllow} from '../availability.js?v=20261231ausencias';
 import { esc, hhmm, t12 } from '../util.js?v=4eeeb7f0e3';
 import { getGiro } from '../giros/index.js?v=3251423e05';
-import { mayBook, mayReschedule } from './access.js?v=561b849608';
+import { mayBook, mayReschedule } from './access.js?v=20261231ausencias';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fmt = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function cityClock(now=new Date()) {
@@ -15,6 +16,12 @@ function mins(s){
  if(typeof s!=='string'||!/^\d{2}:\d{2}$/.test(s))return -1;
  const [h,m]=s.split(':').map(Number);return (h<=23&&m<=59||h===24&&m===0)?h*60+m:-1;
 }
+export function startsInMinutes(date,start,now=cityClock()){
+ if(date!==now.date||start===''||start==null)return null;
+ const at=typeof start==='number'||/^\d+$/.test(String(start))?Number(start):mins(start);
+ const delta=at-now.minute;return Number.isInteger(at)&&at>=0&&delta>=0&&delta<=15?delta:null;
+}
+export function nearStartText(date,start,now=cityClock()){const m=startsInMinutes(date,start,now);return m===null?'':m===0?'La cita comienza ahora.':'La cita comienza en '+m+(m===1?' minuto.':' minutos.');}
 const overlap=(a,b,c,d)=>[a,b,c,d].every(Number.isInteger)&&a<d&&c<b;
 export function availableStarts(agenda,date,staffId,duration,ignoreId=null,now=cityClock()){
  if(!validDate(date)||date<now.date||agenda.business.read_only||!Number.isInteger(duration)||duration<1||duration>480)return [];
@@ -27,7 +34,7 @@ export function availableStarts(agenda,date,staffId,duration,ignoreId=null,now=c
  for(let t=open;t+duration<=close;t+=15){
   if(date===now.date&&t<=now.minute)continue;
   const end=t+duration;
-  const free=active.some(s=>!agenda.blocks.some(b=>(b.staff_id===null||b.staff_id===s.id)&&(
+  const free=active.some(s=>professionalHoursAllow(s.weekly_hours,date,t,t+duration)&&!agenda.blocks.some(b=>(b.staff_id===null||b.staff_id===s.id)&&(
    (b.kind==='dia'&&b.date===date)||
    ((b.kind==='comida'||(b.kind==='horas'&&b.date===date))&&overlap(t,end,b.start_min,b.end_min))
   ))&&!agenda.appointments.some(a=>a.id!==ignoreId&&a.staff_id===s.id&&a.date===date&&a.status!=='cancelada'&&overlap(t,end,a.start_min,a.end_min)));

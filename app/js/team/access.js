@@ -42,7 +42,7 @@ export function agendaProjection(raw,bid,date) {
       example:a.example===true,updated_at:a.updated_at,
     })),
     services:Array.isArray(raw.services)?raw.services.map(s=>({id:s.id,name:s.name,duration_min:s.duration_min,active:s.active===true})):[],
-    staff:raw.staff.map(s=>({id:s.id,name:s.name,active:s.active===true,color:s.color})),
+    staff:raw.staff.map(s=>({id:s.id,name:s.name,active:s.active===true,color:s.color,weekly_hours:s.weekly_hours??null})),
     blocks:raw.blocks.filter(b=>b.date===date || b.date==null).map(b=>({id:b.id,staff_id:b.staff_id,kind:b.kind,date:b.date,start_min:b.start_min,end_min:b.end_min})),
   };
 }

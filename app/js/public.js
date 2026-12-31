@@ -1,10 +1,11 @@
+import {mountAbsenceOffer} from './absence-management.js?v=20261231ausencias';
 import {contactErrors,fieldFeedback,pendingButton} from './booking-feedback.js?v=11045699ca';
 /** Página para el cliente: reservar, y cambiar o cancelar con su liga. */
 import { detectBookingOrigin } from './booking-origin.js?v=beee3d9696';
-import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=1e4c457e45';
+import { activeServices, activeStaff, assignStaff, canChange, daySchedule, durationFor, freeSlots, staffById } from './availability.js?v=20261231ausencias';
 import { waHref } from './messages.js?v=5d6d731a5f';
 import { showBlocked } from './auth.js?v=c3f9de5d18';
-import { createData } from './data/index.js?v=e87d9c5048';
+import { createData } from './data/index.js?v=20261231ausencias';
 import { applyTheme, bindSheet, closeSheet, copyText, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { getGiro, hasModule } from './giros/index.js?v=3251423e05';
 import { mascotHtml, sealHtml } from './brand.js?v=2357325906';
@@ -646,6 +647,8 @@ async function main() {
 
 async function openPage() {
   if (page === 'cita') {
+    const offerToken=new URLSearchParams(location.hash.slice(1)).get('ausencia');
+    if(offerToken&&data.absencePublicOffer){mountAbsenceOffer(data,offerToken,document.getElementById('app'));return;}
     const code = (qs('codigo') || '').trim().toUpperCase();
     if (!code) { missing('Falta la liga de la cita.'); return; }
     if(data.kind==='supabase'&&!codeOk(code)){missing('Esta referencia no permite abrir la cita. Pide al negocio una liga personal actualizada.');return;}

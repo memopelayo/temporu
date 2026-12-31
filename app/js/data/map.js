@@ -130,6 +130,8 @@ export function staffFromRow(row) {
     id: row.id,
     name: row.name,
     role: row.role || '',
+    weeklyHours: row.weekly_hours ?? null,
+    teamVersion: row.team_version,
     color: row.color,
     active: row.active !== false,
   };

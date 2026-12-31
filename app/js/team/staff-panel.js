@@ -1,7 +1,9 @@
+import {staffHoursEditor,changeStaffHoursEditor,readStaffHours,saveWeeklyHours} from '../staff-hours.js?v=20261231ausencias';
+import {openAbsenceManager,dispatchPendingAbsenceMail} from '../absence-management.js?v=20261231ausencias';
 import {esc} from '../util.js?v=4eeeb7f0e3';
 import {roleAvatar} from './role-avatar.js?v=c73b3ba3dc';
 import {getGiro} from '../giros/index.js?v=3251423e05';
-import {chooseMembership,effectivePermissions} from './access.js?v=561b849608';
+import {chooseMembership,effectivePermissions} from './access.js?v=20261231ausencias';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hex=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
 export const mayViewStaff=p=>p.has('professionals.manage')||p.has('professionals.disable');
@@ -10,7 +12,7 @@ export const maySetStaffActive=(p,ro,staff,active,count)=>ro!==true&&typeof acti
  (active?p.has('professionals.manage'):p.has('professionals.disable')&&count>1);
 export function projectStaff(raw){
  if(!raw||!UUID.test(raw.id)||!UUID.test(raw.team_version)||typeof raw.name!=='string'||typeof raw.role!=='string'||typeof raw.active!=='boolean'||(raw.color!==null&&typeof raw.color!=='string'))throw Error('Datos del profesional no válidos.');
- return {id:raw.id,version:raw.team_version,name:raw.name,role:raw.role,color:hex(raw.color)?raw.color:null,active:raw.active};
+ return {id:raw.id,version:raw.team_version,name:raw.name,role:raw.role,color:hex(raw.color)?raw.color:null,active:raw.active,...(Object.hasOwn(raw,'weekly_hours')?{weeklyHours:raw.weekly_hours,businessHours:raw.business_hours}: {})};
 }
 export function validateStaff(d,bid){
  if(!UUID.test(bid)||d.id&&(!UUID.test(d.id)||!UUID.test(d.version)))throw Error('Profesional no válido.');
@@ -22,10 +24,11 @@ const wrap=html=>'<div class="scroll"><div class="pad team-pad">'+html+'</div></
 const btn=(label,attrs,kind='outline')=>'<button type="button" class="btn '+kind+'" '+attrs+'>'+esc(label)+'</button>';
 const field=(id,label,value,max)=>'<div class="f"><label for="'+id+'">'+esc(label)+'</label><div class="inp"><input id="'+id+'" value="'+esc(value??'')+'" maxlength="'+max+'" autocomplete="off"></div></div>';
 const vocab=giroId=>giroId?getGiro(giroId).vocab:{staffOne:'Profesional',staffMany:'Profesionales'};
-export function renderStaff({rows=[],draft=null,confirm=null,perms=new Set(),readOnly=null,giroId=null,note=''}){
+export function renderStaff({rows=[],draft=null,confirm=null,perms=new Set(),readOnly=null,giroId=null,note='',schedule=null,allowSchedule=false}){
  const words=vocab(giroId),head='<div class="eyebrow">El equipo</div><h1 class="h1">'+esc(words.staffMany)+'</h1>';
  const msg=note?'<p class="sub" role="status">'+esc(note)+'</p>':'',count=rows.filter(x=>x.active).length;
- if(draft&&mayEditStaff(perms,readOnly))return wrap(head+msg+'<div class="form">'+field('ts-name','Nombre visible',draft.name,80)+field('ts-role','Función',draft.role,80)+'<div class="f"><label for="ts-color">Color en la agenda (opcional)</label><div class="inp"><input id="ts-color" type="color" value="'+esc(draft.color||'#1B4332')+'"><label><input id="ts-use-color" type="checkbox" '+(draft.color?'checked':'')+'> Usar color</label></div></div></div><p class="helper">Es un perfil de agenda, no una cuenta de acceso.</p>'+btn('Guardar','data-ts-save','primary')+btn('Cancelar','data-ts-list'));
+ if(schedule&&allowSchedule)return wrap(head+msg+'<h2>'+esc(schedule.name)+'</h2><p class="sub">Horario y descansos</p>'+staffHoursEditor(schedule.weeklyHours,schedule.businessHours)+btn('Guardar horario','data-ts-save-hours','primary')+btn('Volver','data-ts-list')+(schedule.active?btn('Registrar vacaciones o ausencia','data-ts-vacation'):''));
+ if(draft&&mayEditStaff(perms,readOnly))return wrap(head+msg+'<div class="form">'+field('ts-name','Nombre visible',draft.name,80)+field('ts-role','Función',draft.role,80)+(draft.id?'<div class="f"><label for="ts-color">Color en la agenda (opcional)</label><div class="inp"><input id="ts-color" type="color" value="'+esc(draft.color||'#1B4332')+'"><label><input id="ts-use-color" type="checkbox" '+(draft.color?'checked':'')+'> Usar color</label></div></div>':'')+'</div><p class="helper">Es un perfil de agenda, no una cuenta de acceso.</p>'+btn('Guardar','data-ts-save','primary')+btn('Cancelar','data-ts-list')+(draft.id&&allowSchedule?btn('Horario y descansos','data-ts-hours="'+draft.id+'"'):'') );
  if(confirm)return wrap(head+msg+'<div class="hcard"><div class="hh">'+esc(confirm.active?'Activar profesional':'Desactivar profesional')+'</div><p class="sub">'+esc(confirm.row.name)+'</p><p class="helper">'+(confirm.active?'Volverá a aparecer para nuevas reservaciones si el plan lo permite.':'Dejará de recibir nuevas citas. Primero deben reasignarse sus citas confirmadas de hoy o futuras. Sus citas anteriores se conservan.')+'</p>'+btn('Confirmar','data-ts-confirm','primary')+btn('Volver','data-ts-list')+'</div>');
  return wrap(head+msg+'<p class="sub">'+count+' '+(count===1?'perfil activo':'perfiles activos')+'. No necesitan cuenta de acceso.</p>'+
  (readOnly===true?'<p class="note">Modo consulta: no se permiten cambios.</p>':readOnly===null?'<p class="helper">El plan se verifica al guardar.</p>':'')+
@@ -35,8 +38,9 @@ export function renderStaff({rows=[],draft=null,confirm=null,perms=new Set(),rea
 }
 export function mountStaffManager({root,data,member,userId,readOnly=null,giroId=null,onBack}){
  const controller=new AbortController(),signal=controller.signal;
- let rows=[],perms=new Set(),draft=null,confirm=null,note='',busy=false,closed=false;
- const show=()=>{if(!closed)root.innerHTML=renderStaff({rows,perms,draft,confirm,readOnly,giroId,note});};
+ let rows=[],perms=new Set(),draft=null,confirm=null,note='',busy=false,closed=false,schedule=null;
+ const allowSchedule=()=>Boolean(data.staffWeeklyHoursSave&&readOnly!==true&&perms.has('professionals.manage')&&perms.has('availability.manage')&&perms.has('agenda.manage'));
+ const show=()=>{if(!closed)root.innerHTML=renderStaff({rows,perms,draft,confirm,readOnly,giroId,note,schedule,allowSchedule:allowSchedule()});};
  const leave=()=>{closed=true;rows=[];draft=null;confirm=null;perms=new Set();controller.abort();onBack();};
  async function authorize(){
   const access=chooseMembership(await data.team.businesses(),member.id);
@@ -45,7 +49,7 @@ export function mountStaffManager({root,data,member,userId,readOnly=null,giroId=
   if(!mayViewStaff(p))throw Error('access');return p;
  }
  async function load(message=''){
-  busy=true;rows=[];draft=null;confirm=null;perms=new Set();root.innerHTML=wrap('<h1 class="h1">Consultando equipo…</h1>');
+  busy=true;rows=[];draft=null;schedule=null;confirm=null;perms=new Set();root.innerHTML=wrap('<h1 class="h1">Consultando equipo…</h1>');
   try{
    const p=await authorize(),raw=await data.team.staff(member.id);
    if(!Array.isArray(raw))throw Error('data');
@@ -80,6 +84,21 @@ export function mountStaffManager({root,data,member,userId,readOnly=null,giroId=
   if(t.hasAttribute('data-ts-back')){leave();return;}
   if(t.hasAttribute('data-ts-refresh')||t.hasAttribute('data-ts-list')){await load();return;}
   if(t.hasAttribute('data-ts-new')&&mayEditStaff(perms,readOnly)){draft={name:'',role:vocab(giroId).staffOne,color:null};note='';show();return;}
+  const sh=rows.find(r=>r.id===t.dataset.tsHours);
+  if(sh&&allowSchedule()){schedule=sh;draft=null;note='';show();return;}
+  if(t.hasAttribute('data-ts-save-hours')&&schedule&&allowSchedule()){
+   let hours;try{hours=readStaffHours(root);}catch(err){note=err.message;show();return;}
+   busy=true;try{const r=await saveWeeklyHours(data,member.id,schedule.id,schedule.version,hours);if(!r)return;
+    const list=r.cases?.length?await data.absenceList(member.id):[];
+    const items=list.filter(c=>r.cases.includes(c.id)).flatMap(c=>c.items||[]);
+    if(items.length)void dispatchPendingAbsenceMail(items,member.id,x=>data.sendAppointmentUpdate(x));
+    await load('Horario guardado.');
+    if(r.cases?.length)openAbsenceManager({data,bid:member.id,multiBranch:member.plan==='pro',staff:rows,initialCase:r.cases.length===1?r.cases[0]:null,onClose:()=>{void load();}});
+   }catch(err){note=err.message||'No se confirmó el horario.';show();}finally{busy=false;}return;
+  }
+  if(t.hasAttribute('data-ts-vacation')&&schedule?.active&&allowSchedule()){
+   openAbsenceManager({data,bid:member.id,multiBranch:member.plan==='pro',staff:[schedule],initialVacationStaff:schedule.id,onClose:()=>{void load();}});return;
+  }
   const edit=rows.find(r=>r.id===t.dataset.tsEdit),toggle=rows.find(r=>r.id===t.dataset.tsToggle);
   if(edit&&mayEditStaff(perms,readOnly)){draft={...edit};note='';show();return;}
   if(toggle&&maySetStaffActive(perms,readOnly,toggle,!toggle.active,rows.filter(r=>r.active).length)){confirm={row:toggle,active:!toggle.active};note='';show();return;}
@@ -87,11 +106,13 @@ export function mountStaffManager({root,data,member,userId,readOnly=null,giroId=
    const {row,active}=confirm;if(maySetStaffActive(perms,readOnly,row,active,rows.filter(r=>r.active).length))await write('toggle',{bid:member.id,id:row.id,expected:row.version,active});return;
   }
   if(t.hasAttribute('data-ts-save')&&draft&&mayEditStaff(perms,readOnly)){
-   draft={...draft,name:root.querySelector('#ts-name').value,role:root.querySelector('#ts-role').value,color:root.querySelector('#ts-use-color').checked?root.querySelector('#ts-color').value:null};
+   draft={...draft,name:root.querySelector('#ts-name').value,role:root.querySelector('#ts-role').value,color:root.querySelector('#ts-use-color')?.checked?root.querySelector('#ts-color').value:null};
    let payload;try{payload=validateStaff(draft,member.id);}catch(err){note=err.message;show();return;}
    await write('save',payload);
   }
  },{signal});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!closed)load();},{signal});
+ root.addEventListener('change',e=>{if(schedule)changeStaffHoursEditor(root,e.target);},{signal});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!closed&&!schedule)load();},{signal});
  load();
 }
+
