@@ -9,7 +9,8 @@ test('operator deep links, hierarchy, active tab and safe detail labels',()=>{
  assert.deepEqual(masterTrail('incidencias').map(x=>x.id),['inicio','ajustes','sistema','incidencias']);
  assert.deepEqual(masterTrail('detalle').map(x=>x.id),['inicio','negocios','detalle']);
  const nav=masterBottomNav('incidencias',true);
- assert.equal((nav.match(/<a /g)||[]).length,5);
+ assert.equal((nav.match(/<a /g)||[]).length,6);
+ assert.match(nav,/Leads/);
  assert.match(nav,/href="\/alta\/\?tab=ajustes" aria-current="page"/);
  const crumbs=masterBreadcrumb('incidencias',undefined,true);
  assert.match(crumbs,/href="\/alta\/\?tab=sistema" class="admin-crumb-back"/);
