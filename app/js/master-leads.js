@@ -6,6 +6,24 @@ const date=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'medium',timeStyle
 const opts=(values,current)=>Object.entries(values).map(([k,v])=>'<option value="'+esc(k)+'"'+(current===k?' selected':'')+'>'+esc(v)+'</option>').join('');
 export const masterLeadsFrame=()=>'<section id="master-leads" aria-label="Leads"><p class="md-empty" role="status">Cargando leads…</p></section>';
 const csvCell=v=>'"'+String(v??'').replace(/^[\s\u0000-\u001f]*[=+\-@]/,m=>"'"+m).replace(/"/g,'""')+'"';
+// RFC 4180-style CSV, including quoted commas, escaped quotes and newlines.
+export function parseLeadCsv(text){
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else if(quoted||cell===''){quoted=!quoted;}else throw Error('CSV inválido.');}
+  else if(!quoted&&c===','){row.push(cell);cell='';}
+  else if(!quoted&&(c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(Boolean))rows.push(row);row=[];cell='';}
+  else cell+=c;
+ }
+ if(quoted)throw Error('CSV inválido: comillas sin cerrar.');
+ row.push(cell);if(row.some(Boolean))rows.push(row);
+ if(!rows.length)return [];
+ const headers=rows.shift().map(v=>v.replace(/^\ufeff/,'').trim().toLowerCase());
+ if(!headers.includes('email')||new Set(headers).size!==headers.length)throw Error('El CSV necesita una columna email y encabezados únicos.');
+ if(rows.length>100)throw Error('Importa hasta 100 contactos por archivo.');
+ return rows.map(r=>{const o=Object.fromEntries(headers.map((k,i)=>[k,(r[i]||'').trim()]));if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)||o.email.length>254)throw Error('Revisa los correos antes de importar.');return {email:o.email,name:o.name||'',phone:o.phone||'',profession:o.profession||'',source:'importacion'};});
+}
 export function mountMasterLeads(root,{data,scopes=null}){
  if(!root)return ()=>{};
  let alive=true,seq=0,division='',rows=[],stats={},total=0,selected='',query='',filter='',due=false,offset=0,busy=false;
@@ -15,7 +33,7 @@ export function mountMasterLeads(root,{data,scopes=null}){
  const panel=()=>root.querySelector('[data-lead-detail]');
  function view(){
   if(!alive)return;
-  root.innerHTML='<header class="md-section-head"><h2>Leads</h2><span>'+total+' prospectos</span></header><div class="ml-head"><div class="ml-tabs" aria-label="División">'+scopes.map(d=>'<button type="button" class="btn '+(d===division?'primary':'outline')+'" data-lead-division="'+d+'">'+DIV[d]+'</button>').join('')+'</div><button class="btn outline" data-lead-export>Exportar CSV</button><button class="btn primary" data-lead-new>+ Nuevo lead</button></div><div class="ml-kpis">'+[['Total',total],['Nuevos',stats.counts?.nuevo||0],['Por contactar',stats.due||0],['Convertidos',stats.counts?.convertido||0]].map(([label,n])=>'<div class="md-card"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div><p role="status" class="ml-feedback" data-lead-feedback></p><section class="md-card ml-list"><div class="ml-filters"><label>Buscar en esta página<input data-lead-query type="search" placeholder="Nombre o correo" value="'+esc(query)+'"></label><label>Estado<select data-lead-filter><option value="">Todos</option>'+opts(STAGES,filter)+'</select></label><label class="ml-check"><input type="checkbox" data-lead-due '+(due?'checked':'')+'> Seguimiento pendiente</label></div><div data-lead-rows></div><div class="ml-page"><button class="btn outline" data-lead-prev '+(!offset?'disabled':'')+'>Anterior</button><small>'+Math.min(offset+1,total)+'–'+Math.min(offset+rows.length,total)+' de '+total+'</small><button class="btn outline" data-lead-next '+(offset+rows.length>=total?'disabled':'')+'>Siguiente</button></div></section><section data-lead-detail></section>';
+  root.innerHTML='<header class="md-section-head"><h2>Leads</h2><span>'+total+' prospectos</span></header><div class="ml-head"><div class="ml-tabs" aria-label="División">'+scopes.map(d=>'<button type="button" class="btn '+(d===division?'primary':'outline')+'" data-lead-division="'+d+'">'+DIV[d]+'</button>').join('')+'</div><button class="btn outline" data-lead-import>Importar CSV</button><input data-lead-file type="file" accept=".csv,text/csv" hidden><button class="btn outline" data-lead-export>Exportar CSV</button><button class="btn primary" data-lead-new>+ Nuevo lead</button></div><div class="ml-kpis">'+[['Total',total],['Nuevos',stats.counts?.nuevo||0],['Por contactar',stats.due||0],['Convertidos',stats.counts?.convertido||0]].map(([label,n])=>'<div class="md-card"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div><p role="status" class="ml-feedback" data-lead-feedback></p><section class="md-card ml-list"><div class="ml-filters"><label>Buscar en esta página<input data-lead-query type="search" placeholder="Nombre o correo" value="'+esc(query)+'"></label><label>Estado<select data-lead-filter><option value="">Todos</option>'+opts(STAGES,filter)+'</select></label><label class="ml-check"><input type="checkbox" data-lead-due '+(due?'checked':'')+'> Seguimiento pendiente</label></div><div data-lead-rows></div><div class="ml-page"><button class="btn outline" data-lead-prev '+(!offset?'disabled':'')+'>Anterior</button><small>'+Math.min(offset+1,total)+'–'+Math.min(offset+rows.length,total)+' de '+total+'</small><button class="btn outline" data-lead-next '+(offset+rows.length>=total?'disabled':'')+'>Siguiente</button></div></section><section data-lead-detail></section>';
   renderRows();
  }
  function renderRows(){
@@ -43,6 +61,7 @@ export function mountMasterLeads(root,{data,scopes=null}){
   if(b.dataset.leadDivision){division=b.dataset.leadDivision;offset=0;query='';filter='';due=false;await load();}
   else if(b.hasAttribute('data-lead-retry'))await load();
   else if(b.hasAttribute('data-lead-new'))newForm();
+  else if(b.hasAttribute('data-lead-import'))root.querySelector('[data-lead-file]').click();
   else if(b.dataset.leadId)detail(b.dataset.leadId);
   else if(b.hasAttribute('data-lead-prev')){offset=Math.max(0,offset-100);await load();}
   else if(b.hasAttribute('data-lead-next')){offset+=100;await load();}
@@ -50,7 +69,20 @@ export function mountMasterLeads(root,{data,scopes=null}){
   else if(b.hasAttribute('data-lead-export')){busy=true;try{let all=[];for(let i=0;i<total;i+=200){const page=await data.commercialLeadsList(division,200,i);all.push(...page.rows);if(!alive)return;}const keys=['name','email','phone','profession','source','tool','stage','next_contact','contact_opt_in'];const csv='\ufeff'+[keys.join(','),...all.map(r=>keys.map(k=>csvCell(r[k])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='temporu-leads-'+division+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}catch(e){err(e);}finally{busy=false;}}
  }
  function input(e){if(e.target.hasAttribute('data-lead-query'))query=e.target.value;else if(e.target.hasAttribute('data-lead-filter'))filter=e.target.value;else if(e.target.hasAttribute('data-lead-due'))due=e.target.checked;else return;renderRows();}
- root.addEventListener('click',click);root.addEventListener('submit',save);root.addEventListener('input',input);
+ async function importFile(e){
+  if(!e.target.hasAttribute('data-lead-file')||!e.target.files?.[0]||busy)return;
+  const file=e.target.files[0];e.target.value='';busy=true;
+  try{
+   if(file.size>250000)throw Error('El archivo supera 250 KB.');
+   const list=parseLeadCsv(await file.text());
+   if(!list.length)throw Error('No hay contactos en el archivo.');
+   if(!confirm('¿Importar '+list.length+' contactos a '+DIV[division]+'? Solo incluye contactos obtenidos legítimamente y no datos de pacientes.'))return;
+   let ok=0,failed=0;
+   for(const r of list){try{await data.commercialLeadSave(division,r);ok++;}catch{failed++;}}
+   offset=0;await load();if(alive)root.querySelector('[data-lead-feedback]').textContent=ok+' importados; '+failed+' omitidos (duplicados o inválidos).';
+  }catch(e){err(e);}finally{busy=false;}
+ }
+ root.addEventListener('change',importFile);root.addEventListener('click',click);root.addEventListener('submit',save);root.addEventListener('input',input);
  (async()=>{try{scopes=scopes||await data.commercialLeadScopes();if(!alive)return;if(!scopes.length){root.innerHTML='<p class="md-empty">No tienes acceso a Leads.</p>';return;}division=scopes[0];await load();}catch{if(alive)root.innerHTML='<p role="alert" class="md-empty">Leads no disponible. Verifica la configuración.</p>';}})();
- return ()=>{alive=false;seq++;root.removeEventListener('click',click);root.removeEventListener('submit',save);root.removeEventListener('input',input);};
+ return ()=>{alive=false;seq++;root.removeEventListener('change',importFile);root.removeEventListener('click',click);root.removeEventListener('submit',save);root.removeEventListener('input',input);};
 }
