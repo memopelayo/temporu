@@ -9,7 +9,7 @@ import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree, exceptionalOwnerStaff,
 } from './availability.js?v=20261230f1';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
-import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
+import { promptAuth, showBlocked } from './auth.js?v=20270101login';
 import { createData } from './data/index.js?v=20261230f1';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261230f5';
@@ -1370,6 +1370,13 @@ async function main() {
       const session = await data.session();
       const user = session.user || await promptAuth(data,{eyebrow:'Tu negocio',subtitle:'Entra con la cuenta autorizada para tu negocio.'});
       if (!user) return;
+      // Master is a server-verified operator, never a business membership. Preserve deep links.
+      if (!proLink.id && !qs('n') && !qs('pro') && !qs('team')) {
+        try {
+          const master = await data.isMaster();
+          if (master.ok) { location.replace('/alta/'); return; }
+        } catch (_) { /* Non-master tenant routing still requires its original server permissions. */ }
+      }
       accountEmail = user.email || '';
       accountUserId = user.id || user.email || 'cuenta';
       const raw = await data.team.businesses();
