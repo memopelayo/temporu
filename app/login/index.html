@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/components.css">
 </head>
 <body data-brand="negocios" data-view="first"  data-capability="generic">
+  <script>if(new URLSearchParams(location.search).get("brand")==="salud")document.body.dataset.brand="salud";</script>
 
 <!-- Encabezado con composición oficial de producción (sin separador) -->
   <header class="topbar nav">
@@ -156,7 +157,7 @@
   </footer>
 
   <script src="js/mascota.js"></script>
-  <script src="js/ui.js"></script>
-  <script type="module" src="js/real-auth.js?v=1"></script>
+  <script src="js/ui.js?v=2"></script>
+  <script type="module" src="js/real-auth.js?v=2"></script>
 </body>
 </html>

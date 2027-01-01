@@ -56,3 +56,5 @@ QA only: adjust the vertical baseline of Salud descriptor by 4–5 px relative t
 QA only: deploy verified Leads and 16 public tools in noindex mode; capture endpoint QA gated by owner configuration. No production changes.
 
 QA only: shared approved Temporu login, existing password authentication/recovery and server-verified Admin Master routing. Static assets and seven offline auth routing checks passed. Passkey and pre-auth device recognition disabled until separately validated. No production, database or security setting changes.
+
+QA only: correct mascot error focus order and prevent initial Salud palette flicker; original auth and permissions unchanged.

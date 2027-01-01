@@ -81,8 +81,8 @@ form.addEventListener('submit', async event => {
   clearErrors();
   const userEmail = email.value.trim();
   const secret = password.value;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) { error('email','Escribe un correo válido.'); email.focus(); return; }
-  if (secret.length < 6) { error('pass','La contraseña lleva al menos 6 caracteres.'); password.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) { email.focus(); error('email','Escribe un correo válido.'); return; }
+  if (secret.length < 6) { password.focus(); error('pass','La contraseña lleva al menos 6 caracteres.'); return; }
   setBusy(true);
   try {
     const response = await data.signIn(userEmail,secret);
