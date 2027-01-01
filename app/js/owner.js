@@ -17,7 +17,7 @@ import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e7
 import { statisticsRequest, createStatisticsLoader } from './statistics-remote.js?v=eae8483847';
 import { reportFor, renderStatistics, statCards, statsRemoteMessage } from './statistics-view.js?v=f1d4840379';
 import { roleAvatar } from './team/role-avatar.js?v=c73b3ba3dc';
-import { mountProEntry } from './team/pro-dashboard.js?v=20270101security';
+import { mountProEntry } from './team/pro-dashboard.js?v=20270101account';
 import { mountProInvites, readProInviteLink, mountProTokenSetup } from './team/pro-invite-entry.js?v=63d23b66b1';
 import { mountProLocations } from './team/pro-locations.js?v=c52fbcbdbf';
 import { mountCommercialOwner } from './team/pro-commercial.js?v=51c7b7d06d';
@@ -479,7 +479,7 @@ function screenCuenta() {
   const plan=getPlan(state.business.plan);
   return shell('<div class="pad"><div class="row">'+roleAvatar('owner',null,48)+'<div><b>Dueño</b><p class="sub">'+esc(accountEmail||'Cuenta local')+'</p></div></div><div class="hcard"><div class="hh">Plan '+planNameHtml(plan)+'</div><p class="sub">'+esc(plan.summary)+'</p></div>'
     +(canSelectBusiness?'<button type="button" class="btn outline" data-team-switch-owner>Cambiar negocio</button>':'')
-    +(data.passkeysConfigured?'<a class="btn outline" href="/app/login/?security=1&amp;return='+encodeURIComponent(location.pathname+location.search)+'">Seguridad · Llaves de acceso</a>':'')
+    +(data.passkeysConfigured?'<a class="btn outline" href="/app/login/?security=1&amp;return='+encodeURIComponent(location.pathname+location.search)+'">Seguridad</a>':'')
     +(data.kind==='supabase'?'<button type="button" class="btn outline" data-sign-out data-testid="sign-out">Cerrar sesión</button>':'')+'</div>',{sub:'Mi cuenta',tab:'negocio'});
 }
 function tourContext() {
@@ -716,7 +716,7 @@ function screenAjustes() {
     + '<button type="button" class="setr" data-go="servicios" data-tour="services"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '<button type="button" class="setr" data-go="equipo"><span class="si">' + ic('users', 18) + '</span><span class="t"><b>' + esc(v().teamTitle) + '</b><small>' + activeStaff(state).length + ' ' + esc(v().staffMany.toLowerCase()) + '</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + (data.kind === 'supabase' ? '<button type="button" class="setr" data-go="'+(state.business.plan==='pro'?'proDashboard':'administradores')+'"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Administradores y permisos</b><small>Gestiona quién puede administrar tu negocio</small></span>' + ic('caret-right',16,'var(--muted2)') + '</button>' : '')
-    + (data.passkeysConfigured ? '<a class="setr" href="/app/login/?security=1&amp;return='+encodeURIComponent(location.pathname+location.search)+'"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Seguridad</b><small>Llaves de acceso de tu cuenta</small></span>' + ic('caret-right',16,'var(--muted2)') + '</a>' : '')
+    + (data.passkeysConfigured ? '<a class="setr" href="/app/login/?security=1&amp;return='+encodeURIComponent(location.pathname+location.search)+'"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Seguridad</b><small>Contraseña, llaves y sesiones</small></span>' + ic('caret-right',16,'var(--muted2)') + '</a>' : '')
     + '<button type="button" class="setr" data-go="bloqueos"><span class="si">' + ic('lock', 18) + '</span><span class="t"><b>Bloqueos y descansos</b><small>' + (state.blocks || []).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">' + esc(bookUrl()) + '</div>'

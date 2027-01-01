@@ -1,4 +1,5 @@
-import { createData } from '../../js/data/index.js?v=20270101masterlogin';
+import { createData } from '../../js/data/index.js?v=20270101account';
+import {passwordRules, passwordRuleMessage} from '../../js/auth.js?v=20270101login';
 
 const params = new URLSearchParams(location.search);
 const allowedPaths = new Set(['/app/','/app','/app/index.html','/alta/','/alta','/alta/index.html','/app/admin/','/app/admin','/app/admin/index.html']);
@@ -257,7 +258,9 @@ async function showSettings(){
   view('settings');
   el('master-device-card').hidden=!authorizedMaster;
   if(authorizedMaster)setMasterDeviceLabel();
-  await refreshKeys();
+  for(const id of ['account-password-card','account-sessions-card','account-activity-card'])el(id).hidden=false;
+  el('account-master-protection').hidden=!authorizedMaster;
+  await Promise.all([refreshKeys(),refreshOverview()]);
 }
 async function refreshKeys(){
   const list=el('passkey-list');
@@ -299,3 +302,101 @@ el('master-device-toggle').addEventListener('click',async()=>{
  catch{feedback('settings-feedback','No se pudo cambiar el reconocimiento. Intenta de nuevo.');}
  finally{busy=false;el('master-device-toggle').disabled=false;}
 });
+
+const accountForm=()=>el('account-password-form');
+function accountMessage(message,error=false){
+  const n=el('account-password-feedback');n.textContent=message;n.dataset.error=String(error);
+}
+function paintAccountRules(){
+  const rules=passwordRules(el('account-new').value);
+  el('account-rule-length').dataset.met=String(rules.length);
+  el('account-rule-upper').dataset.met=String(rules.upper);
+  return rules;
+}
+function resetAccountPassword(){
+  accountForm().reset();
+  for(const input of accountForm().querySelectorAll('input[type="text"][autocomplete$="password"]'))input.type='password';
+  for(const b of accountForm().querySelectorAll('.toggle-pass')){b.setAttribute('aria-pressed','false');b.setAttribute('aria-label','Mostrar contraseña');}
+  el('account-nonce-wrap').hidden=true;paintAccountRules();
+}
+function accountError(error){
+  const code=error?.code;
+  if(code==='current_password_mismatch'||code==='current_password_required'||code==='invalid_credentials')return 'La contraseña actual no es correcta.';
+  if(code==='same_password')return 'Tu nueva contraseña debe ser distinta de la actual.';
+  if(code==='weak_password')return 'Elige una contraseña más segura.';
+  if(code==='reauthentication_not_valid'||code==='otp_expired')return 'El código no es válido o ha vencido. Solicita otro.';
+  return 'No pudimos completar el cambio. Revisa tu sesión o vuelve a intentarlo.';
+}
+el('account-password-toggle').addEventListener('click',()=>{
+  if(busy)return;
+  const open=accountForm().hidden;
+  accountForm().hidden=!open;el('account-password-toggle').setAttribute('aria-expanded',String(open));el('account-password-toggle').textContent=open?'Cancelar':'Cambiar contraseña';
+  if(open){resetAccountPassword();accountMessage('');el('account-current').focus();}
+  else{resetAccountPassword();accountMessage('');}
+});
+el('account-new').addEventListener('input',paintAccountRules);
+accountForm().addEventListener('submit',async event=>{
+  event.preventDefault();if(busy||!authenticatedId)return;
+  const current=el('account-current').value,secret=el('account-new').value,repeat=el('account-repeat').value,nonce=el('account-nonce').value.trim();
+  const rules=paintAccountRules();
+  if(!current){accountMessage('Escribe tu contraseña actual.',true);el('account-current').focus();return;}
+  if(!rules.length||!rules.upper){accountMessage(passwordRuleMessage(rules),true);el('account-new').focus();return;}
+  if(current===secret){accountMessage('Tu nueva contraseña debe ser distinta de la actual.',true);return;}
+  if(secret!==repeat){accountMessage('Las contraseñas nuevas no coinciden.',true);el('account-repeat').focus();return;}
+  if(!el('account-nonce-wrap').hidden&&!nonce){accountMessage('Solicita e introduce el código de seguridad.',true);return;}
+  busy=true;busyButton(el('account-save-password'),true);accountMessage('');
+  try{
+    await data.updateOwnPassword(authenticatedId,current,secret,nonce);
+    resetAccountPassword();accountMessage('Contraseña actualizada. Revisa tus sesiones y cierra las que ya no utilizas.');
+    await refreshOverview();
+  }catch(e){
+    if(e?.code==='reauthentication_needed'){el('account-nonce-wrap').hidden=false;accountMessage('Necesitamos una comprobación adicional. Solicita un código a tu correo.');}
+    else accountMessage(accountError(e),true);
+  }finally{busy=false;busyButton(el('account-save-password'),false);}
+});
+el('account-send-nonce').addEventListener('click',async()=>{
+  if(busy||!authenticatedId)return;busy=true;busyButton(el('account-send-nonce'),true);
+  try{await data.requestPasswordNonce(authenticatedId);accountMessage('Código solicitado. Revisa tu correo y escribe el código.');el('account-nonce').focus();}
+  catch{accountMessage('No pudimos enviar el código. Espera un momento e inténtalo de nuevo.',true);}
+  finally{busy=false;busyButton(el('account-send-nonce'),false);}
+});
+function formatSecurityDate(value){
+  const d=new Date(value);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'}).format(d):'Fecha no disponible';
+}
+function accountRow(list,title,description){
+  const row=document.createElement('li'),b=document.createElement('strong'),small=document.createElement('small');b.textContent=title;small.textContent=description;row.append(b,small);list.append(row);
+}
+async function refreshOverview(){
+  const sessions=el('account-sessions'),activity=el('account-activity'),uid=authenticatedId;
+  sessions.replaceChildren();activity.replaceChildren();
+  accountRow(sessions,'Consultando sesiones…','');accountRow(activity,'Consultando actividad…','');
+  const labels={login:'Inicio de sesión',logout:'Cierre de sesión',user_updated_password:'Contraseña actualizada',user_recovery_requested:'Recuperación solicitada',user_reauthenticate_requested:'Verificación adicional solicitada',passkey_created:'Llave de acceso agregada',passkey_updated:'Llave de acceso actualizada',passkey_deleted:'Llave de acceso eliminada',factor_unenrolled:'Factor de seguridad retirado',factor_updated:'Factor de seguridad actualizado',identity_linked:'Método de acceso vinculado',identity_unlinked:'Método de acceso desvinculado'};
+  try{
+    const result=await data.accountSecurityOverview(uid);
+    if(uid!==authenticatedId)return;
+    sessions.replaceChildren();activity.replaceChildren();
+    for(const s of result.sessions){accountRow(sessions,(s.device||'Dispositivo')+(s.this_session?' · Esta sesión':''),'Última renovación: '+formatSecurityDate(s.last_seen));}
+    if(!result.sessions.length)accountRow(sessions,'Sin sesiones registradas','');
+    for(const a of result.activity){if(labels[a.action])accountRow(activity,labels[a.action],formatSecurityDate(a.created_at));}
+    if(!activity.children.length)accountRow(activity,'Aún no hay actividad registrada','Solo se muestran eventos disponibles en el registro del proveedor.');
+  }catch{
+    sessions.replaceChildren();activity.replaceChildren();
+    accountRow(sessions,'No se pudieron consultar las sesiones','Puedes utilizar los botones para cerrar sesiones.');
+    accountRow(activity,'No se pudo consultar la actividad','Vuelve a intentar más tarde.');
+  }
+}
+el('account-refresh').addEventListener('click',async()=>{if(busy)return;busy=true;busyButton(el('account-refresh'),true);try{await refreshOverview();}finally{busy=false;busyButton(el('account-refresh'),false);}});
+async function closeSecuritySessions(scope){
+  if(busy||!authenticatedId)return;
+  const all=scope==='global';
+  if(!window.confirm(all?'¿Cerrar todas las sesiones, incluida esta? Tendrás que iniciar sesión de nuevo.':'¿Cerrar las otras sesiones de tu cuenta? Esta sesión seguirá abierta.'))return;
+  busy=true;const button=el(all?'account-close-all':'account-close-others');busyButton(button,true);
+  try{
+    await data.closeAccountSessions(authenticatedId,scope);
+    if(all){authenticatedId='';resetAccountPassword();flag(localFlag,false);location.replace('/app/login/?return='+encodeURIComponent(destination)+(brand==='salud'?'&brand=salud':''));return;}
+    feedback('settings-feedback','Se solicitó el cierre de las otras sesiones.');await refreshOverview();
+  }catch{feedback('settings-feedback','No se pudo confirmar el cierre de sesiones. Intenta de nuevo.');}
+  finally{busy=false;busyButton(button,false);}
+}
+el('account-close-others').addEventListener('click',()=>closeSecuritySessions('others'));
+el('account-close-all').addEventListener('click',()=>closeSecuritySessions('global'));

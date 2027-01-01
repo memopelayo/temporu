@@ -106,7 +106,7 @@ export function mountProEntry(root,data,scope,requested,userId){
     pad.append(picker);
   }
   pad.append(button('Ayuda · Reportar un problema',()=>window.TemporuMonitor?.open('pro')));
-  if(data.passkeysConfigured)pad.append(button('Seguridad · Llaves de acceso',()=>location.assign('/app/login/?security=1&return='+encodeURIComponent(location.pathname+location.search))));
+  if(data.passkeysConfigured)pad.append(button('Seguridad',()=>location.assign('/app/login/?security=1&return='+encodeURIComponent(location.pathname+location.search))));
   pad.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
 }
 function canOperate(row){return (row.permissions||[]).some(x=>['appointments','staff','catalog'].includes(x));}

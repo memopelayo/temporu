@@ -8,3 +8,6 @@ body[data-view="recovery-success"] .view-recovery-success {display:block}
 .recovery-rules li[data-met="true"]::before {content:"✓";color:var(--success)}
 .view-recovery-invalid .offer-actions {margin-top:24px}
 .view-recovery-reset .form {gap:14px}
+
+.view h1[tabindex="-1"]:focus{outline:none}
+.view-recovery-request .recovery-card{margin-top:12px}

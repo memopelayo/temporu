@@ -13,6 +13,8 @@ import { normalizeBookingOrigin } from '../booking-origin.js?v=beee3d9696';
 import { createTeamAccess } from '../team/connection.js?v=20261230a3';
 import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js?v=20261229a1';
 
+import {createAccountSecurity} from './account-security.js?v=20270101account';
+
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
 const PASSKEY_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/+esm';
 const ACTIVE_KEY = 'agenda-citas-v1:supabase-active';
@@ -558,6 +560,7 @@ export function createSupabaseAdapter(config) {
     team: createTeamAccess(ensure,url),
     media,
     session,
+    ...createAccountSecurity(ensure),
     passkeysConfigured:config.passkeysConfigured === true,
     passkeysAvailable,
     masterAppearanceIssue, masterAppearanceCheck, masterAppearanceForget,

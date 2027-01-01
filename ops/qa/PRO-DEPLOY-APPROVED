@@ -64,3 +64,5 @@ QA only: correct mascot error focus order and prevent initial Salud palette flic
 2027-01-01: approved login recovery UI; retain isolated recovery client, exact provider redirect and password rules.
 
 2027-01-01: QA account activation and welcome, branded Pro invitation and special QA OTP email.
+
+2027-01-01: account security settings, native password reauthentication, sessions and personal activity, QA only. Master server session guard, no MFA enrollment forced.

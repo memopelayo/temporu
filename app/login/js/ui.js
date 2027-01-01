@@ -25,7 +25,7 @@
       leadBio: 'Tu agenda de negocio está lista. Entra con tu llave de acceso.',
       offerLead: 'La próxima vez podrás entrar a Temporu Negocios sin escribir tu contraseña.',
       offerSkip: 'Ahora no, ir a mi agenda',
-      settingsLead: 'Administra las llaves de acceso vinculadas a tu cuenta de Temporu Negocios.',
+      settingsLead: 'Administra tu contraseña, las llaves de acceso y tus sesiones.',
       footNotePrefix: '¿Aún no tienes cuenta? ',
       footNoteLink: 'Crear cuenta',
       footNoteIsRevert: false
@@ -39,7 +39,7 @@
       leadBio: 'Tu agenda de consultas está lista. Entra con tu llave de acceso.',
       offerLead: 'Abre tu consultorio y agenda de pacientes más rápido la próxima vez.',
       offerSkip: 'Ahora no, ir al consultorio',
-      settingsLead: 'Administra las llaves de acceso vinculadas a tu cuenta profesional de Temporu Salud.',
+      settingsLead: 'Administra tu contraseña, las llaves de acceso y tus sesiones.',
       footNotePrefix: '¿Aún no tienes cuenta? ',
       footNoteLink: 'Crear cuenta',
       footNoteIsRevert: false
@@ -53,7 +53,7 @@
       leadBio: 'El centro privado de Temporu está listo. Entra con tu llave de acceso.',
       offerLead: 'La próxima vez podrás entrar al centro de control sin escribir tu contraseña.',
       offerSkip: 'Ahora no, ir al centro de control',
-      settingsLead: 'Administra las llaves de acceso vinculadas a tu cuenta del centro de control.',
+      settingsLead: 'Administra tu contraseña, las llaves de acceso y tus sesiones.',
       footNotePrefix: 'Acceso privado · ',
       footNoteLink: 'Cambiar de cuenta',
       footNoteIsRevert: true

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/division-lockup.css">
   <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/account-security.css?v=1">
 </head>
 <body data-brand="negocios" data-view="first"  data-capability="generic">
   <script>if(new URLSearchParams(location.search).get("brand")==="salud")document.body.dataset.brand="salud";</script>
@@ -211,24 +212,44 @@
         <div class="settings-head">
           <div>
             <p class="eyebrow">Seguridad de la cuenta</p>
-            <h1 id="t-settings">Llaves de acceso</h1>
-            <p class="lead" data-copy="settingsLead">Administra las llaves de acceso vinculadas a tu cuenta de Temporu Negocios.</p>
+            <h1 id="t-settings">Seguridad de tu cuenta</h1>
+            <p class="lead" data-copy="settingsLead">Administra tu contraseña, las llaves de acceso y tus sesiones.</p>
           </div>
-          <button class="btn btn-solid btn-sm" id="btn-add-passkey" type="button">
-            <span class="lbl">+ Agregar llave de acceso</span>
-          </button>
+
         </div>
 
         <div class="banner banner--success" id="settings-feedback" role="status" aria-live="polite"></div>
 
-        <div class="settings-card" id="master-device-card" hidden><div class="settings-card-head"><div><h2>Reconocimiento de este navegador</h2><p>Personaliza la entrada Master sin iniciar sesión ni sustituir la autenticación.</p></div></div><div class="settings-foot"><button type="button" class="btn btn-line btn-block" id="master-device-toggle">Reconocer este navegador</button></div></div><div class="settings-card">
+        <div class="settings-card" id="account-password-card" hidden>
+ <div class="settings-card-head"><div><h2>Contraseña</h2><p>Cambia tu contraseña sin salir de Temporu.</p></div><button type="button" class="btn btn-line btn-sm" id="account-password-toggle" aria-expanded="false" aria-controls="account-password-form">Cambiar contraseña</button></div>
+ <form class="form account-form" id="account-password-form" novalidate hidden>
+  <div class="field"><label for="account-current">Contraseña actual</label><div class="control"><input id="account-current" type="password" autocomplete="current-password" required maxlength="72"><button class="toggle-pass" type="button" aria-controls="account-current" aria-pressed="false" aria-label="Mostrar contraseña"><svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></button></div></div>
+  <div class="field"><label for="account-new">Nueva contraseña</label><div class="control"><input id="account-new" type="password" autocomplete="new-password" required maxlength="72"><button class="toggle-pass" type="button" aria-controls="account-new" aria-pressed="false" aria-label="Mostrar contraseña"><svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></button></div></div>
+  <ul class="account-rules" aria-label="Requisitos"><li id="account-rule-length">Entre 8 y 72 caracteres</li><li id="account-rule-upper">Al menos una mayúscula</li></ul>
+  <div class="field"><label for="account-repeat">Confirmar nueva contraseña</label><div class="control"><input id="account-repeat" type="password" autocomplete="new-password" required maxlength="72"><button class="toggle-pass" type="button" aria-controls="account-repeat" aria-pressed="false" aria-label="Mostrar contraseña"><svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></button></div></div>
+  <div id="account-nonce-wrap" hidden><div class="field"><label for="account-nonce">Código de seguridad del correo</label><div class="control"><input id="account-nonce" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></div></div><button class="btn btn-line btn-sm" type="button" id="account-send-nonce">Enviar código</button><p class="note">Para sesiones antiguas necesitamos verificar tu correo de nuevo.</p></div>
+  <p class="account-message" id="account-password-feedback" role="status" aria-live="polite"></p>
+  <button type="submit" class="btn btn-solid btn-block" id="account-save-password"><span class="lbl">Guardar nueva contraseña</span></button>
+  <a href="/alta/recuperar.html" class="account-recovery">¿Olvidaste tu contraseña actual?</a>
+ </form>
+ </div>
+ <div class="settings-card" id="account-sessions-card" hidden>
+ <div class="settings-card-head"><div><h2>Sesiones y dispositivos</h2><p>Consulta tus sesiones registradas y cierra las que no estés utilizando.</p></div><button type="button" class="btn btn-line btn-sm" id="account-refresh">Actualizar</button></div>
+ <ul class="account-list" id="account-sessions"><li>Consultando sesiones…</li></ul>
+ <div class="settings-foot account-actions"><button type="button" class="btn btn-line btn-block" id="account-close-others">Cerrar otras sesiones</button><button type="button" class="btn btn-line btn-block" id="account-close-all">Cerrar todas las sesiones</button><p>Las sesiones cerradas dejan de renovarse; el acceso ya emitido puede durar hasta que caduque. Cerrar sesiones no elimina tus llaves de acceso.</p></div>
+ </div>
+ <div class="settings-card" id="account-activity-card" hidden>
+ <div class="settings-card-head"><div><h2>Actividad de seguridad</h2><p>Últimos 30 días · hasta 20 eventos registrados por el proveedor.</p></div></div>
+ <ul class="account-list" id="account-activity"><li>Consultando actividad…</li></ul>
+ </div>
+ <div class="settings-card" id="account-master-protection" hidden><div class="settings-card-head"><div><h2>Protección de Admin Maestro</h2><p>Esta cuenta tiene acceso a la administración de Temporu. Protege tu correo, configura una llave de acceso y revisa periódicamente las sesiones. El reconocimiento visual del navegador no concede permisos.</p></div></div></div><div class="settings-card" id="master-device-card" hidden><div class="settings-card-head"><div><h2>Reconocimiento de este navegador</h2><p>Personaliza la entrada Master sin iniciar sesión ni sustituir la autenticación.</p></div></div><div class="settings-foot"><button type="button" class="btn btn-line btn-block" id="master-device-toggle">Reconocer este navegador</button></div></div><div class="settings-card">
           <div class="settings-card-head">
             <div>
-              <h2>Dispositivos y gestores con acceso</h2>
+              <h2>Llaves de acceso</h2>
               <p>Las llaves pueden sincronizarse entre tus dispositivos mediante iCloud Keychain o Google Password Manager.</p>
             </div>
           </div>
-          <ul class="passkey-list" id="passkey-list"></ul>
+          <div class="account-key-action"><button class="btn btn-solid btn-sm" id="btn-add-passkey" type="button"><span class="lbl">+ Agregar llave de acceso</span></button></div><ul class="passkey-list" id="passkey-list"></ul>
           <div class="settings-foot">
             Si pierdes un dispositivo o ya no lo utilizas, elimina su llave de acceso aquí. Siempre conservarás tu acceso con correo y contraseña.
           </div>
@@ -279,7 +300,7 @@
   </footer>
 
   <script src="js/mascota.js"></script>
-  <script src="js/ui.js?v=3"></script>
-  <script type="module" src="js/real-auth.js?v=5"></script>
+  <script src="js/ui.js?v=20270101account"></script>
+  <script type="module" src="js/real-auth.js?v=20270101account"></script>
 </body>
 </html>
