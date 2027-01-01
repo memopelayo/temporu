@@ -62,3 +62,5 @@ QA only: correct mascot error focus order and prevent initial Salud palette flic
 2027-01-01: cosmetic Master recognition with explicit browser opt-in, expiring opaque token and server-side authorization unchanged.
 2027-01-01: QA returning-account text and security link access for Pro roles.
 2027-01-01: approved login recovery UI; retain isolated recovery client, exact provider redirect and password rules.
+
+2027-01-01: QA account activation and welcome, branded Pro invitation and special QA OTP email.

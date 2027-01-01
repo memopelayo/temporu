@@ -1,5 +1,5 @@
 import { supabaseConfig } from './data/config.js?v=20270101passkey';
-import { createRecovery, recoveryPageLocation } from './password-recovery.js?v=20270101design';
+import { createRecovery, recoveryPageLocation } from './password-recovery.js?v=20270101welcome';
 import { passwordRules, passwordRuleMessage } from './auth.js?v=c3f9de5d18';
 
 const page = recoveryPageLocation(location.hash, location.search);
@@ -108,9 +108,10 @@ reset.addEventListener('submit',async event=>{
       if(master){identity('master');for(const a of document.querySelectorAll('[data-recovery-back]'))a.href='/app/login/?return=%2Falta%2F';}
     }
     await recovery.update(secret);
-    await recovery.completeAlta();
+    const activation=await recovery.completeAlta();
     await recovery.finish();
     verified=false;pass.value='';repeat.value='';
+    if(activation?.activated){el('t-rec-success').replaceChildren(document.createTextNode('¡Te damos la'),document.createElement('br'),document.createTextNode('bienvenida!'));document.querySelector('.view-recovery-success .lead').textContent='Tu acceso personal está listo. Entra cuando tu agenda haya sido configurada.';}
     view('success');mascot?.celebrate();
   }catch(err){
     if(!verified && err?.message==='El enlace no es válido o expiró.')invalid('El enlace no es válido o expiró. Solicita otro para continuar.');

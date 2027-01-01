@@ -63,8 +63,10 @@ export async function createRecovery(config, origin, factory) {
     async completeAlta() {
       if (!verified) return;
       try {
-        await client.functions.invoke('alta-cliente', { body: { action: 'complete' } });
+        const result=await client.functions.invoke('alta-cliente', { body: { action: 'complete' } });
+        return {activated:!result.error && result.data?.passwordSet===true};
       } catch (_) { /* a recovered owner account may not be in an alta */ }
+      return {activated:false};
     },
     async finish() {
       verified = false;
