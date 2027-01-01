@@ -73,8 +73,8 @@ h1{max-width:850px}
  .copy{display:contents}
  .intro{order:0;display:flex;flex-direction:column;align-items:center;padding:0 4px}
  .art{order:1;margin-top:22px;min-height:430px}
- .actions{display:flex;order:2;justify-content:center;width:100%;padding-top:16px;padding-bottom:8px}
- .back{margin:0}
+ .actions{display:flex;order:2;justify-content:center;align-items:center;gap:10px;width:100%;min-width:0;padding-top:16px;padding-bottom:8px}
+ .actions .back{flex:1 1 0;min-width:0;width:100%;max-width:358px;margin:0;padding-inline:16px;white-space:normal;line-height:1.2;text-align:center}
 }
 @media(min-width:600px) and (max-width:899px){
  .team{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr}
@@ -142,4 +142,10 @@ h1 .title-a::after{content:""; }
 @media(min-width:600px) and (max-width:899px){
  .team{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:20px}
  .figure{min-height:180px}
+}
+
+/* On narrow phones stack the two CTAs to prevent horizontal viewport overflow. */
+@media(max-width:480px){
+ .actions{flex-direction:column}
+ .actions .back{flex:none}
 }
