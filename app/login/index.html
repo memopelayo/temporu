@@ -142,6 +142,11 @@
           <span>Tu llave de acceso se guarda en tu gestor de contraseñas y puede estar disponible en tus otros dispositivos. Puedes administrarla o eliminarla cuando quieras en Configuración → Seguridad.</span>
         </div>
 
+        <label id="master-remember" class="optin" hidden>
+          <input type="checkbox" id="master-remember-check">
+          <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+          <span class="optin-txt"><span class="optin-title">Reconocer este navegador</span><span class="optin-sub">Durante 30 días, Temporu puede mostrarte la identidad Master al escribir tu correo. No inicia sesión ni concede permisos. No actives esto en un equipo compartido.</span></span>
+        </label>
         <p id="offer-status" role="status" aria-live="polite"></p><div class="offer-actions">
           <button class="btn btn-solid btn-block" type="button" id="btn-enroll">
             <span class="lbl">
@@ -216,7 +221,7 @@
 
         <div class="banner banner--success" id="settings-feedback" role="status" aria-live="polite"></div>
 
-        <div class="settings-card">
+        <div class="settings-card" id="master-device-card" hidden><div class="settings-card-head"><div><h2>Reconocimiento de este navegador</h2><p>Personaliza la entrada Master sin iniciar sesión ni sustituir la autenticación.</p></div></div><div class="settings-foot"><button type="button" class="btn btn-line btn-block" id="master-device-toggle">Reconocer este navegador</button></div></div><div class="settings-card">
           <div class="settings-card-head">
             <div>
               <h2>Dispositivos y gestores con acceso</h2>
@@ -275,6 +280,6 @@
 
   <script src="js/mascota.js"></script>
   <script src="js/ui.js?v=2"></script>
-  <script type="module" src="js/real-auth.js?v=3"></script>
+  <script type="module" src="js/real-auth.js?v=4"></script>
 </body>
 </html>

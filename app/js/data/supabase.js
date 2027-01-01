@@ -127,6 +127,25 @@ export function createSupabaseAdapter(config) {
     if (error) throw error;
   }
 
+  // Opaque, cosmetic-only device relay. No role or access decision is made here.
+  async function masterAppearanceIssue(previous) {
+    const client=await ensure();
+    const {data,error}=await client.rpc('temporary_master_appearance_issue',{p_previous:previous||null});
+    if(error||!(/^[0-9a-f]{64}$/.test(data))) throw new Error('No se pudo reconocer este navegador.');
+    return data;
+  }
+  async function masterAppearanceCheck(token,email) {
+    if(!/^[0-9a-f]{64}$/.test(token)||!email) return false;
+    const client=await ensure();
+    const {data,error}=await client.rpc('temporary_master_appearance_check',{p_token:token,p_email:email});
+    return !error&&data===true;
+  }
+  async function masterAppearanceForget(token) {
+    if(!/^[0-9a-f]{64}$/.test(token))return;
+    const client=await ensure();
+    const {error}=await client.rpc('temporary_master_appearance_forget',{p_token:token});
+    if(error)throw new Error('No se pudo revocar el reconocimiento.');
+  }
   async function signUp() {
     return {
       user: null,
@@ -541,6 +560,7 @@ export function createSupabaseAdapter(config) {
     session,
     passkeysConfigured:config.passkeysConfigured === true,
     passkeysAvailable,
+    masterAppearanceIssue, masterAppearanceCheck, masterAppearanceForget,
     verifiedUser, signInPasskey, registerPasskey, listPasskeys, deletePasskey, renamePasskey,
     signIn,
     signUp,

@@ -1,4 +1,4 @@
-import { createData } from '../../js/data/index.js?v=20270101passkey';
+import { createData } from '../../js/data/index.js?v=20270101masterlogin';
 
 const params = new URLSearchParams(location.search);
 const allowedPaths = new Set(['/app/','/app','/app/index.html','/alta/','/alta','/alta/index.html','/app/admin/','/app/admin','/app/admin/index.html']);
@@ -30,6 +30,29 @@ const localFlag = 'temporu-passkey-return-v1';
 const offerFlag = 'temporu-passkey-offer-v1';
 let authorizedMaster = false;
 let authenticatedId = '';
+const deviceKey='temporu-master-appearance-v1';
+let appearanceRevision=0, appearanceTimer;
+let appearanceMatch='';
+function deviceToken(){try{return localStorage.getItem(deviceKey)||'';}catch{return '';}}
+function storeDevice(token){try{if(token)localStorage.setItem(deviceKey,token);else localStorage.removeItem(deviceKey);}catch{return false;}return true;}
+function setMasterDeviceLabel(){el('master-device-toggle').textContent=deviceToken()?'Olvidar este navegador':'Reconocer este navegador';}
+async function rememberDevice(){
+  if(!authorizedMaster||(await data.verifiedUser())?.id!==authenticatedId)throw new Error('La sesión cambió.');
+  const token=await data.masterAppearanceIssue(deviceToken());
+  if(!storeDevice(token)){await data.masterAppearanceForget(token);throw new Error('El navegador no permite guardar el reconocimiento.');}
+}
+function scheduleAppearance(){
+  const revision=++appearanceRevision;clearTimeout(appearanceTimer);
+  const value=email.value.trim().toLowerCase();
+  if(appearanceMatch && appearanceMatch!==value){appearanceMatch='';ui.revertIdentity({instant:true});}
+  if(!data?.passkeysConfigured||busy||!deviceToken()||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)))return;
+  appearanceTimer=setTimeout(async()=>{try{
+    const recognized=await data.masterAppearanceCheck(deviceToken(),value);
+    if(revision!==appearanceRevision||busy||email.value.trim().toLowerCase()!==value)return;
+    if(recognized){appearanceMatch=value;ui.transformTo('master',{at:'pre-password',reason:'recognized-browser'});}
+    else if(ui.getIdentity().brand==='master'){appearanceMatch='';ui.revertIdentity({instant:true});}
+  }catch{}},250);
+}
 function getFlag(key) { try { return localStorage.getItem(key) === '1'; } catch { return false; } }
 function flag(key, on) { try { if(on) localStorage.setItem(key,'1'); else localStorage.removeItem(key); } catch {} }
 function cancelled(error) { return /NotAllowedError|AbortError|ABORTED|CANCELLED|CANCELED|cancelled|canceled/i.test([error?.name,error?.code,error?.message].join(' ')); }
@@ -96,6 +119,7 @@ form.addEventListener('submit', async event => {
   const secret = password.value;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) { email.focus(); error('email','Escribe un correo válido.'); return; }
   if (secret.length < 6) { password.focus(); error('pass','La contraseña lleva al menos 6 caracteres.'); return; }
+  ++appearanceRevision;clearTimeout(appearanceTimer);
   setBusy(true);
   try {
     const response = await data.signIn(userEmail,secret);
@@ -147,25 +171,47 @@ async function authenticated(user, byPassword) {
   authenticatedId = user.id;
   authorizedMaster = await verifyMaster();
   if(authorizedMaster) ui.transformTo('master',{at:'post-password',instant:true,user:{name:user.name||''}});
+  else if(ui.getIdentity().brand==='master')ui.revertIdentity({instant:true});
   password.value='';
   // For Salud only Master is live. Keep that division a visual preview.
   if(brand==='salud'&&!authorizedMaster){success(false);return;}
   if(securityMode){await showSettings();return;}
-  if(byPassword && data.passkeysAvailable && (el('optin-bio').checked || !getFlag(offerFlag))) {
-    flag(offerFlag,true);
-    setBusy(false);
-    view('offer');
-    el('btn-enroll').focus();
+  const offerPasskey=byPassword&&data.passkeysAvailable&&(el('optin-bio').checked||!getFlag(offerFlag));
+  let knownMasterDevice=false;
+  if(authorizedMaster&&data.passkeysConfigured&&deviceToken()){
+    try{knownMasterDevice=await data.masterAppearanceCheck(deviceToken(),user.email);}catch{}
+  }
+  const offerMaster=authorizedMaster&&data.passkeysConfigured&&!knownMasterDevice;
+  if(offerPasskey||offerMaster){
+    if(offerPasskey)flag(offerFlag,true);
+    const offer=document.querySelector('.view-offer');
+    offer.querySelector('.offer-head').hidden=!offerPasskey;
+    offer.querySelector('.sync-note').hidden=!offerPasskey;
+    el('btn-enroll').hidden=!offerPasskey;
+    el('master-remember').hidden=!offerMaster;
+    el('master-remember-check').checked=false;
+    setBusy(false);view('offer');
+    (offerPasskey?el('btn-enroll'):el('master-remember-check')).focus();
     return;
   }
   success(authorizedMaster);
 }
 
-el('btn-skip').addEventListener('click',()=>success(authorizedMaster));
+async function maybeRemember(){
+  if(!el('master-remember').hidden&&el('master-remember-check').checked){await rememberDevice();el('master-remember-check').checked=false;}
+}
+el('btn-skip').addEventListener('click',async()=>{
+  if(busy)return;
+  busy=true;el('btn-skip').disabled=true;el('btn-enroll').disabled=true;
+  try{await maybeRemember();success(authorizedMaster);}
+  catch{feedback('offer-status','No pudimos reconocer este navegador. Desmarca la opción para continuar.');}
+  finally{busy=false;el('btn-skip').disabled=false;el('btn-enroll').disabled=false;}
+});
 el('btn-enroll').addEventListener('click',async()=>{
   if(busy)return;
   busy=true; busyButton(el('btn-enroll'),true); el('btn-skip').disabled=true; feedback('offer-status','');
   try{
+    await maybeRemember();
     if((await data.verifiedUser())?.id!==authenticatedId)throw new Error('La sesión cambió.');
     await data.registerPasskey();
     flag(localFlag,true);
@@ -207,6 +253,8 @@ async function showSettings(){
   el('security-back').href=authorizedMaster && isGeneric?'/alta/':destination;
   el('btn-add-passkey').disabled=!data.passkeysAvailable;
   view('settings');
+  el('master-device-card').hidden=!authorizedMaster;
+  if(authorizedMaster)setMasterDeviceLabel();
   await refreshKeys();
 }
 async function refreshKeys(){
@@ -215,7 +263,7 @@ async function refreshKeys(){
   const empty=msg=>{const row=document.createElement('li');row.textContent=msg;list.append(row);};
   try {
     const keys=await data.listPasskeys();
-    if(!keys.length){empty('Aún no tienes llaves de acceso.');return;}
+    if(!keys.length){flag(localFlag,false);empty('Aún no tienes llaves de acceso.');return;}
     for(const key of keys){
       const row=document.createElement('li');row.className='passkey-row';
       const details=document.createElement('div');
@@ -239,3 +287,13 @@ async function changeKey(action,msg){
   finally{busy=false;el('btn-add-passkey').disabled=!data.passkeysAvailable;}
 }
 el('btn-add-passkey').addEventListener('click',()=>changeKey(async()=>{await data.registerPasskey();flag(localFlag,true);},'Llave de acceso agregada.'));
+
+email.addEventListener('input',scheduleAppearance);
+email.addEventListener('change',scheduleAppearance);
+el('master-device-toggle').addEventListener('click',async()=>{
+ if(busy||!authorizedMaster)return;
+ busy=true;el('master-device-toggle').disabled=true;
+ try{const token=deviceToken();if(token){await data.masterAppearanceForget(token);storeDevice('');}else await rememberDevice();setMasterDeviceLabel();feedback('settings-feedback',token?'Reconocimiento eliminado.':'Navegador reconocido durante 30 días.');}
+ catch{feedback('settings-feedback','No se pudo cambiar el reconocimiento. Intenta de nuevo.');}
+ finally{busy=false;el('master-device-toggle').disabled=false;}
+});
