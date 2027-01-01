@@ -15,6 +15,14 @@ export function parseRecovery(hash) {
   if (p.get('access_token') && p.get('refresh_token')) return { kind: 'session', access_token:p.get('access_token'), refresh_token:p.get('refresh_token') };
   return { kind: 'invalid' };
 }
+// The only additional URL parameter is a public visual division, never a role.
+export function recoveryPageLocation(hash, search) {
+  const query = new URLSearchParams(String(search || '').replace(/^\?/, ''));
+  const brand = query.get('brand') === 'salud' ? 'salud' : query.get('brand') === 'negocios' ? 'negocios' : null;
+  query.delete('brand');
+  const remaining = query.toString();
+  return { brand, info:parseRecovery(hash || (remaining ? '?' + remaining : '')) };
+}
 export async function createRecovery(config, origin, factory) {
   const redirectTo = recoveryRedirect(config, origin);
   const create = factory || (await import(SDK)).createClient;
@@ -37,6 +45,15 @@ export async function createRecovery(config, origin, factory) {
           : null;
       if (!result || result.error || !result.data?.session) throw new Error('El enlace no es válido o expiró.');
       verified = true;
+    },
+    // Cosmetic only: these calls do not authorize access or change the isolated session.
+    async recognizeAppearance(token,email) {
+      if (config.passkeysEnabled !== true || !/^[0-9a-f]{64}$/.test(token) || !email) return false;
+      try { const {data,error}=await client.rpc('temporary_master_appearance_check',{p_token:token,p_email:email}); return !error && data===true; } catch { return false; }
+    },
+    async verifiedMaster() {
+      if (!verified) return false;
+      try { const {data,error}=await client.rpc('is_platform_master'); return !error && data===true; } catch { return false; }
     },
     async update(password) {
       if (!verified) throw new Error('Primero verifica el enlace de recuperación.');

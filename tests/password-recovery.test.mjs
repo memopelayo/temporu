@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRecovery, parseRecovery, recoveryRedirect} from '../app/js/password-recovery.js';
+import {createRecovery, parseRecovery, recoveryRedirect, recoveryPageLocation} from '../app/js/password-recovery.js';
 const origin='https://temporu-booking-router-test.memopelayo.workers.dev';
 const config={url:'https://rtvtfhdwfemyjfqjpnrm.supabase.co',anonKey:'sb_publishable_fake_test'};
 test('recovery is bound to matching project origin',()=>{
@@ -49,3 +49,26 @@ test('failed recovery cannot be treated as verified',async()=>{
   await assert.rejects(r.verify({kind:'otp',tokenHash:'test'}),/no es válido/);
 });
 
+
+test('recovery page visual division is independent of credentials',()=>{
+  assert.deepEqual(recoveryPageLocation('','?brand=salud'),{brand:'salud',info:{kind:'request'}});
+  assert.deepEqual(recoveryPageLocation('','?brand=master'),{brand:null,info:{kind:'request'}});
+  assert.equal(recoveryPageLocation('','?brand=salud&type=recovery&token_hash=abcdefghijklmnopqrstuvwxyz').info.kind,'otp');
+  assert.equal(recoveryPageLocation('#type=signup&access_token=a&refresh_token=b','?brand=salud').info.kind,'invalid');
+  assert.equal(recoveryPageLocation('','?brand=salud&error_code=otp_expired').info.kind,'invalid');
+});
+test('appearance recognition is cosmetic and verified Master lookup cannot precede recovery verification',async()=>{
+  const calls=[];
+  const r=await createRecovery({...config,passkeysEnabled:true},origin,()=>({
+    rpc:async(name,args)=>{calls.push([name,args]);return {data:true,error:null}},
+    auth:{verifyOtp:async()=>({data:{session:{}},error:null})}
+  }));
+  assert.equal(await r.verifiedMaster(),false);
+  assert.equal(await r.recognizeAppearance('invalid','user@example.invalid'),false);
+  assert.equal(calls.length,0);
+  assert.equal(await r.recognizeAppearance('a'.repeat(64),'user@example.invalid'),true);
+  await assert.rejects(r.update('Password8'),/Primero verifica/);
+  await r.verify({kind:'otp',tokenHash:'test'});
+  assert.equal(await r.verifiedMaster(),true);
+  assert.equal(calls[1][0],'is_platform_master');
+});

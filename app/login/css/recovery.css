@@ -1,0 +1,10 @@
+/* Recovery-only states use the approved login components and tokens. */
+body[data-view="recovery-start"] .view-recovery-start,
+body[data-view="recovery-invalid"] .view-recovery-invalid,
+body[data-view="recovery-success"] .view-recovery-success {display:block}
+.recovery-rules {display:grid;gap:6px;list-style:none;margin:0;padding:0;color:var(--secondary);font-size:13px}
+.recovery-rules li::before {content:"○";display:inline-block;width:19px;color:var(--secondary)}
+.recovery-rules li[data-met="true"] {color:var(--success)}
+.recovery-rules li[data-met="true"]::before {content:"✓";color:var(--success)}
+.view-recovery-invalid .offer-actions {margin-top:24px}
+.view-recovery-reset .form {gap:14px}

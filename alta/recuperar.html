@@ -1,19 +1,189 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es-MX">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#F9F9F7">
-<title>Crea tu contraseña · Temporu</title>
-<link rel="stylesheet" href="../app/styles.css?v=20261229f6">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Temporu · Recuperar contraseña</title>
+  <link rel="stylesheet" href="/app/login/css/tokens.css">
+  <link rel="stylesheet" href="/app/login/css/division-lockup.css">
+  <link rel="stylesheet" href="/app/login/css/components.css">
+  <link rel="stylesheet" href="/app/login/css/recovery.css?v=1">
 </head>
-<body class="owner has-brand">
-<header class="brandbar"><img src="../app/assets/brand/logo-temporu-verde.webp" alt="Temporu" height="28"></header>
-<main class="app" id="app"></main>
-<script src="/app/js/monitor.js?v=48e79bfc35" data-page="signup"></script>
-<script type="module" src="../app/js/recovery-page.js?v=2a0561666d"></script>
+<body data-brand="negocios" data-view="recovery-start"  data-capability="generic">
+
+
+<!-- Encabezado con composición oficial de producción (sin separador) -->
+  <header class="topbar nav">
+    <div class="brand-lockup-slot">
+      <a class="division-lockup brand-lockup--neg" href="/negocios/" aria-label="Temporu Negocios, inicio">
+        <img class="logo" src="/app/login/assets/logos/logo-temporu.png" alt="Temporu" width="963" height="274">
+        <span class="division-label">Negocios</span>
+      </a>
+      <a class="division-lockup salud-brand brand-lockup--sal" href="/salud/" aria-label="Temporu Salud, inicio">
+        <picture>
+          <source srcset="/app/login/assets/logos/temporu-salud-logo.webp" type="image/webp">
+          <img class="logo" src="/app/login/assets/logos/temporu-salud-logo.png" alt="Temporu" width="1200" height="377">
+        </picture>
+        <span class="division-label">Salud</span>
+      </a>
+      <a class="division-lockup master-brand brand-lockup--master" href="/alta/" aria-label="Temporu Master, centro de control">
+        <img class="logo" src="/app/login/assets/logos/logo-temporu.png" alt="Temporu" width="963" height="274">
+        <span class="division-label">Master</span>
+      </a>
+    </div>
+    <a class="help-link" href="/contacto/">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.3"/>
+        <circle cx="12" cy="16.6" r="0.6" fill="currentColor"/>
+      </svg>
+      <span>Ayuda</span>
+    </a>
+  </header>
+
+  <!-- Escenario -->
+  <main class="stage">
+
+<section class="panel view view-recovery-start" aria-labelledby="t-rec-start">
+  <div class="intro"><p class="eyebrow">Recuperación</p><h1 id="t-rec-start">Un momento…</h1><p class="lead" role="status">Preparando tu acceso.</p></div>
+</section>
+<section class="panel view view-recovery-invalid" aria-labelledby="t-rec-invalid">
+  <div class="intro"><p class="eyebrow">Recuperación</p><h1 id="t-rec-invalid">Este enlace ya<br>no está disponible.</h1><p class="lead" id="invalid-copy">Solicita otro enlace seguro para crear o cambiar tu contraseña.</p></div>
+  <div class="offer-actions"><a class="btn btn-solid btn-block" href="/alta/recuperar.html" data-recovery-new>Solicitar otro enlace</a><a class="btn btn-line btn-block" href="/app/login/" data-recovery-back>Volver a iniciar sesión</a></div>
+</section>
+<section class="panel view view-recovery-success" aria-labelledby="t-rec-success">
+  <div class="offer-intro"><p class="eyebrow">Recuperación</p><h1 id="t-rec-success">¡Contraseña<br>lista!</h1><p class="lead">Ya puedes entrar con tu nueva contraseña.</p></div>
+  <div class="recovery-card"><span class="offer-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg>Contraseña actualizada</span><div class="offer-head"><span class="offer-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M10 15l2 2 3-3"/></svg></span><div><h2>Tu acceso está listo</h2><p>Si el alta del negocio sigue en otro dispositivo, continúa allí.</p></div></div><a class="btn btn-solid btn-block" href="/app/login/" data-recovery-back>Iniciar sesión</a></div>
+</section>
+<section class="panel view view-recovery-request" aria-labelledby="t-rec-req">
+      <div class="intro">
+        <a class="back-link" href="/app/login/" data-recovery-back>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          <span>Volver a iniciar sesión</span>
+        </a>
+        <p class="eyebrow">Recuperación</p>
+        <h1 id="t-rec-req">Recupera tu<br>contraseña.</h1>
+        <p class="lead">Te enviaremos un enlace seguro para crear una nueva contraseña.</p>
+      </div>
+      <form class="form" id="recovery-form" method="post" novalidate>
+        <div class="field">
+          <label for="recovery-email">Correo electrónico</label>
+          <div class="control">
+            <input id="recovery-email" type="email" autocomplete="email" inputmode="email" placeholder="tú@negocio.com" required maxlength="320" aria-describedby="request-feedback">
+          </div>
+        </div>
+        <div class="banner banner--danger" id="request-feedback" role="status" aria-live="polite"></div>
+        <button class="btn btn-solid btn-block" type="submit" disabled>
+          <span class="lbl">Enviar enlace de recuperación</span>
+        </button>
+      </form>
+    </section>
+<section class="panel view view-recovery-sent" aria-labelledby="t-rec-sent">
+      <div class="offer-intro">
+        <p class="eyebrow">Recuperación</p>
+        <h1 id="t-rec-sent">Revisa tu<br>correo.</h1>
+        <p class="lead">Utiliza el enlace que recibas para continuar.</p>
+      </div>
+      <div class="recovery-card">
+        <span class="offer-badge">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg>
+          Solicitud recibida
+        </span>
+        <div class="offer-head">
+          <span class="offer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+          </span>
+          <div>
+            <h2>Instrucciones de recuperación</h2>
+            <p>Si el correo coincide con una cuenta registrada, recibirás un enlace para restablecer tu contraseña. Revisa también la carpeta de correo no deseado.</p>
+          </div>
+        </div>
+        <div class="offer-actions">
+          <a class="btn btn-solid btn-block" href="/alta/recuperar.html" data-recovery-new>Solicitar otro enlace</a>
+          <a class="btn btn-line btn-block" href="/app/login/" data-recovery-back>Volver a iniciar sesión</a>
+        </div>
+      </div>
+    </section>
+<section class="panel view view-recovery-reset" aria-labelledby="t-rec-reset">
+      <div class="intro">
+        <p class="eyebrow">Recuperación</p>
+        <h1 id="t-rec-reset">Crea una nueva<br>contraseña.</h1>
+        <p class="lead">Elige una contraseña de entre 8 y 72 caracteres, con al menos una mayúscula.</p>
+      </div>
+      <form class="form" id="reset-form" method="post" novalidate>
+        <div class="field field-pass">
+          <label for="reset-pass">Nueva contraseña</label>
+          <div class="control">
+            <input id="reset-pass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" required minlength="8" maxlength="72" aria-describedby="recovery-rules reset-feedback">
+            <button class="toggle-pass" type="button" aria-controls="reset-pass" aria-pressed="false" aria-label="Mostrar contraseña">
+              <svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6c.46-.07.93-.1 1.4-.1 6 0 9.5 6.1 9.5 6.1a17 17 0 0 1-3.1 3.8M6.4 6.9A16.6 16.6 0 0 0 2.5 12S6 18.1 12 18.1c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+        </div>
+        <ul class="recovery-rules" id="recovery-rules" aria-label="Requisitos de contraseña"><li id="rule-length">Entre 8 y 72 caracteres</li><li id="rule-upper">Al menos una mayúscula</li></ul>
+        <div class="field field-pass">
+          <label for="reset-pass-confirm">Confirmar contraseña</label>
+          <div class="control">
+            <input id="reset-pass-confirm" type="password" autocomplete="new-password" placeholder="Repite tu contraseña" required minlength="8" maxlength="72" aria-describedby="reset-feedback">
+            <button class="toggle-pass" type="button" aria-controls="reset-pass-confirm" aria-pressed="false" aria-label="Mostrar contraseña">
+              <svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6c.46-.07.93-.1 1.4-.1 6 0 9.5 6.1 9.5 6.1a17 17 0 0 1-3.1 3.8M6.4 6.9A16.6 16.6 0 0 0 2.5 12S6 18.1 12 18.1c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="banner banner--danger" id="reset-feedback" role="status" aria-live="polite"></div>
+        <button class="btn btn-solid btn-block" type="submit" disabled>
+          <span class="lbl">Guardar nueva contraseña</span>
+        </button>
+      </form>
+    </section>
+    <!-- ===================== MASCOTA ASOMÁNDOSE (DECORATIVA) ===================== -->
+    <div class="peek" data-temporu-mascot data-assets="/app/login/assets/mascotas" data-motion="animated" aria-hidden="true">
+      <div class="peek-mover">
+        <picture class="peek-layer is-active" data-pose="base">
+          <source srcset="/app/login/assets/mascotas/mascota-neg-base.webp" type="image/webp">
+          <img src="/app/login/assets/mascotas/mascota-neg-base.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="saludo">
+          <source srcset="/app/login/assets/mascotas/mascota-neg-saludo.webp" type="image/webp">
+          <img src="/app/login/assets/mascotas/mascota-neg-saludo.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="mira-formulario">
+          <source srcset="/app/login/assets/mascotas/mascota-neg-mira-formulario.webp" type="image/webp">
+          <img src="/app/login/assets/mascotas/mascota-neg-mira-formulario.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="aparta-mirada">
+          <source srcset="/app/login/assets/mascotas/mascota-neg-aparta-mirada.webp" type="image/webp">
+          <img src="/app/login/assets/mascotas/mascota-neg-aparta-mirada.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="tapa-ojos">
+          <source srcset="/app/login/assets/mascotas/mascota-neg-tapa-ojos.webp" type="image/webp">
+          <img src="/app/login/assets/mascotas/mascota-neg-tapa-ojos.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="sorpresa">
+          <source srcset="/app/login/assets/mascotas/mascota-neg-sorpresa.webp" type="image/webp">
+          <img src="/app/login/assets/mascotas/mascota-neg-sorpresa.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="celebra">
+          <source srcset="/app/login/assets/mascotas/mascota-neg-celebra.webp" type="image/webp">
+          <img src="/app/login/assets/mascotas/mascota-neg-celebra.webp" alt="" width="599" height="901">
+        </picture>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="foot">
+    <span>© Temporu</span>
+    <a href="/privacidad/">Aviso de privacidad</a>
+    <a href="/contacto/">Ayuda</a>
+  </footer>
+
+  <script src="/app/login/js/mascota.js"></script>
+  <script src="/app/login/js/ui.js?v=3"></script>
+  <script type="module" src="/app/js/recovery-page.js?v=20270101design"></script>
 </body>
 </html>
-

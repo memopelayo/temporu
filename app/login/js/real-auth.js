@@ -16,6 +16,8 @@ const isMasterEntry = /^\/(?:alta|app\/admin)(?:\/|$)/.test(destination);
 const brand = params.get('brand') === 'salud' ? 'salud' : 'negocios';
 const ui = window.TemporuLoginUI;
 const mascot = window.TemporuMascot;
+const recoveryLink=document.querySelector('[data-to-recovery]');
+if(recoveryLink)recoveryLink.href='/alta/recuperar.html'+(brand==='salud'?'?brand=salud':'');
 const form = document.getElementById('login-form');
 const email = document.getElementById('login-email');
 const password = document.getElementById('login-pass');
