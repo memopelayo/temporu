@@ -129,7 +129,7 @@
       el.replaceChildren(document.createTextNode('Hola de nuevo,'), document.createElement('br'), document.createTextNode(currentUser.name ? currentUser.name + '.' : 'qué gusto verte.'));
     });
     document.querySelectorAll('[data-user="switch"]').forEach(function (el) {
-      el.textContent = '¿No eres ' + currentUser.name + '?';
+      el.textContent = currentUser.name ? '¿No eres ' + currentUser.name + '?' : '¿Otra cuenta?';
     });
   }
 

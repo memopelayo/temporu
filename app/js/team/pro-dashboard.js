@@ -106,6 +106,7 @@ export function mountProEntry(root,data,scope,requested,userId){
     pad.append(picker);
   }
   pad.append(button('Ayuda · Reportar un problema',()=>window.TemporuMonitor?.open('pro')));
+  if(data.passkeysConfigured)pad.append(button('Seguridad · Llaves de acceso',()=>location.assign('/app/login/?security=1&return='+encodeURIComponent(location.pathname+location.search))));
   pad.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
 }
 function canOperate(row){return (row.permissions||[]).some(x=>['appointments','staff','catalog'].includes(x));}
@@ -134,6 +135,7 @@ export function mountProDashboard(root,data,scope){
   let accessPanel=null;
   if(isOwner&&new URL(location.href).searchParams.has('pro'))heading.append(button('Volver a mi agenda',()=>location.assign('/app/?n='+encodeURIComponent(scope.find(x=>x.local_id===brand)?.slug||''))));
   heading.append(button('Ayuda',()=>window.TemporuMonitor?.open('pro')));
+  if(data.passkeysConfigured)heading.append(button('Seguridad',()=>location.assign('/app/login/?security=1&return='+encodeURIComponent(location.pathname+location.search))));
   if(!isOwner)heading.append(button('Cerrar sesión',async()=>{await data.signOut();location.reload();}));
   if(isOwner){
     const access=el('details');access.append(el('summary','Administradores y permisos'));
