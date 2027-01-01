@@ -13,7 +13,7 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=20270101login';
-import { createData } from './data/index.js?v=20261231leads';
+import { createData } from './data/index.js?v=20270101passkey';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -587,7 +587,7 @@ function renderHome() {
     if(masterTab==='mapa')content=commercialMapFrame();
     if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<p class="md-empty">Negocio no disponible.</p>';}
     if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
-    if(masterTab==='ajustes')content=renderAdminAppearance()+masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button></section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>';
+    if(masterTab==='ajustes')content=renderAdminAppearance()+masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button>'+(data.passkeysConfigured?'<a class="btn outline" href="/app/login/?security=1&amp;return=%2Falta%2F">Seguridad · Llaves de acceso</a>':'')+'</section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>';
     return '<div class="scroll"><main class="master-shell">'+masterBreadcrumb(masterTab,list.find(x=>x.id===masterDetailId)?.name,false,masterDetailOrigin)+'<header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
   }
   const cards=renderBusinessCards(list);

@@ -10,7 +10,7 @@ import {
 } from './availability.js?v=20261230f1';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
 import { promptAuth, showBlocked } from './auth.js?v=20270101login';
-import { createData } from './data/index.js?v=20261230f1';
+import { createData } from './data/index.js?v=20270101passkey';
 import { chooseMembership, memberships } from './team/access.js?v=561b849608';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261230f5';
 import { hasAdvancedStats, statsRange, statsCsv } from './statistics.js?v=31a5e75722';
@@ -715,6 +715,7 @@ function screenAjustes() {
     + '<button type="button" class="setr" data-go="servicios" data-tour="services"><span class="si">' + ic('tag', 18) + '</span><span class="t"><b>Servicios y precios</b><small>' + activeServices(state).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '<button type="button" class="setr" data-go="equipo"><span class="si">' + ic('users', 18) + '</span><span class="t"><b>' + esc(v().teamTitle) + '</b><small>' + activeStaff(state).length + ' ' + esc(v().staffMany.toLowerCase()) + '</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + (data.kind === 'supabase' ? '<button type="button" class="setr" data-go="'+(state.business.plan==='pro'?'proDashboard':'administradores')+'"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Administradores y permisos</b><small>Gestiona quién puede administrar tu negocio</small></span>' + ic('caret-right',16,'var(--muted2)') + '</button>' : '')
+    + (data.passkeysConfigured ? '<a class="setr" href="/app/login/?security=1&amp;return='+encodeURIComponent(location.pathname+location.search)+'"><span class="si">' + ic('lock',18) + '</span><span class="t"><b>Seguridad</b><small>Llaves de acceso de tu cuenta</small></span>' + ic('caret-right',16,'var(--muted2)') + '</a>' : '')
     + '<button type="button" class="setr" data-go="bloqueos"><span class="si">' + ic('lock', 18) + '</span><span class="t"><b>Bloqueos y descansos</b><small>' + (state.blocks || []).length + ' activos</small></span>' + ic('caret-right', 16, 'var(--muted2)') + '</button>'
     + '</div>'
     + '<div class="linkbox"><div class="k">Liga para clientes</div><div class="u" data-testid="public-link">' + esc(bookUrl()) + '</div>'

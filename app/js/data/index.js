@@ -1,7 +1,7 @@
-import { supabaseConfig } from './config.js?v=aca6cf2e39';
+import { supabaseConfig } from './config.js?v=20270101passkey';
 import { createLocalAdapter } from './local.js?v=e5c2b4384d';
 import { classifyKey, supabaseUrlOk } from './map.js?v=20261230f1';
-import { createSupabaseAdapter } from './supabase.js?v=20261231leads';
+import { createSupabaseAdapter } from './supabase.js?v=20270101passkey';
 
 const SECRET_MSG = 'La configuración trae una llave secreta. Quítala: la app nunca usa la llave service_role ni la contraseña de la base.';
 const BAD_MSG = 'Supabase está a medias en la configuración. La app no se conectó.';
@@ -11,17 +11,17 @@ const BAD_MSG = 'Supabase está a medias en la configuración. La app no se cone
  * Sin URL ni llave anon, sigue el adaptador local. Con las dos,
  * habla con Supabase. Una llave secreta no se usa: la pantalla avisa.
  */
-export function createData() {
-  return chooseAdapter(supabaseConfig);
+export function createData(options = {}) {
+  return chooseAdapter(supabaseConfig, options);
 }
 
-export function chooseAdapter(config) {
+export function chooseAdapter(config, options = {}) {
   const url = String((config && config.url) || '').trim();
   const anonKey = String((config && config.anonKey) || '').trim();
   if (!url && !anonKey) return createLocalAdapter();
   if (classifyKey(anonKey) === 'secret') return blocked(SECRET_MSG);
   if (classifyKey(anonKey) !== 'anon' || !supabaseUrlOk(url)) return blocked(BAD_MSG);
-  return createSupabaseAdapter({ url, anonKey, businessMediaEnabled:config?.businessMediaEnabled===true });
+  return createSupabaseAdapter({ url, anonKey, businessMediaEnabled:config?.businessMediaEnabled===true, passkeysConfigured:config?.passkeysEnabled===true, enablePasskeys:config?.passkeysEnabled===true && options.passkeys===true });
 }
 
 function blocked(message) {

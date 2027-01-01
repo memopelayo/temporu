@@ -58,3 +58,4 @@ QA only: deploy verified Leads and 16 public tools in noindex mode; capture endp
 QA only: shared approved Temporu login, existing password authentication/recovery and server-verified Admin Master routing. Static assets and seven offline auth routing checks passed. Passkey and pre-auth device recognition disabled until separately validated. No production, database or security setting changes.
 
 QA only: correct mascot error focus order and prevent initial Salud palette flicker; original auth and permissions unchanged.
+2027-01-01: QA passkeys integration (beta) - password remains enabled; native WebAuthn and security settings, no production deployment.

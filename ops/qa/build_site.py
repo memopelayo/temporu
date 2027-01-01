@@ -53,7 +53,7 @@ def build(target):
                 original = src.read_text()
                 if key in original:
                     raise ValueError('Refusing key already in source production configuration')
-                dest.write_text('export const supabaseConfig = ' + json.dumps({'businessMediaEnabled': media_flag == 'true', 'url': QA_URL, 'anonKey': key, 'monitorRelease': subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).decode().strip()}, indent=2) + ';\n')
+                dest.write_text('export const supabaseConfig = ' + json.dumps({'businessMediaEnabled': media_flag == 'true', 'passkeysEnabled': origin == 'https://temporu-pro-test.memopelayo.workers.dev', 'url': QA_URL, 'anonKey': key, 'monitorRelease': subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).decode().strip()}, indent=2) + ';\n')
             elif path.suffix.lower() in TEXT:
                 value = src.read_text().replace(PROD_ORIGIN, origin)
                 if PROD_PROJECT in value:

@@ -14,6 +14,7 @@ import { createTeamAccess } from '../team/connection.js?v=20261230a3';
 import {createMediaAccess,applyBusinessMedia} from '../team/business-media.js?v=20261229a1';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
+const PASSKEY_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/+esm';
 const ACTIVE_KEY = 'agenda-citas-v1:supabase-active';
 
 function fail(error) {
@@ -35,12 +36,13 @@ export function createSupabaseAdapter(config) {
 
   function ensure() {
     if (!clientPromise) {
-      clientPromise = import(CDN).then(({ createClient }) => createClient(url, anonKey, {
+      clientPromise = import(config.enablePasskeys ? PASSKEY_CDN : CDN).then(({ createClient }) => createClient(url, anonKey, {
         auth: {
           persistSession: true,
           autoRefreshToken: true,
           // Un enlace de confirmación no debe cambiar la sesión master.
           detectSessionInUrl: false,
+          ...(config.enablePasskeys ? {experimental:{passkey:true}} : {}),
         },
       })).catch(() => {
         clientPromise = null;
@@ -55,7 +57,7 @@ export function createSupabaseAdapter(config) {
   function userOf(session) {
     const user = session && session.user;
     if (!user) return null;
-    return { id: user.id, email: user.email || '' };
+    return { id: user.id, email: user.email || '', ...(config.enablePasskeys ? {name:String(user.user_metadata?.full_name || user.user_metadata?.name || '').slice(0,120)} : {}) };
   }
 
   async function session() {
@@ -73,6 +75,56 @@ export function createSupabaseAdapter(config) {
     });
     if (error) return { user: null, message: authErrorMessage(error) };
     return { user: userOf(data.session), message: '' };
+  }
+
+  const passkeysAvailable = config.enablePasskeys === true && typeof window !== 'undefined' && window.isSecureContext && typeof window.PublicKeyCredential === 'function' && !!navigator.credentials;
+  async function passkeyClient(authenticated = true) {
+    if (!config.enablePasskeys) throw new Error('Las llaves de acceso no están habilitadas.');
+    const client = await ensure();
+    if (authenticated) {
+      const result = await client.auth.getUser();
+      if (result.error || !result.data?.user) throw new Error('Inicia sesión de nuevo.');
+    }
+    return client;
+  }
+  async function verifiedUser() {
+    const client = await passkeyClient(false);
+    const result = await client.auth.getUser();
+    if (result.error || !result.data?.user) return null;
+    return userOf({user:result.data.user});
+  }
+  async function signInPasskey() {
+    if (!passkeysAvailable) throw new Error('Dispositivo no compatible.');
+    const client = await passkeyClient(false);
+    const {data,error} = await client.auth.signInWithPasskey();
+    if (error) throw error;
+    if (!data?.session || !data?.user) throw new Error('No se confirmó el acceso.');
+    return {user:userOf(data.session)};
+  }
+  async function registerPasskey() {
+    if (!passkeysAvailable) throw new Error('Dispositivo no compatible.');
+    const client = await passkeyClient();
+    const {data,error} = await client.auth.registerPasskey();
+    if (error) throw error;
+    if (!data) throw new Error('No se confirmó el registro.');
+    return data;
+  }
+  async function listPasskeys() {
+    const client = await passkeyClient();
+    const {data,error} = await client.auth.passkey.list();
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error('No se pudo consultar la lista.');
+    return data;
+  }
+  async function deletePasskey(id) {
+    const client = await passkeyClient();
+    const {error} = await client.auth.passkey.delete({passkeyId:id});
+    if (error) throw error;
+  }
+  async function renamePasskey(id, name) {
+    const client = await passkeyClient();
+    const {error} = await client.auth.passkey.update({passkeyId:id,friendlyName:name});
+    if (error) throw error;
   }
 
   async function signUp() {
@@ -487,6 +539,9 @@ export function createSupabaseAdapter(config) {
     team: createTeamAccess(ensure,url),
     media,
     session,
+    passkeysConfigured:config.passkeysConfigured === true,
+    passkeysAvailable,
+    verifiedUser, signInPasskey, registerPasskey, listPasskeys, deletePasskey, renamePasskey,
     signIn,
     signUp,
     signOut,

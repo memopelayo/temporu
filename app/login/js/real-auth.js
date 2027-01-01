@@ -1,4 +1,4 @@
-import { createData } from '../../js/data/index.js?v=20270101login';
+import { createData } from '../../js/data/index.js?v=20270101passkey';
 
 const params = new URLSearchParams(location.search);
 const allowedPaths = new Set(['/app/','/app','/app/index.html','/alta/','/alta','/alta/index.html','/app/admin/','/app/admin','/app/admin/index.html']);
@@ -24,6 +24,17 @@ const passError = document.getElementById('pass-err-text');
 const emailError = document.getElementById('email-err-text');
 let busy = false;
 let data;
+const el = id => document.getElementById(id);
+const securityMode = params.get('security') === '1';
+const localFlag = 'temporu-passkey-return-v1';
+const offerFlag = 'temporu-passkey-offer-v1';
+let authorizedMaster = false;
+let authenticatedId = '';
+function getFlag(key) { try { return localStorage.getItem(key) === '1'; } catch { return false; } }
+function flag(key, on) { try { if(on) localStorage.setItem(key,'1'); else localStorage.removeItem(key); } catch {} }
+function cancelled(error) { return /NotAllowedError|AbortError|ABORTED|CANCELLED|CANCELED|cancelled|canceled/i.test([error?.name,error?.code,error?.message].join(' ')); }
+function feedback(id,msg) { const n=el(id); n.textContent=msg; n.classList.toggle('is-visible',!!msg); }
+function busyButton(n,on) { n.disabled=on; n.classList.toggle('is-loading',on); n.setAttribute('aria-busy',String(on)); }
 
 function view(state) { document.body.dataset.view = state; }
 function error(field, message) {
@@ -44,6 +55,8 @@ function clearErrors() {
 function setBusy(on) {
   busy = on;
   button.disabled = on;
+  el('btn-use-passkey').disabled = on;
+  el('btn-bio-enter').disabled = on;
   button.classList.toggle('is-loading', on);
   button.setAttribute('aria-busy', String(on));
   view(on ? 'loading' : 'first');
@@ -91,8 +104,7 @@ form.addEventListener('submit', async event => {
       error('pass','El correo o la contraseña no coinciden. Revísalos o recupera tu acceso.');
       return;
     }
-    const master = await verifyMaster();
-    success(master);
+    await authenticated(response.user, true);
   } catch {
     setBusy(false);
     error('pass','No se pudo iniciar sesión. Revisa tu conexión e inténtalo nuevamente.');
@@ -104,10 +116,126 @@ try {
   ui.transformTo(brand,{instant:true, noMascotSwap:false});
   ui.setCapability('generic');
   mascot?.playIntro();
-  data = createData();
+  data = createData({passkeys:true});
   if (data.kind !== 'supabase') throw new Error('No hay conexión de autenticación.');
   button.disabled = false;
+  if (data.passkeysConfigured) {
+    if (data.passkeysAvailable) {
+      document.querySelector('.optin').hidden=false;
+      el('btn-use-passkey').hidden=false;
+    } else { el('banner-unsupported').classList.add('is-visible'); }
+    if(securityMode) {
+      const user=await data.verifiedUser();
+      if(user) await authenticated(user,false);
+    } else if(data.passkeysAvailable && getFlag(localFlag)){
+      ui.setUser({name:''});
+      view('bio');
+      document.querySelector('[data-user="switch"]').textContent='¿Otra cuenta?';
+    }
+  } else if (securityMode) {
+    feedback('settings-feedback','Las llaves de acceso aún no están disponibles.');
+    view('settings');
+    el('btn-add-passkey').disabled=true;
+    el('security-back').href=destination;
+  }
 } catch {
   button.disabled = true;
   error('pass','No se pudo conectar con Temporu. Vuelve a cargar la página.');
 }
+
+async function authenticated(user, byPassword) {
+  authenticatedId = user.id;
+  authorizedMaster = await verifyMaster();
+  if(authorizedMaster) ui.transformTo('master',{at:'post-password',instant:true,user:{name:user.name||''}});
+  password.value='';
+  // For Salud only Master is live. Keep that division a visual preview.
+  if(brand==='salud'&&!authorizedMaster){success(false);return;}
+  if(securityMode){await showSettings();return;}
+  if(byPassword && data.passkeysAvailable && (el('optin-bio').checked || !getFlag(offerFlag))) {
+    flag(offerFlag,true);
+    setBusy(false);
+    view('offer');
+    el('btn-enroll').focus();
+    return;
+  }
+  success(authorizedMaster);
+}
+
+el('btn-skip').addEventListener('click',()=>success(authorizedMaster));
+el('btn-enroll').addEventListener('click',async()=>{
+  if(busy)return;
+  busy=true; busyButton(el('btn-enroll'),true); el('btn-skip').disabled=true; feedback('offer-status','');
+  try{
+    if((await data.verifiedUser())?.id!==authenticatedId)throw new Error('La sesión cambió.');
+    await data.registerPasskey();
+    flag(localFlag,true);
+    success(authorizedMaster);
+  }catch(e){
+    feedback('offer-status',cancelled(e)?'Cancelaste la configuración. Puedes continuar sin llave.':'No pudimos configurar tu llave. Intenta de nuevo o continúa con contraseña.');
+    mascot?.set('error');
+  }finally{busy=false;busyButton(el('btn-enroll'),false);el('btn-skip').disabled=false;}
+});
+el('btn-use-passkey').addEventListener('click',()=>{if(!busy){view('bio');el('btn-bio-enter').focus();}});
+function usePassword(change=false){
+  if(busy)return;
+  if(change){flag(localFlag,false);ui.revertIdentity({clearInputs:true});}
+  view('first');email.focus();
+}
+el('btn-use-password').addEventListener('click',()=>usePassword());
+el('btn-change-account').addEventListener('click',e=>{e.preventDefault();usePassword(true);});
+el('btn-bio-enter').addEventListener('click',async()=>{
+  if(busy||!data?.passkeysAvailable)return;
+  busy=true;
+  busyButton(el('btn-bio-enter'),true);
+  el('btn-use-password').disabled=true;
+  view('bio');
+  for(const id of ['banner-bio-error','banner-bio-cancel'])el(id).classList.remove('is-visible');
+  try{
+    const result=await data.signInPasskey();
+    flag(localFlag,true);
+    await authenticated(result.user,false);
+  }catch(e){
+    const cancel=cancelled(e);
+    view(cancel?'bio-cancel':'bio-error');
+    el(cancel?'banner-bio-cancel':'banner-bio-error').classList.add('is-visible');
+    if(!cancel)mascot?.set('error');
+  }finally{busy=false;busyButton(el('btn-bio-enter'),false);el('btn-use-password').disabled=false;}
+});
+
+async function showSettings(){
+  busy=false;
+  el('security-back').href=authorizedMaster && isGeneric?'/alta/':destination;
+  el('btn-add-passkey').disabled=!data.passkeysAvailable;
+  view('settings');
+  await refreshKeys();
+}
+async function refreshKeys(){
+  const list=el('passkey-list');
+  list.replaceChildren();
+  const empty=msg=>{const row=document.createElement('li');row.textContent=msg;list.append(row);};
+  try {
+    const keys=await data.listPasskeys();
+    if(!keys.length){empty('Aún no tienes llaves de acceso.');return;}
+    for(const key of keys){
+      const row=document.createElement('li');row.className='passkey-row';
+      const details=document.createElement('div');
+      const title=document.createElement('strong');title.textContent=key.friendly_name||'Llave de acceso';
+      const meta=document.createElement('p');meta.className='note';meta.textContent=key.created_at?'Creada: '+new Date(key.created_at).toLocaleDateString('es-MX'):'';
+      details.append(title,meta);
+      const actions=document.createElement('div');
+      const rename=document.createElement('button');rename.type='button';rename.className='btn btn-line btn-sm';rename.textContent='Renombrar';
+      const remove=document.createElement('button');remove.type='button';remove.className='btn btn-line btn-sm';remove.textContent='Eliminar';
+      rename.addEventListener('click',async()=>{const value=window.prompt('Nuevo nombre de la llave',key.friendly_name||'');if(!value?.trim()||value.length>120)return;await changeKey(()=>data.renamePasskey(key.id,value.trim()),'Nombre actualizado.');});
+      remove.addEventListener('click',async()=>{if(!window.confirm('¿Eliminar esta llave de acceso de tu cuenta? Podrás seguir entrando con contraseña.'))return;await changeKey(()=>data.deletePasskey(key.id),'Llave eliminada.');});
+      actions.append(rename,remove);row.append(details,actions);list.append(row);
+    }
+  }catch{empty('No se pudo consultar la lista. Vuelve a cargar la página.');}
+}
+async function changeKey(action,msg){
+  if(busy)return;
+  busy=true;el('btn-add-passkey').disabled=true;
+  try{if((await data.verifiedUser())?.id!==authenticatedId)throw new Error('La sesión cambió.');await action();feedback('settings-feedback',msg);await refreshKeys();}
+  catch{feedback('settings-feedback','No se pudo completar el cambio. Intenta de nuevo.');}
+  finally{busy=false;el('btn-add-passkey').disabled=!data.passkeysAvailable;}
+}
+el('btn-add-passkey').addEventListener('click',()=>changeKey(async()=>{await data.registerPasskey();flag(localFlag,true);},'Llave de acceso agregada.'));

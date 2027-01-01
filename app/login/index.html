@@ -95,7 +95,7 @@
 
         <!-- Interruptor desactivado inicialmente -->
         <label class="optin" hidden>
-          <input type="checkbox" id="optin-bio" name="biometric">
+          <input type="checkbox" id="optin-bio">
           <span class="switch" aria-hidden="true"><span class="knob"></span></span>
           <span class="optin-txt">
             <span class="optin-title">
@@ -109,9 +109,126 @@
         <button class="btn btn-solid btn-block" id="btn-submit" type="submit" disabled>
           <span class="lbl">Iniciar sesión</span>
         </button>
+      <button type="button" class="btn btn-line btn-block" id="btn-use-passkey" hidden><span class="lbl">Entrar con llave de acceso</span></button>
       </form>
 
       <p class="signup" id="access-help">¿Necesitas una cuenta? <a href="/contacto/">Contáctanos</a></p>
+    </section>
+
+    <section class="panel view view-offer" aria-labelledby="t-offer">
+      <div class="offer-intro">
+        <p class="eyebrow">Sesión iniciada</p>
+        <h1>Todo listo.</h1>
+        <p class="lead">Un paso opcional para entrar más rápido.</p>
+      </div>
+      <div class="offer-card">
+        <span class="offer-badge">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg>
+          Sesión iniciada
+        </span>
+
+        <div class="offer-head">
+          <span class="offer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.2h-1"/><path d="M9 15c.9.8 1.9 1.2 3 1.2s2.1-.4 3-1.2"/></svg>
+          </span>
+          <div>
+            <h2 id="t-offer" data-cap="offerTitle">Activa el acceso con Face ID</h2>
+            <p data-copy="offerLead">La próxima vez podrás entrar a Temporu Negocios sin escribir tu contraseña.</p>
+          </div>
+        </div>
+
+        <div class="sync-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.8 8.5 3.8 3.8 0 0 0 7 18Z"/></svg>
+          <span>Tu llave de acceso se guarda en tu gestor de contraseñas y puede estar disponible en tus otros dispositivos. Puedes administrarla o eliminarla cuando quieras en Configuración → Seguridad.</span>
+        </div>
+
+        <p id="offer-status" role="status" aria-live="polite"></p><div class="offer-actions">
+          <button class="btn btn-solid btn-block" type="button" id="btn-enroll">
+            <span class="lbl">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.2h-1"/><path d="M9 15c.9.8 1.9 1.2 3 1.2s2.1-.4 3-1.2"/></svg>
+              <span data-cap="offerCta">Activar Face ID</span>
+            </span>
+          </button>
+          <button class="btn btn-line btn-block" type="button" id="btn-skip">
+            <span class="lbl" data-copy="offerSkip">Ahora no, ir a mi agenda</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="panel view view-bio" aria-labelledby="t-bio">
+      <div class="who">
+        <span class="avatar" aria-hidden="true" data-user="avatar">T</span>
+        <div>
+          <p class="eyebrow" data-copy="eyebrow">Tu cuenta</p>
+          <h1 id="t-bio" data-user="greeting">Hola de nuevo,<br>qué gusto verte.</h1>
+        </div>
+      </div>
+
+      <p class="lead bio-lead" data-copy="leadBio">Tu agenda de negocio está lista. Entra con tu llave de acceso.</p>
+
+      <div class="bio-actions">
+        <div class="banner banner--neutral" id="banner-bio-cancel" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.3" r="0.6" fill="currentColor"/></svg>
+          <span>Cancelaste el acceso biométrico. Puedes intentarlo de nuevo o usar tu contraseña.</span>
+        </div>
+
+        <div class="banner banner--danger" id="banner-bio-error" role="alert">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2"/><circle cx="12" cy="16.2" r="0.6" fill="currentColor"/></svg>
+          <span>No pudimos verificar tu llave de acceso. Intenta otra vez o entra con tu contraseña.</span>
+        </div>
+
+        <button class="btn btn-solid btn-block btn-bio" id="btn-bio-enter" type="button">
+          <span class="lbl">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.2h-1"/><path d="M9 15c.9.8 1.9 1.2 3 1.2s2.1-.4 3-1.2"/></svg>
+            <span data-cap="button">Entrar con Face ID</span>
+          </span>
+          <span class="lbl-sub" data-cap="sub">Usar tu llave de acceso</span>
+        </button>
+
+        <button class="btn btn-line btn-block" type="button" id="btn-use-password">
+          <span class="lbl">Usar mi contraseña</span>
+        </button>
+      </div>
+
+      <p class="signup">
+        <span data-user="switch">¿Otra cuenta?</span>
+        <a href="#" id="btn-change-account">Cambiar de cuenta</a>
+      </p>
+    </section>
+    <section class="panel view view-settings" aria-labelledby="t-settings">
+      <div class="settings-wrap">
+        <nav class="crumb" aria-label="Ruta de configuración">
+          <a href="/app/" id="security-back">Configuración</a>
+          <span aria-hidden="true">→</span>
+          <strong>Seguridad</strong>
+        </nav>
+
+        <div class="settings-head">
+          <div>
+            <p class="eyebrow">Seguridad de la cuenta</p>
+            <h1 id="t-settings">Llaves de acceso</h1>
+            <p class="lead" data-copy="settingsLead">Administra las llaves de acceso vinculadas a tu cuenta de Temporu Negocios.</p>
+          </div>
+          <button class="btn btn-solid btn-sm" id="btn-add-passkey" type="button">
+            <span class="lbl">+ Agregar llave de acceso</span>
+          </button>
+        </div>
+
+        <div class="banner banner--success" id="settings-feedback" role="status" aria-live="polite"></div>
+
+        <div class="settings-card">
+          <div class="settings-card-head">
+            <div>
+              <h2>Dispositivos y gestores con acceso</h2>
+              <p>Las llaves pueden sincronizarse entre tus dispositivos mediante iCloud Keychain o Google Password Manager.</p>
+            </div>
+          </div>
+          <ul class="passkey-list" id="passkey-list"></ul>
+          <div class="settings-foot">
+            Si pierdes un dispositivo o ya no lo utilizas, elimina su llave de acceso aquí. Siempre conservarás tu acceso con correo y contraseña.
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ===================== MASCOTA ASOMÁNDOSE (DECORATIVA) ===================== -->
@@ -158,6 +275,6 @@
 
   <script src="js/mascota.js"></script>
   <script src="js/ui.js?v=2"></script>
-  <script type="module" src="js/real-auth.js?v=2"></script>
+  <script type="module" src="js/real-auth.js?v=3"></script>
 </body>
 </html>
