@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Temporu · Iniciar sesión</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/division-lockup.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/account-security.css?v=1">
+</head>
+<body data-brand="negocios" data-view="first"  data-capability="generic">
+  <script>if(new URLSearchParams(location.search).get("brand")==="salud")document.body.dataset.brand="salud";</script>
+
+<!-- Encabezado con composición oficial de producción (sin separador) -->
+  <header class="topbar nav">
+    <div class="brand-lockup-slot">
+      <a class="division-lockup brand-lockup--neg" href="/negocios/" aria-label="Temporu Negocios, inicio">
+        <img class="logo" src="assets/logos/logo-temporu.png" alt="Temporu" width="963" height="274">
+        <span class="division-label">Negocios</span>
+      </a>
+      <a class="division-lockup salud-brand brand-lockup--sal" href="/salud/" aria-label="Temporu Salud, inicio">
+        <picture>
+          <source srcset="assets/logos/temporu-salud-logo.webp" type="image/webp">
+          <img class="logo" src="assets/logos/temporu-salud-logo.png" alt="Temporu" width="1200" height="377">
+        </picture>
+        <span class="division-label">Salud</span>
+      </a>
+      <a class="division-lockup master-brand brand-lockup--master" href="/alta/" aria-label="Temporu Master, centro de control">
+        <img class="logo" src="assets/logos/logo-temporu.png" alt="Temporu" width="963" height="274">
+        <span class="division-label">Master</span>
+      </a>
+    </div>
+    <a class="help-link" href="/contacto/">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6v.3"/>
+        <circle cx="12" cy="16.6" r="0.6" fill="currentColor"/>
+      </svg>
+      <span>Ayuda</span>
+    </a>
+  </header>
+
+  <!-- Escenario -->
+  <main class="stage">
+
+    <!-- ===================== VISTA 1: INGRESO CON CONTRASEÑA ===================== -->
+    <section class="panel view view-first" aria-labelledby="t-first">
+      <div class="intro">
+        <p class="eyebrow" data-copy="eyebrow">Tu cuenta</p>
+        <h1 id="t-first" data-copy="h1First">Hola,<br>qué gusto verte.</h1>
+        <p class="lead" data-copy="leadFirst">Entra a tu agenda de Temporu Negocios.</p>
+      </div>
+
+      <form class="form" id="login-form" method="post" novalidate>
+        <div class="banner banner--warn" id="banner-unsupported" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.3" r="0.6" fill="currentColor"/></svg>
+          <span>Este navegador o dispositivo no admite llaves de acceso biométricas. Puedes iniciar sesión normalmente con tu correo y contraseña.</span>
+        </div>
+
+        <div class="banner banner--success" id="banner-success" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></svg>
+          <span>Acceso confirmado. Abriendo Temporu…</span>
+        </div>
+
+        <div class="field" id="field-email">
+          <label for="login-email">Correo electrónico</label>
+          <div class="control">
+            <input id="login-email" type="email" autocomplete="username" inputmode="email" placeholder="tú@negocio.com" aria-describedby="email-err-text">
+          </div>
+          <p class="field-err" role="alert">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2"/><circle cx="12" cy="16.2" r="0.6" fill="currentColor"/></svg>
+            <span id="email-err-text">Escribe un correo válido.</span>
+          </p>
+        </div>
+
+        <div class="field field-pass" id="field-pass">
+          <div class="label-row">
+            <label for="login-pass">Contraseña</label>
+            <a class="link-quiet" href="/alta/recuperar.html" data-to-recovery>¿Olvidaste tu contraseña?</a>
+          </div>
+          <div class="control">
+            <input id="login-pass" type="password" autocomplete="current-password" placeholder="Tu contraseña" aria-describedby="pass-err-text">
+            <button class="toggle-pass" id="toggle-pass" type="button" aria-controls="login-pass" aria-pressed="false" aria-label="Mostrar contraseña">
+              <svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6c.46-.07.93-.1 1.4-.1 6 0 9.5 6.1 9.5 6.1a17 17 0 0 1-3.1 3.8M6.4 6.9A16.6 16.6 0 0 0 2.5 12S6 18.1 12 18.1c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+          <p class="field-err" role="alert">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2"/><circle cx="12" cy="16.2" r="0.6" fill="currentColor"/></svg>
+            <span id="pass-err-text">El correo o la contraseña no coinciden. Revísalos o recupera tu acceso.</span>
+          </p>
+        </div>
+
+        <!-- Interruptor desactivado inicialmente -->
+        <label class="optin" hidden>
+          <input type="checkbox" id="optin-bio">
+          <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+          <span class="optin-txt">
+            <span class="optin-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.2h-1"/><path d="M9 15c.9.8 1.9 1.2 3 1.2s2.1-.4 3-1.2"/></svg>
+              <span data-cap="optin">Configurar Face ID después de entrar</span>
+            </span>
+            <span class="optin-sub">Tu llave de acceso se guarda en tu gestor de contraseñas y puede estar disponible en tus otros dispositivos.</span>
+          </span>
+        </label>
+
+        <button class="btn btn-solid btn-block" id="btn-submit" type="submit" disabled>
+          <span class="lbl">Iniciar sesión</span>
+        </button>
+      <button type="button" class="btn btn-line btn-block" id="btn-use-passkey" hidden><span class="lbl">Entrar con llave de acceso</span></button>
+      </form>
+
+      <p class="signup" id="access-help">¿Necesitas una cuenta? <a href="/contacto/">Contáctanos</a></p>
+    </section>
+
+    <section class="panel view view-offer" aria-labelledby="t-offer">
+      <div class="offer-intro">
+        <p class="eyebrow">Sesión iniciada</p>
+        <h1>Todo listo.</h1>
+        <p class="lead">Un paso opcional para entrar más rápido.</p>
+      </div>
+      <div class="offer-card">
+        <span class="offer-badge">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7"/></svg>
+          Sesión iniciada
+        </span>
+
+        <div class="offer-head">
+          <span class="offer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.2h-1"/><path d="M9 15c.9.8 1.9 1.2 3 1.2s2.1-.4 3-1.2"/></svg>
+          </span>
+          <div>
+            <h2 id="t-offer" data-cap="offerTitle">Activa el acceso con Face ID</h2>
+            <p data-copy="offerLead">La próxima vez podrás entrar a Temporu Negocios sin escribir tu contraseña.</p>
+          </div>
+        </div>
+
+        <div class="sync-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.8 8.5 3.8 3.8 0 0 0 7 18Z"/></svg>
+          <span>Tu llave de acceso se guarda en tu gestor de contraseñas y puede estar disponible en tus otros dispositivos. Puedes administrarla o eliminarla cuando quieras en Configuración → Seguridad.</span>
+        </div>
+
+        <label id="master-remember" class="optin" hidden>
+          <input type="checkbox" id="master-remember-check">
+          <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+          <span class="optin-txt"><span class="optin-title">Reconocer este navegador</span><span class="optin-sub">Durante 30 días, Temporu puede mostrarte la identidad Master al escribir tu correo. No inicia sesión ni concede permisos. No actives esto en un equipo compartido.</span></span>
+        </label>
+        <p id="offer-status" role="status" aria-live="polite"></p><div class="offer-actions">
+          <button class="btn btn-solid btn-block" type="button" id="btn-enroll">
+            <span class="lbl">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.2h-1"/><path d="M9 15c.9.8 1.9 1.2 3 1.2s2.1-.4 3-1.2"/></svg>
+              <span data-cap="offerCta">Activar Face ID</span>
+            </span>
+          </button>
+          <button class="btn btn-line btn-block" type="button" id="btn-skip">
+            <span class="lbl" data-copy="offerSkip">Ahora no, ir a mi agenda</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="panel view view-bio" aria-labelledby="t-bio">
+      <div class="who">
+        <span class="avatar" aria-hidden="true" data-user="avatar">T</span>
+        <div>
+          <p class="eyebrow" data-copy="eyebrow">Tu cuenta</p>
+          <h1 id="t-bio" data-user="greeting">Hola de nuevo,<br>qué gusto verte.</h1>
+        </div>
+      </div>
+
+      <p class="lead bio-lead" data-copy="leadBio">Tu agenda de negocio está lista. Entra con tu llave de acceso.</p>
+
+      <div class="bio-actions">
+        <div class="banner banner--neutral" id="banner-bio-cancel" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.3" r="0.6" fill="currentColor"/></svg>
+          <span>No se completó el acceso con tu llave. Puedes intentarlo de nuevo o usar tu contraseña.</span>
+        </div>
+
+        <div class="banner banner--danger" id="banner-bio-error" role="alert">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2"/><circle cx="12" cy="16.2" r="0.6" fill="currentColor"/></svg>
+          <span>No pudimos verificar tu llave de acceso. Intenta otra vez o entra con tu contraseña.</span>
+        </div>
+
+        <button class="btn btn-solid btn-block btn-bio" id="btn-bio-enter" type="button">
+          <span class="lbl">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.2h-1"/><path d="M9 15c.9.8 1.9 1.2 3 1.2s2.1-.4 3-1.2"/></svg>
+            <span data-cap="button">Entrar con Face ID</span>
+          </span>
+          <span class="lbl-sub" data-cap="sub">Usar tu llave de acceso</span>
+        </button>
+
+        <button class="btn btn-line btn-block" type="button" id="btn-use-password">
+          <span class="lbl">Usar mi contraseña</span>
+        </button>
+      </div>
+
+      <p class="signup">
+        <span data-user="switch">¿Otra cuenta?</span>
+        <a href="#" id="btn-change-account">Cambiar de cuenta</a>
+      </p>
+    </section>
+    <section class="panel view view-settings" aria-labelledby="t-settings">
+      <div class="settings-wrap">
+        <nav class="crumb" aria-label="Ruta de configuración">
+          <a href="/app/" id="security-back">Configuración</a>
+          <span aria-hidden="true">→</span>
+          <strong>Seguridad</strong>
+        </nav>
+
+        <div class="settings-head">
+          <div>
+            <p class="eyebrow">Seguridad de la cuenta</p>
+            <h1 id="t-settings">Seguridad de tu cuenta</h1>
+            <p class="lead" data-copy="settingsLead">Administra tu contraseña, las llaves de acceso y tus sesiones.</p>
+          </div>
+
+        </div>
+
+        <div class="banner banner--success" id="settings-feedback" role="status" aria-live="polite"></div>
+
+        <div class="settings-card" id="account-password-card" hidden>
+ <div class="settings-card-head"><div><h2>Contraseña</h2><p>Cambia tu contraseña sin salir de Temporu.</p></div><button type="button" class="btn btn-line btn-sm" id="account-password-toggle" aria-expanded="false" aria-controls="account-password-form">Cambiar contraseña</button></div>
+ <form class="form account-form" id="account-password-form" novalidate hidden>
+  <div class="field"><label for="account-current">Contraseña actual</label><div class="control"><input id="account-current" type="password" autocomplete="current-password" required maxlength="72"><button class="toggle-pass" type="button" aria-controls="account-current" aria-pressed="false" aria-label="Mostrar contraseña"><svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></button></div></div>
+  <div class="field"><label for="account-new">Nueva contraseña</label><div class="control"><input id="account-new" type="password" autocomplete="new-password" required maxlength="72"><button class="toggle-pass" type="button" aria-controls="account-new" aria-pressed="false" aria-label="Mostrar contraseña"><svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></button></div></div>
+  <ul class="account-rules" aria-label="Requisitos"><li id="account-rule-length">Entre 8 y 72 caracteres</li><li id="account-rule-upper">Al menos una mayúscula</li></ul>
+  <div class="field"><label for="account-repeat">Confirmar nueva contraseña</label><div class="control"><input id="account-repeat" type="password" autocomplete="new-password" required maxlength="72"><button class="toggle-pass" type="button" aria-controls="account-repeat" aria-pressed="false" aria-label="Mostrar contraseña"><svg class="i-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></button></div></div>
+  <div id="account-nonce-wrap" hidden><div class="field"><label for="account-nonce">Código de seguridad del correo</label><div class="control"><input id="account-nonce" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></div></div><button class="btn btn-line btn-sm" type="button" id="account-send-nonce">Enviar código</button><p class="note">Para sesiones antiguas necesitamos verificar tu correo de nuevo.</p></div>
+  <p class="account-message" id="account-password-feedback" role="status" aria-live="polite"></p>
+  <button type="submit" class="btn btn-solid btn-block" id="account-save-password"><span class="lbl">Guardar nueva contraseña</span></button>
+  <a href="/alta/recuperar.html" class="account-recovery">¿Olvidaste tu contraseña actual?</a>
+ </form>
+ </div>
+ <div class="settings-card" id="account-sessions-card" hidden>
+ <div class="settings-card-head"><div><h2>Sesiones y dispositivos</h2><p>Consulta tus sesiones registradas y cierra las que no estés utilizando.</p></div><button type="button" class="btn btn-line btn-sm" id="account-refresh">Actualizar</button></div>
+ <ul class="account-list" id="account-sessions"><li>Consultando sesiones…</li></ul>
+ <div class="settings-foot account-actions"><button type="button" class="btn btn-line btn-block" id="account-close-others">Cerrar otras sesiones</button><button type="button" class="btn btn-line btn-block" id="account-close-all">Cerrar todas las sesiones</button><p>Las sesiones cerradas dejan de renovarse; el acceso ya emitido puede durar hasta que caduque. Cerrar sesiones no elimina tus llaves de acceso.</p></div>
+ </div>
+ <div class="settings-card" id="account-activity-card" hidden>
+ <div class="settings-card-head"><div><h2>Actividad de seguridad</h2><p>Últimos 30 días · hasta 20 eventos registrados por el proveedor.</p></div></div>
+ <ul class="account-list" id="account-activity"><li>Consultando actividad…</li></ul>
+ </div>
+ <div class="settings-card" id="account-master-protection" hidden><div class="settings-card-head"><div><h2>Protección de Admin Maestro</h2><p>Esta cuenta tiene acceso a la administración de Temporu. Protege tu correo, configura una llave de acceso y revisa periódicamente las sesiones. El reconocimiento visual del navegador no concede permisos.</p></div></div></div><div class="settings-card" id="master-device-card" hidden><div class="settings-card-head"><div><h2>Reconocimiento de este navegador</h2><p>Personaliza la entrada Master sin iniciar sesión ni sustituir la autenticación.</p></div></div><div class="settings-foot"><button type="button" class="btn btn-line btn-block" id="master-device-toggle">Reconocer este navegador</button></div></div><div class="settings-card">
+          <div class="settings-card-head">
+            <div>
+              <h2>Llaves de acceso</h2>
+              <p>Las llaves pueden sincronizarse entre tus dispositivos mediante iCloud Keychain o Google Password Manager.</p>
+            </div>
+          </div>
+          <div class="account-key-action"><button class="btn btn-solid btn-sm" id="btn-add-passkey" type="button"><span class="lbl">+ Agregar llave de acceso</span></button></div><ul class="passkey-list" id="passkey-list"></ul>
+          <div class="settings-foot">
+            Si pierdes un dispositivo o ya no lo utilizas, elimina su llave de acceso aquí. Siempre conservarás tu acceso con correo y contraseña.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== MASCOTA ASOMÁNDOSE (DECORATIVA) ===================== -->
+    <div class="peek" data-temporu-mascot data-assets="assets/mascotas" data-motion="animated" aria-hidden="true">
+      <div class="peek-mover">
+        <picture class="peek-layer is-active" data-pose="base">
+          <source srcset="assets/mascotas/mascota-neg-base.webp" type="image/webp">
+          <img src="assets/mascotas/mascota-neg-base.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="saludo">
+          <source srcset="assets/mascotas/mascota-neg-saludo.webp" type="image/webp">
+          <img src="assets/mascotas/mascota-neg-saludo.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="mira-formulario">
+          <source srcset="assets/mascotas/mascota-neg-mira-formulario.webp" type="image/webp">
+          <img src="assets/mascotas/mascota-neg-mira-formulario.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="aparta-mirada">
+          <source srcset="assets/mascotas/mascota-neg-aparta-mirada.webp" type="image/webp">
+          <img src="assets/mascotas/mascota-neg-aparta-mirada.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="tapa-ojos">
+          <source srcset="assets/mascotas/mascota-neg-tapa-ojos.webp" type="image/webp">
+          <img src="assets/mascotas/mascota-neg-tapa-ojos.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="sorpresa">
+          <source srcset="assets/mascotas/mascota-neg-sorpresa.webp" type="image/webp">
+          <img src="assets/mascotas/mascota-neg-sorpresa.webp" alt="" width="599" height="901">
+        </picture>
+        <picture class="peek-layer" data-pose="celebra">
+          <source srcset="assets/mascotas/mascota-neg-celebra.webp" type="image/webp">
+          <img src="assets/mascotas/mascota-neg-celebra.webp" alt="" width="599" height="901">
+        </picture>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="foot">
+    <span>© Temporu</span>
+    <a href="/privacidad/">Aviso de privacidad</a>
+    <a href="/contacto/">Ayuda</a>
+  </footer>
+
+  <script src="js/mascota.js"></script>
+  <script src="js/ui.js?v=20270101account"></script>
+  <script type="module" src="js/real-auth.js?v=20270101prod"></script>
+</body>
+</html>

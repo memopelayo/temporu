@@ -7,7 +7,7 @@ import {
   activeServices, activeStaff, assignStaff, daySchedule, durationFor, nextWalkin, serviceById, staffById, staffFree, exceptionalOwnerStaff,
 } from './availability.js?v=20261231excepcion';
 import { catOptions, colorPickerHtml, durOptions, hoursEditor, hoursError, readHours, syncColorPicker, toggleDay } from './bits.js?v=36e1dcddff';
-import { promptAuth, showBlocked } from './auth.js?v=c3f9de5d18';
+import { promptAuth, showBlocked } from './auth.js?v=20270101prod';
 import { createData } from './data/index.js?v=20261231excepcion';
 import { chooseMembership, memberships } from './team/access.js?v=20261231ausencias';
 import { mountAdmin, mountMembershipPicker } from './team/panel.js?v=20261231excepcion';

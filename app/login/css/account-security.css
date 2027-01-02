@@ -1,0 +1,7 @@
+/* Account security additions use the approved shared tokens. */
+.account-form{padding:18px;gap:14px}.account-form[hidden],.settings-card[hidden],#account-nonce-wrap[hidden]{display:none!important}
+.account-rules{list-style:none;display:grid;gap:5px;margin:0;color:var(--secondary);font-size:13px;padding:0}
+.account-rules li::before{content:"○";display:inline-block;width:20px}.account-rules li[data-met="true"]{color:var(--success)}.account-rules li[data-met="true"]::before{content:"✓"}
+.account-message{font-size:13px;margin:0;color:var(--primary)}.account-message[data-error="true"]{color:var(--danger,#a13535)}.account-message:empty{display:none}
+.account-list{list-style:none;margin:0;padding:0}.account-list li{padding:13px 18px;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}.account-list li:last-child{border:0}.account-list strong{display:block;font-weight:600;color:var(--ink)}.account-list small{display:block;margin-top:3px;color:var(--secondary)}.account-actions{display:grid;gap:9px}.account-actions p{margin:0}.account-key-action{padding:12px 18px}.account-recovery{font-size:13px;text-align:center;color:var(--primary)}
+#account-nonce-wrap{display:grid;gap:8px}.account-form .field{min-width:0}.settings-wrap .btn{white-space:normal}

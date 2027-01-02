@@ -75,6 +75,18 @@ export function mountPassRules(input) {
 }
 
 export function promptAuth(data, options) {
+  // The shared login is a standalone document: its styles do not affect the agenda.
+  // Only redirect known, same-origin application entries; preserve legacy/local preview.
+  const entry = location.pathname;
+  const known = ['/app/','/app','/app/index.html','/alta/','/alta','/alta/index.html','/app/admin/','/app/admin','/app/admin/index.html'];
+  if (data.kind === 'supabase' && known.includes(entry) &&
+      !new URLSearchParams(location.search).has('legacyAuth') &&
+      !new URLSearchParams(location.search).has('vista')) {
+    const next = new URL('/app/login/', location.origin);
+    next.searchParams.set('return', entry + location.search);
+    location.replace(next.href);
+    return new Promise(() => {});
+  }
   const app = document.getElementById('app');
   const opts = options || {};
   const eyebrow = opts.eyebrow || 'Dueño';

@@ -1,0 +1,155 @@
+/* ==========================================================================
+   Temporu · Sistema de diseño unificado · Tokens cromáticos y tipográficos
+   Identidades intercambiables vía body[data-brand="negocios" | "salud" | "master"]
+   Alias retrocompatible documentado: body[data-brand="admin"] === "master"
+   Compatible con planes comerciales vía body[data-plan="solo" | "team" | "pro"]
+   Modo claro editorial exclusivamente.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../assets/fonts/PlusJakartaSans-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../assets/fonts/PlusJakartaSans-Italic-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  /* Tipografía */
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --track-display: -0.034em;
+  --track-heading: -0.024em;
+  --track-body: -0.012em;
+  --track-eyebrow: 0.12em;
+
+  /* Radios y curvas de movimiento */
+  --radius-lg: 28px;
+  --radius-md: 24px;
+  --radius-sm: 14px;
+  --radius-xs: 10px;
+  --radius-pill: 999px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
+  --ease-brand: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-med: 280ms;
+  --dur-slow: 440ms;
+  --dur-brand: 580ms;
+
+  /* Superficies base compartidas */
+  --bg: #F9F9F7;
+  --card: #FFFFFF;
+  --forest: #1B4332; /* Utilizado por division-lockup.css en producción */
+
+  /* Estados semánticos */
+  --danger: #9B3626;
+  --danger-soft: #FDF1EE;
+  --danger-border: #E8BDB4;
+  --success: #1F5B43;
+  --success-soft: #ECF5F0;
+  --success-border: #BFD9CA;
+  --warn: #7A5418;
+  --warn-soft: #FBF5E8;
+  --warn-border: #E7D5AE;
+
+  /* Identidad por defecto: Temporu Negocios (Solo, Team, Pro) */
+  --surface: #F4EFE6;
+  --surface-hover: #ECE4D7;
+  --line: #E6E4DF;
+  --line-strong: #D4CFC5;
+  --primary: #1B4332;
+  --primary-hover: #133225;
+  --primary-tint: #E9F0EC;
+  --primary-ring: rgba(27, 67, 50, 0.16);
+  --primary-shadow: rgba(27, 67, 50, 0.18);
+  --accent: #E07A5F;
+  --accent-text: #A84A32;
+  --brass: #D4AF6A;
+  --ink: #162A22;
+  --secondary: #5A5E5B;
+  --muted: #8E928F;
+  --inactive: #CFCBC2;
+}
+
+/* ---------- Variante 1: Temporu Negocios (Solo · Team · Pro) ---------- */
+body[data-brand="negocios"] {
+  --bg: #F9F9F7;
+  --surface: #F4EFE6;
+  --surface-hover: #ECE4D7;
+  --card: #FFFFFF;
+  --line: #E6E4DF;
+  --line-strong: #D4CFC5;
+  --primary: #1B4332;
+  --primary-hover: #133225;
+  --primary-tint: #E9F0EC;
+  --primary-ring: rgba(27, 67, 50, 0.16);
+  --primary-shadow: rgba(27, 67, 50, 0.18);
+  --accent: #E07A5F;
+  --accent-text: #A84A32;
+  --brass: #D4AF6A;
+  --ink: #162A22;
+  --secondary: #5A5E5B;
+  --muted: #8E928F;
+  --inactive: #CFCBC2;
+}
+
+/* ---------- Variante 2: Temporu Salud ---------- */
+body[data-brand="salud"] {
+  --bg: #F9F9F7;
+  --surface: #EAF1F6;
+  --surface-hover: #DFEAF2;
+  --card: #FFFFFF;
+  --line: #D6E2EB;
+  --line-strong: #B9CFDE;
+  --primary: #1F4E6E;
+  --primary-hover: #173B54;
+  --primary-tint: #E6EFF6;
+  --primary-ring: rgba(31, 78, 110, 0.16);
+  --primary-shadow: rgba(31, 78, 110, 0.18);
+  --accent: #5B8DB8;
+  --accent-text: #1F4E6E;
+  --brass: #D4AF6A;
+  --ink: #14293A;
+  --secondary: #4D6070;
+  --muted: #7F91A0;
+  --inactive: #B9CFDE;
+  --success: #1F4E6E;
+  --success-soft: #EAF1F6;
+  --success-border: #B9CFDE;
+}
+
+/* ---------- Variante 3: Temporu Master (Centro de control privado · Propuesta A) ----------
+   Identidad privada del centro de control. Alias retrocompatible: data-brand="admin".
+   Acento champagne #B8924F solo decorativo; texto dorado accesible: #7A5E2A (5.7:1 WCAG AA). */
+body[data-brand="master"],
+body[data-brand="admin"] {
+  --bg: #F9F8FB;
+  --surface: #F0EDF5;
+  --surface-hover: #E6E0EE;
+  --card: #FFFFFF;
+  --line: #E2DDE9;
+  --line-strong: #CFC7DB;
+  --primary: #3B2A5A;
+  --primary-hover: #2C1F45;
+  --primary-tint: #F0EDF5;
+  --primary-ring: rgba(59, 42, 90, 0.16);
+  --primary-shadow: rgba(59, 42, 90, 0.18);
+  --accent: #B8924F;
+  --accent-text: #7A5E2A;
+  --brass: #B8924F;
+  --ink: #221B2E;
+  --secondary: #5C5568;
+  --muted: #827A90;
+  --inactive: #CFC7DB;
+  --success: #3B2A5A;
+  --success-soft: #F0EDF5;
+  --success-border: #CFC7DB;
+}
