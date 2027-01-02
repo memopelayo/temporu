@@ -61,5 +61,3 @@
 
 .admin-context.master-dashboard .master-shell .btn.outline{color:var(--admin-primary);border-color:var(--admin-line)}
 .admin-context.master-dashboard .master-shell .btn.ghost{color:var(--admin-link)}
-
-.admin-context .admin-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))}.master-shell .biz{margin-bottom:12px}.md-production-search{margin:0 0 14px}.md-production-search input{width:100%}.md-production-empty[hidden],.master-shell .biz[hidden]{display:none!important}

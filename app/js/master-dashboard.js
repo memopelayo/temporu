@@ -20,7 +20,7 @@ export function masterDashboardModel({queue=null,overview=null,businesses=[]}={}
  const counts=queue?.counts||{},pending=Array.isArray(queue?.pending)?queue.pending:null,attention=Array.isArray(queue?.attention)?queue.attention:null;
  const byId=testsMap(overview);
  const knownTests=overview?.businesses?businesses.filter(b=>byId.get(b.id)?.test===true).length:null;
- const plans=['solo','barberia','pro'].map(id=>({id,label:planLabel(id),count:businesses.filter(b=>b.plan===id).length}));
+ const plans=['solo','barberia'].map(id=>({id,label:planLabel(id),count:businesses.filter(b=>b.plan===id).length}));
  const other=businesses.length-plans.reduce((n,x)=>n+x.count,0);
  if(other)plans.push({id:'other',label:'Otro',count:other});
  const system=overview?.system||null;
@@ -61,6 +61,6 @@ export function masterQueueFrame(model,accountRows,attentionRows,unavailableMess
 }
 export function masterFilterBar(filters,visible,total){
  const opt=(value,label,selected)=>'<option value="'+esc(value)+'"'+(selected===value?' selected':'')+'>'+esc(label)+'</option>';
- return '<div class="md-filter-panel"><div class="md-search">'+ic('magnifying-glass',19)+'<input id="master-search" type="search" aria-label="Buscar negocio" placeholder="Buscar negocio" value="'+esc(filters.query||'')+'"></div><div class="md-selects"><label>Plan<select id="master-filter-plan">'+[['all','Todos'],['solo','Solo'],['barberia','Team'],['pro','Pro']].map(([v,l])=>opt(v,l,filters.plan||'all')).join('')+'</select></label><label>Estado<select id="master-filter-status">'+[['all','Todos'],['active','Plan activo'],['paused','Pausado'],['test','Prueba']].map(([v,l])=>opt(v,l,filters.status||'all')).join('')+'</select></label></div>'
+ return '<div class="md-filter-panel"><div class="md-search">'+ic('magnifying-glass',19)+'<input id="master-search" type="search" aria-label="Buscar negocio" placeholder="Buscar negocio" value="'+esc(filters.query||'')+'"></div><div class="md-selects"><label>Plan<select id="master-filter-plan">'+[['all','Todos'],['solo','Solo'],['barberia','Team']].map(([v,l])=>opt(v,l,filters.plan||'all')).join('')+'</select></label><label>Estado<select id="master-filter-status">'+[['all','Todos'],['active','Plan activo'],['paused','Pausado'],['test','Prueba']].map(([v,l])=>opt(v,l,filters.status||'all')).join('')+'</select></label></div>'
  +'<div class="md-filter-result"><span id="master-filter-count" aria-live="polite">'+fmt(visible)+' de '+fmt(total)+' registros</span><button class="md-text-button" type="button" data-master-clear-filters>Limpiar filtros</button></div></div>';
 }

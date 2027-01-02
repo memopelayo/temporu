@@ -1,8 +1,8 @@
 import {ic} from './icons.js?v=9435651878';
 import {esc} from './util.js?v=4eeeb7f0e3';
-const tabs=[['inicio','Inicio','chart-bar'],['negocios','Negocios','storefront'],['leads','Leads','users'],['ajustes','Ajustes','sliders-horizontal']];
+const tabs=[['inicio','Inicio','chart-bar'],['negocios','Negocios','storefront'],['ingresos','Ingresos','coins'],['mensajes','Mensajes','chat-circle-text'],['leads','Leads','users'],['ajustes','Ajustes','sliders-horizontal']];
 const labels={inicio:'Inicio',negocios:'Negocios',ingresos:'Ingresos',mensajes:'Mensajes',leads:'Leads',ajustes:'Ajustes',sistema:'Sistema',alertas:'Alertas',incidencias:'Incidencias',mapa:'Mapa comercial'};
-export function masterTabFromSearch(search){const tab=new URLSearchParams(search).get('tab');return ['inicio','negocios','leads','ajustes'].includes(tab)?tab:'inicio';}
+export function masterTabFromSearch(search){const tab=new URLSearchParams(search).get('tab');return ['inicio','negocios','ingresos','mensajes','leads','ajustes','sistema','alertas','mapa'].includes(tab)?tab:'inicio';}
 export function masterHref(tab){return '/alta/'+(tab==='inicio'?'':'?tab='+encodeURIComponent(tab));}
 export function masterParent(tab,detailOrigin='negocios'){return tab==='detalle'?detailOrigin:tab==='mapa'?'negocios':tab==='incidencias'?'sistema':tab==='sistema'?'ajustes':tab==='inicio'?null:'inicio';}
 export function masterTrail(tab,detailName='Detalle del negocio',detailOrigin='negocios'){

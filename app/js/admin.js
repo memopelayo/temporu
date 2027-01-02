@@ -1,3 +1,7 @@
+import {masterLeadsFrame,mountMasterLeads} from './master-leads.js?v=20261231leads2';
+import {commercialMapEntry,commercialMapFrame,mountCommercialMap} from './commercial-map.js?v=a39e6bc820';
+import {masterTabFromSearch,masterBottomNav,masterBreadcrumb,applyAdminTheme,setAdminTheme,renderAdminAppearance} from './admin-chrome.js?v=20270101masterfull';
+import {masterDashboardModel,masterKpis,masterPlanMix,masterSystemSummary,masterQueueFrame,masterBusinessMatches,masterFilterBar} from './master-dashboard.js?v=20270101masterfull';
 /**
  * Alta de negocio. La usa la cuenta master.
  * Sin Supabase, los negocios viven en este aparato.
@@ -9,8 +13,7 @@ import { mountAltaOtp, normalizeOtp, otpOk } from './alta-otp.js?v=38d3f001bd';
 import { hoursEditor, hoursError, personRow, readHours, toggleDay, durOptions, catOptions, colorPickerHtml, syncColorPicker, normColor } from './bits.js?v=36e1dcddff';
 import { destroyMap, mountPlaceEditor, placeEditorHtml } from './place.js?v=e7912d51dc';
 import { promptAuth, showBlocked } from './auth.js?v=20270101prod';
-import { createData } from './data/index.js?v=20261231resetoff';
-import {masterLeadsFrame,mountMasterLeads} from './master-leads.js?v=20261231leads';
+import { createData } from './data/index.js?v=20270101masterfull';
 import { applyTheme, bindSheet, closeSheet, copyText, fileToLogo, openSheet, toast } from './dom.js?v=dee1b89adc';
 import { mascotHtml } from './brand.js?v=2357325906';
 import { GIROS, getGiro } from './giros/index.js?v=3251423e05';
@@ -23,15 +26,18 @@ import { prepareLogo, prepareLocalPhoto } from './team/brand-media.js?v=7adf3f81
 import { onboardingDefaults, buildTeam, planFits, renderTeamFields, specialtyPicker, readSpecialty } from './team/onboarding.js?v=ab12d88fff';
 import { readPermissionPicker } from './admin-permissions.js?v=a4732b06b2';
 
-import {masterBottomNav,masterBreadcrumb,masterTabFromSearch,applyAdminTheme,setAdminTheme,renderAdminAppearance} from './admin-chrome.js?v=20270101prod';
-import {masterDashboardModel,masterPlanMix} from './master-dashboard.js?v=20270101prod';
 
 const data = createData();
 let masterAuthorized=false;
-const masterTab=masterTabFromSearch(location.search);
-const selectedPlan=new URLSearchParams(location.search).get('plan')||'all';
 const STEPS = 6;
 let list = [];
+let workQueue = null;
+let workQueueError = false;
+let masterTab=masterTabFromSearch(location.search), operatorOverview=null, historyRows=null, historyError=false, historyMore=false;
+let providerStatus=null, providerBusy=false, providerError=false;
+let panelLedger=null, panelBusy=false, panelError=false;
+let masterDetailId=null, masterDetailOrigin='negocios', unmountCommercialMap=null, unmountMasterLeads=null;
+let masterFilters={query:'',plan:'all',status:'all',focus:null};
 let mode = 'home';
 let alta = null;
 let accountEmail = '';
@@ -238,7 +244,7 @@ function renderEquipo() {
 }
 
 function renderPlan() {
-  const cards=PLANS.map(p=>'<button type="button" class="choice'+(alta.plan===p.id?' on':'')+'" data-plan="'+p.id+'" data-testid="plan-'+p.id+'"><span class="t"><b>'+(p.id==='barberia'?'Team':planNameHtml(p))+'</b><small>'+esc(p.points[0])+'</small></span><span class="radio">'+(alta.plan===p.id?ic('check',13,'#fff'):'')+'</span></button>').join('');
+  const cards=PLANS.filter(p=>data.kind!=='supabase'||p.id!=='pro').map(p=>'<button type="button" class="choice'+(alta.plan===p.id?' on':'')+'" data-plan="'+p.id+'" data-testid="plan-'+p.id+'"><span class="t"><b>'+(p.id==='barberia'?'Team':planNameHtml(p))+'</b><small>'+esc(p.points[0])+'</small></span><span class="radio">'+(alta.plan===p.id?ic('check',13,'#fff'):'')+'</span></button>').join('');
   return flowTop()+'<div class="scroll pad-action"><div class="pad"><div class="eyebrow">Paso 2 de '+STEPS+'</div><h1 class="h1" style="margin-top:8px">Elige el plan</h1><div class="plan-list">'+cards+'</div></div></div><div class="actionbar"><button type="button" class="btn primary" data-next data-testid="wizard-next">Continuar '+ic('arrow-right',18)+'</button></div>';
 }
 
@@ -312,88 +318,289 @@ function renderListo() {
     + '</div></div></div>';
 }
 
-
-function masterShell(tab,content){
-  const add='<button type="button" class="btn primary sm" data-new data-testid="new-business">'+ic('plus',17)+'Nueva alta</button>';
-  return '<div class="scroll"><main class="master-shell">'+masterBreadcrumb(tab,undefined,true)+'<header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions">'+((tab==='inicio'||tab==='negocios')?'<button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard">'+ic('arrows-clockwise',20)+'</button>'+add:'')+'</div></header>'+content+masterBottomNav(tab,true)+'</main></div>';
-}
-function activateMasterChrome(active){
-  document.body.classList.toggle('master-dashboard',active);
-  document.body.classList.toggle('admin-context',active);
-  if(active)applyAdminTheme();
-}
-function masterHomeContent(){
-  const active=list.filter(b=>b.planStatus==='activo').length,paused=list.filter(b=>b.planStatus==='consulta').length,team=list.filter(b=>b.plan==='barberia').length;
-  const cards=[['Registros visibles',list.length,'storefront','hero'],['Activos',active,'check-circle',''],['Pausados',paused,'clock',''],['Plan Team',team,'users','']];
-  const kpis='<section class="md-kpis" aria-label="Indicadores">'+cards.map(([label,n,icon,tone])=>'<article class="md-kpi '+tone+'"><div class="md-kpi-top"><span class="md-icon">'+ic(icon,20)+'</span></div><strong>'+n.toLocaleString('es-MX')+'</strong><span>'+esc(label)+'</span></article>').join('')+'</section>';
-  const model=masterDashboardModel({businesses:list});
-  model.plans=model.plans.filter(p=>p.id!=='pro'||p.count>0);
-  return kpis+'<div class="md-layout">'+masterPlanMix(model)+'<section class="md-card"><div class="md-section-head"><h2>Negocios</h2></div><p class="md-caption">Registros de los negocios que puedes consultar con esta cuenta.</p><a class="btn outline" href="/alta/?tab=negocios">Gestionar negocios</a><a class="btn outline" href="/alta/?tab=leads">Consultar leads</a></section></div>';
-}
-function filterMasterCards(){
-  const search=document.getElementById('prod-master-search');if(!search)return;
-  const term=search.value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-  const plan=document.getElementById('prod-master-plan')?.value||'all';let count=0;
-  for(const node of document.querySelectorAll('.master-shell .biz')){
-    const row=list.find(b=>b.id===node.dataset.id);const hay=String([row?.name,row?.slug,row?.giroId].join(' ')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    node.hidden=!(row&&(plan==='all'||row.plan===plan)&&(!term||hay.includes(term)));if(!node.hidden)count++;
-  }
-  const empty=document.getElementById('prod-master-empty');if(empty)empty.hidden=count!==0;
+function renderMasterWork(queueOnly=false) {
+  if (data.kind !== 'supabase') return '';
+  const model=masterDashboardModel({queue:workQueue,overview:operatorOverview,businesses:list});
+  if(panelLedger?.commercial)model.renewals=masterRenewals().filter(b=>b.days_left>=0).length;
+  const pending=(workQueue?.pending||[]).map((p,index)=>({p,index})).sort((a,b)=>Number(b.p.overdue)-Number(a.p.overdue));
+  const accounts=pending.map(({p,index})=>{
+    const state=p.state==='email'?'Correo sin confirmar':p.state==='password'?'Contraseña pendiente':'Configuración pendiente';
+    const action=p.state==='password'?'Reenviar liga para crear contraseña':'Reenviar código';
+    return '<article class="md-queue-row'+(p.overdue?' overdue':'')+'"><div class="md-queue-info"><span class="md-icon">'+ic(p.overdue?'warning-circle':'clock',18)+'</span><div><strong>'+esc(p.email)+'</strong><p class="md-state-text">'+esc(state)+(p.overdue?' · Más de 48 h':'')+'</p></div></div><div class="md-queue-actions">'+(!p.has_business?'<button type="button" class="btn primary sm" data-master-resume="'+index+'">Retomar alta</button>':'')+((p.has_business||p.state==='password')?'<button type="button" class="btn outline sm" data-master-resend="'+index+'">'+action+'</button>':'')+'</div></article>';
+  }).join('');
+  const activity=(workQueue?.attention||[]).map(p=>'<article class="md-queue-row"><div class="md-queue-info"><span class="md-icon">'+ic('storefront',18)+'</span><div><strong>'+esc(p.name)+'</strong><p>'+(p.reason==='first_booking'?'7 días o más sin primera cita':'14 días o más sin nuevas citas')+'</p></div><button type="button" class="md-text-button" data-master-focus="'+esc(p.id)+'">Ver '+ic('caret-right',14)+'</button></div></article>').join('');
+  const queueHtml=masterQueueFrame(model,accounts,activity,workQueue?'':workQueueError?'No se pudo consultar el seguimiento. Pulsa actualizar.':'Consultando seguimiento…');
+  if(queueOnly)return masterRenewalCard()+queueHtml;
+  return masterKpis(model)+masterGoalCard()+masterRenewalCard()+'<div class="md-layout">'+queueHtml+'<aside class="md-secondary">'+masterPlanMix(model)+masterSystemSummary(model)+'</aside></div>';
 }
 
-function renderLeadOnly(scopes,master){
-  const app=document.getElementById('app');
-  if(master){activateMasterChrome(true);document.title='Temporu Admin · Leads';app.innerHTML=masterShell('leads','<div class="ml-live">'+masterLeadsFrame()+'</div>');mountMasterLeads(app.querySelector('#master-leads'),{data,scopes});return;}
-  app.innerHTML='<div class="scroll"><main class="pad ml-live"><div class="ml-top">'+(master?'<a class="btn outline sm" href="/alta/">Volver a Inicio</a>':'')+'<button class="btn ghost sm" type="button" data-sign-out>Cerrar sesión</button></div>'+masterLeadsFrame()+'</main></div>';
-  mountMasterLeads(app.querySelector('#master-leads'),{data,scopes});
+async function resumeMasterAccount(index, resend=false) {
+  if(cuentaBusy)return;
+  const row=workQueue?.pending?.[index];
+  if(!row || (resend ? !(row.has_business||row.state==='password') : row.has_business))return;
+  cuentaBusy=true;
+  try {
+    const result=await data.provisionClient(resend?'resend':'status',{email:row.email});
+    if(!result?.ok)throw Error(result?.message||'No se pudo consultar el alta.');
+    if(resend){
+      toast(result.confirmed&&!result.passwordPending?'El acceso ya está configurado. Si necesita cambiar la contraseña, puede recuperarla.':'Solicitud de correo realizada.');
+      await refresh();
+      return;
+    }
+    cuentaEmail=result.email||row.email;
+    if(result.confirmed&&result.userId){
+      advanceConfirmed(result,'Correo confirmado. Continuamos con la configuración.');
+      return;
+    }
+    mode='cliente';clientAccount=null;alta=null;
+    beginWait();
+  }catch(err){toast(esc(err.message||'No se pudo retomar el alta.'));}
+  finally{cuentaBusy=false;}
 }
-function renderHome() {
-  const cards = list.map((b) => {
+
+function operatorState(id){return operatorOverview?.businesses?.find(b=>b.id===id);}
+function renderTestControl(b){
+  if(data.kind!=='supabase')return '<button type="button" class="btn ghost sm" data-remove="'+esc(b.id)+'">'+ic('trash',16)+'Quitar de este aparato</button>';
+  const x=operatorState(b.id);
+  if(!x)return '';
+  if(x.test)return '<p class="helper">Negocio de prueba</p><button type="button" class="btn ghost sm" data-test-action="unmark" data-test-id="'+esc(b.id)+'">Conservar como negocio</button>'
+    +'<p class="helper">La eliminación definitiva está reservada a QA.</p>';
+  if(!x.eligible)return '';
+  return '<button type="button" class="btn ghost sm" data-test-action="mark" data-test-id="'+esc(b.id)+'">Clasificar como prueba</button>';
+}
+async function changeTest(id,action){
+  if(cuentaBusy)return;
+  const b=list.find(x=>x.id===id),state=operatorState(id);
+  if(!b||!state)return;
+  const phrases={mark:'MARCAR PRUEBA',unmark:'CONSERVAR'};
+  const phrase=phrases[action]; if(!phrase)return;
+  const msg=action==='delete'?'Se eliminará únicamente la configuración de esta prueba vacía. No se eliminará la cuenta de acceso.':action==='mark'?'Solo clasifica negocios ficticios. Los negocios reales deben conservarse.':'El negocio dejará de estar marcado como prueba.';
+  const typed=window.prompt(b.name+' — '+msg+' Escribe '+phrase+' para confirmar.');
+  if(typed!==phrase)return;
+  cuentaBusy=true;
+  try{await data.masterTestAction(id,action,typed);toast(action==='delete'?'Prueba eliminada. Acceso conservado.':'Clasificación actualizada.');await refresh();}
+  catch(e){toast(esc(e.message||'No se pudo completar la acción.'));}
+  finally{cuentaBusy=false;}
+}
+const auditLabels={business_created:'Alta de negocio',plan_changed:'Plan o estado actualizado',access_changed:'Acceso o permisos',commercial_action:'Gestión comercial Pro',test_marked:'Marcado como prueba',test_unmarked:'Clasificación retirada',test_deleted:'Prueba eliminada'};
+function masterNav(){return masterBottomNav(masterTab);}
+const masterMoney=n=>Number(n).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
+const todayMX=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Mexico_City'}).format(new Date());
+const masterDate=v=>v?new Date(v.length===10?v+'T12:00:00Z':v).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City'}):'Sin fecha';
+function masterCommercial(){return panelLedger?.commercial||null;}
+function masterRenewals(){return (masterCommercial()?.businesses||[]).filter(b=>!b.is_branch&&!b.is_test&&Number.isInteger(b.days_left)&&b.days_left<=30).sort((a,b)=>a.days_left-b.days_left);}
+function masterRenewalLabel(n){return n<0?'Vencida · '+Math.abs(n)+' d':n===0?'Vence hoy':n===1?'Mañana':'En '+n+' días';}
+function masterGoalCard(){
+ const c=masterCommercial();
+ if(!c)return '<section class="md-card md-form-card"><h2>Meta comercial mensual</h2>'+ledgerStatus()+'</section>';
+ const progress=Math.round(100*c.actual/c.goal);
+ return '<section class="md-card md-form-card md-goal" data-testid="master-goal"><div class="md-section-head"><h2>Meta comercial mensual</h2><button class="md-text-button" data-master-tab="ajustes">Editar meta '+ic('caret-right',14)+'</button></div><div class="md-goal-numbers"><strong>'+esc(c.actual)+' / '+esc(c.goal)+'</strong><span>'+esc(progress)+'%</span></div><div class="md-goal-progress" role="progressbar" aria-label="Avance de meta mensual" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,progress)+'"><span style="width:'+Math.min(100,progress)+'%"></span></div><p class="helper">'+esc(c.month)+' · Altas del mes, sin sucursales ni negocios marcados como prueba.</p></section>';
+}
+function masterGoalSettings(){
+ const c=masterCommercial();
+ return '<section class="md-card md-form-card"><h2>Meta comercial mensual</h2>'+(c?'<form data-panel-form="goal"><label>Nuevos negocios por mes<input name="goal" type="number" min="1" max="10000" step="1" value="'+esc(c.goal)+'" required></label><button type="submit" class="btn primary">Guardar meta</button></form>':ledgerStatus())+'</section>';
+}
+function masterRenewalCard(){
+ const renew=masterRenewals();
+ return '<section class="md-card md-form-card" data-testid="master-renewals"><div class="md-section-head"><h2>Renovaciones</h2><span class="md-count">'+(masterCommercial()?renew.length:'—')+'</span></div>'+(masterCommercial()?(renew.length?renew.map(b=>'<button class="md-history-row md-renew-row" data-master-focus="'+esc(b.id)+'"><span><strong>'+esc(b.name)+'</strong><span class="meta">'+esc(masterDate(b.renew_on))+'</span></span><span class="md-renew-badge '+(b.days_left<=7?'urgent':b.days_left<=15?'soon':'')+'">'+esc(masterRenewalLabel(b.days_left))+'</span></button>').join(''):'<p class="md-empty">Sin renovaciones próximas ni vencidas.</p>'):ledgerStatus())+'</section>';
+}
+function masterBusinessDates(b){
+ const c=masterCommercial()?.businesses?.find(x=>x.id===b.id);
+ if(!c)return '';
+ return '<div class="md-business-dates"><div><span>Alta</span><strong>'+esc(masterDate(c.created_on))+'</strong></div><div><span>'+(c.is_branch?'Renovación de marca':'Próxima renovación')+'</span><strong>'+esc(masterDate(c.renew_on))+'</strong></div></div>'+(!c.is_branch&&!c.official_expiry?'<details class="md-renew-edit"><summary>Editar fecha de renovación</summary><form data-panel-form="renewal"><input name="business" type="hidden" value="'+esc(b.id)+'"><label>Fecha de renovación<input type="date" name="renew_on" value="'+esc(c.renew_on)+'" min="'+esc(c.created_on)+'" required></label><p class="helper">Solo cambia el seguimiento administrativo.</p><button class="btn outline sm" type="submit">Guardar fecha</button></form></details>':'');
+}
+function masterAudience(m){return m.audience==='business'?(m.recipient_name||'Negocio individual'):({all:'Todos mis negocios',solo:'Solo',barberia:'Team',pro:'Pro'})[m.audience]||'—';}
+const masterSearchText=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function masterBusinessOptions(query=''){
+ const q=masterSearchText(query),matches=list.filter(b=>!q||masterSearchText(b.name).includes(q));
+ return '<option value="">'+(matches.length?'Seleccionar negocio':'Sin negocios encontrados')+'</option>'+matches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
+}
+function filterMessageRecipients(form){
+ const select=form.elements.business,selected=select.value;
+ select.innerHTML=masterBusinessOptions(form.elements.business_search.value);
+ if([...select.options].some(o=>o.value===selected))select.value=selected;
+ form.querySelector('[data-message-match-count]').textContent=(select.options.length-1)+' negocios encontrados';
+}
+function ledgerStatus(){
+ return panelLedger?'':'<p class="md-empty" role="status">'+(panelError?'No se pudo consultar.':'Cargando…')+'</p><button type="button" class="btn outline" data-panel-reload>Actualizar</button>';
+}
+function messageComposer(b=null){
+ const recipient=b?'<input type="hidden" name="audience" value="business"><input type="hidden" name="business" value="'+esc(b.id)+'"><p class="helper">Destinatario: '+esc(b.name)+'</p>':'<label>Destinatarios<select name="audience" required><option value="all">Todos mis negocios</option><option value="solo">Solo</option><option value="barberia">Team</option><option value="business">Un negocio específico</option></select></label><div data-message-business hidden><label>Buscar negocio<input type="search" name="business_search" placeholder="Nombre del negocio" autocomplete="off"></label><label>Negocio<select name="business">'+masterBusinessOptions()+'</select></label><p class="helper" data-message-match-count>'+list.length+' negocios encontrados</p></div>';
+ return '<form data-panel-form="send">'+recipient+'<label>Importancia<select name="priority"><option value="normal">Normal</option><option value="high">Importante</option></select></label><label>Título<input name="title" required maxlength="100"></label><label>Mensaje<textarea name="body" required maxlength="1000" rows="4"></textarea></label><label>Programar envío (opcional)<input type="datetime-local" name="schedule_at"></label><p class="helper">Hora de Ciudad de México. Si no eliges fecha, se publica de inmediato en la campanita.</p><button type="submit" class="btn primary" '+(panelBusy||!panelLedger?'disabled':'')+'>'+ic('paper-plane-right',18)+'Enviar o programar</button></form>';
+}
+function masterMessageHistory(b=null){
+ const history=(panelLedger?.messages||[]).filter(m=>!b||m.recipients?.includes(b.id));
+ return '<section class="md-card md-form-card"><h2>Historial de comunicados</h2>'+ledgerStatus()+(panelLedger?(history.length?history.map(m=>{
+  const scheduled=m.deliver_at&&new Date(m.deliver_at)>new Date(),cancelled=!!m.cancelled_at,stamp=m.deliver_at||m.created_at;
+  const status=cancelled?'Cancelado':scheduled?'Programado':'Disponible';
+  return '<article class="md-history-row"><strong>'+esc(m.title)+'</strong><span class="md-detail-chip">'+status+'</span><p class="helper">'+esc(m.body)+'</p><div class="meta">'+esc(new Date(stamp).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+' · '+esc(masterAudience(m))+' · '+esc(m.reader_count??'—')+' usuarios que lo leyeron</div>'+(!cancelled&&scheduled&&!m.renewal_cycle?'<button class="btn outline sm" data-cancel-message="'+esc(m.id)+'">Cancelar envío</button>':'')+'</article>';
+ }).join(''):'<p class="md-empty">Aún no has enviado comunicados.</p>'):'')+'</section>';
+}
+function renderMasterMessages(){
+ return '<section class="md-card md-form-card"><h2>Nuevo comunicado</h2><p class="helper">Aparecerá en la campanita. No se envía correo ni WhatsApp.</p>'+messageComposer()+'</section>'+masterMessageHistory();
+}
+const masterRole=r=>({owner:'Dueño',admin:'Administrador',general_manager:'Gerente general',local_admin:'Administrador de sucursal'})[r]||r;
+function masterDetailCard(b){
+ const c=masterCommercial()?.businesses?.find(x=>x.id===b.id),d=panelLedger?.detail?.id===b.id?panelLedger.detail:null;
+ const fields='<input type="hidden" name="business" value="'+esc(b.id)+'">';
+ const access=d?d.users.map(u=>{
+  const action=u.delegated?'revoke_pro':u.suspended?'reactivate':'suspend';
+  return '<article class="md-detail-user"><strong>'+esc(u.email)+'</strong><p class="helper">'+esc(masterRole(u.role))+(u.location?' · '+esc(u.location):'')+' · '+(u.suspended?'Desactivado':'Activo')+'</p><div class="md-detail-actions"><button type="button" class="btn outline sm" data-master-recovery="'+esc(u.user_id)+'">Enviar recuperación</button>'+(u.role!=='owner'?'<form data-panel-form="access">'+fields+'<input type="hidden" name="user" value="'+esc(u.user_id)+'"><input type="hidden" name="kind" value="'+action+'"><button type="submit" class="btn outline sm">'+(u.delegated?'Retirar acceso':u.suspended?'Reactivar acceso':'Desactivar acceso')+'</button></form>':'')+'</div></article>';
+ }).join(''):'';
+ const payments=(panelLedger?.payments||[]).filter(p=>p.business_id===b.id);
+ return '<section class="md-card md-form-card md-detail-header"><div class="md-section-head"><div><h2>'+esc(b.name)+'</h2><p class="helper">'+planNameHtml(b.plan)+' · '+esc(getGiro(b.giroId).label)+'</p></div><span class="md-detail-chip">'+(b.planStatus==='consulta'?'Modo consulta / pausado':esc(b.planStatus||'Activo'))+'</span></div>'+masterBusinessDates(b)+'</section>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('chat-circle-text',22)+'Enviar mensaje</summary>'+messageComposer(b)+'</details>'
+ +(!c?.is_branch&&c?'<details class="md-card md-form-card md-detail-section"><summary>'+ic('calendar',22)+'Registrar renovación</summary><p class="helper">Registra un pago recibido y amplía un año desde '+esc(masterDate(c.renew_on))+'. Se cancelan avisos del ciclo anterior.</p><form data-panel-form="renew_paid">'+fields+'<input type="hidden" name="expected_date" value="'+esc(c.renew_on)+'"><label>Importe recibido (MXN)<input type="number" min="0.01" max="999999999.99" step="0.01" name="amount" required></label><label>Fecha de pago<input type="date" name="date" max="'+todayMX()+'" value="'+todayMX()+'" required></label><label>Referencia<input name="reference" maxlength="120"></label><button class="btn primary" type="submit">Confirmar renovación</button></form></details>':'')
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('storefront',22)+'Plan y estado</summary>'+renderBusinessCards([b],true)+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('users',22)+'Usuarios y accesos</summary>'+(d?(access||'<p class="md-empty">No hay accesos registrados.</p>')+'<p class="helper">El dueño conserva su acceso. Desactivar un administrador Team es reversible y no elimina su cuenta ni cambia sus accesos a otros negocios.</p><a class="btn outline sm" href="'+esc(ownerUrl(b.slug))+'">Abrir liga del negocio</a>': '<p class="helper">Consultando accesos o sin permiso para este negocio.</p><button class="btn outline sm" data-panel-reload>Actualizar</button>')+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('coins',22)+'Historial de pagos</summary>'+(payments.length?payments.map(p=>'<article class="md-history-row"><strong>'+masterMoney(p.amount)+'</strong><p class="helper">'+esc(masterDate(p.paid_on))+' · '+esc(p.reference)+'</p></article>').join(''):'<p class="md-empty">Sin pagos registrados.</p>')+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('note-pencil',22)+'Notas internas</summary>'+(d?'<form data-panel-form="note">'+fields+'<label>Nota privada<textarea name="note" maxlength="2000" rows="4">'+esc(d.note)+'</textarea></label><button type="submit" class="btn primary">Guardar nota</button></form>':'<p class="helper">Notas no disponibles.</p>')+'</details>'
+ +'<details class="md-card md-form-card md-detail-section"><summary>'+ic('clock-counter-clockwise',22)+'Historial administrativo</summary>'+(d?.events?.length?d.events.map(e=>'<div class="md-history-row"><strong>'+esc(auditLabels[e.action]||({renewal_recorded:'Renovación registrada'})[e.action]||e.action)+'</strong><p class="helper">'+esc(e.detail||'')+' · '+esc(masterDate(e.created_at))+'</p></div>').join(''):'<p class="md-empty">Sin actividad registrada.</p>')+'</details>'
+ + '<details class="md-card md-form-card md-detail-section"><summary>'+ic('lock-simple',22)+'Acciones delicadas</summary><p class="helper">Puedes clasificar negocios de prueba sin eliminarlos. La eliminación definitiva permanece fuera de producción.</p>'+renderTestControl(b)+'</details>'+masterMessageHistory(b);
+}
+function renderMasterIncome(){
+ const payments=panelLedger?.payments||[];
+ return '<section class="md-card md-form-card"><div class="md-kpi hero"><span>Pagos registrados este año</span><strong>'+ (panelLedger?masterMoney(panelLedger.year_total):'—')+'</strong><span>Registro manual · MXN</span></div>'+ledgerStatus()+'<h2>Registrar pago</h2><form data-panel-form="payment"><label>Negocio<select name="business" required>'+masterBusinessOptions()+'</select></label><label>Importe (MXN)<input type="number" name="amount" min="0.01" max="999999999.99" step="0.01" required></label><label>Fecha de pago<input type="date" name="date" max="'+todayMX()+'" value="'+todayMX()+'" required></label><label>Referencia o nota<input name="reference" maxlength="150"></label><p class="helper">Solo registra un pago recibido. No hace cobros ni modifica el plan o vencimiento.</p><button class="btn primary" type="submit" '+(panelBusy||!panelLedger?'disabled':'')+'>Registrar pago</button></form></section>'+masterRenewalCard()+'<section class="md-card md-form-card"><h2>Últimos pagos registrados</h2>'+(panelLedger?(payments.length?payments.map(p=>'<article class="md-history-row"><strong>'+esc(p.business_name)+' · '+masterMoney(p.amount)+'</strong><div class="meta">'+esc(masterDate(p.paid_on))+'</div><p class="helper">'+esc(p.reference)+'</p></article>').join(''):'<p class="md-empty">Sin pagos registrados.</p>'):ledgerStatus())+'</section>';
+}
+async function loadPanelLedger(){
+ if(panelBusy)return;panelBusy=true;panelError=false;
+ try{panelLedger=await data.masterPanelAction(masterTab==='detalle'?'detail':'list',masterTab==='detalle'?{business:masterDetailId}:{});}
+ catch(e){panelError=true;panelLedger=null;}
+ finally{panelBusy=false;if(mode==='home')render();}
+}
+function masterAccessPrompt(detail,payload,businessName){
+ if(!detail||detail.id!==payload.business)return '';
+ const user=detail.users?.find(u=>u.user_id===payload.user&&u.role!=='owner'&&(u.delegated?'revoke_pro':u.suspended?'reactivate':'suspend')===payload.kind);
+ if(!user)return '';
+ const target=(user.email||'esta cuenta')+' en '+businessName;
+ if(payload.kind==='revoke_pro')return '¿Retirar todos los accesos Pro de '+target+'? El dueño deberá asignarlos de nuevo. No se elimina su cuenta.';
+ if(payload.kind==='suspend')return '¿Desactivar el acceso administrativo de '+target+'? No podrá gestionar este negocio hasta que lo reactives.';
+ return '¿Reactivar el acceso administrativo de '+target+'? Recuperará los permisos de este negocio.';
+}
+async function submitPanelForm(form){
+ if(panelBusy)return;
+ const action=form.dataset.panelForm;
+ const payload=Object.fromEntries(new FormData(form));
+ if(['send','payment','renew_paid'].includes(action)){payload.id=form.dataset.requestId||crypto.randomUUID();form.dataset.requestId=payload.id;}
+ delete payload.business_search;
+ if(action==='send'&&(!payload.title.trim()||!payload.body.trim()||(payload.audience==='business'&&!payload.business))){toast('Completa el comunicado.');return;}
+ const audience=form.elements.audience?.selectedOptions?.[0]?.textContent;
+ const targetName=list.find(b=>b.id===payload.business)?.name||audience||'el negocio';
+ const accessPrompt=action==='access'?masterAccessPrompt(panelLedger?.detail,payload,targetName):'';
+ if(action==='access'&&!accessPrompt){toast('El acceso ya no coincide con el negocio. Actualiza y vuelve a intentar.');return;}
+ if(['send','payment','renew_paid','access'].includes(action)&&!confirm(action==='send'?(payload.schedule_at?'¿Programar comunicado a ':'¿Enviar comunicado a ')+(payload.audience==='business'?targetName:audience)+'?':action==='access'?accessPrompt:action==='renew_paid'?'¿Registrar '+masterMoney(payload.amount)+' y ampliar la anualidad un año?':'¿Registrar '+masterMoney(payload.amount)+' como pago recibido?'))return;
+ const detailIndex=masterTab==='detalle'?[...document.querySelectorAll('.md-detail-section')].indexOf(form.closest('.md-detail-section')):-1;
+ panelBusy=true;const btn=form.querySelector('[type="submit"]');btn.disabled=true;
+ try{panelLedger=await data.masterPanelAction(action,payload);toast(({send:payload.schedule_at?'Comunicado programado.':'Comunicado registrado.',payment:'Pago registrado.',renew_paid:'Renovación registrada.',access:'Acceso actualizado.',note:'Nota guardada.',goal:'Meta guardada.',renewal:'Fecha guardada.'})[action]);panelBusy=false;render();if(detailIndex>=0){const section=document.querySelectorAll('.md-detail-section')[detailIndex];if(section)section.open=true;}}
+ catch(e){toast(esc(e.message||'No se pudo registrar.'));btn.disabled=false;}
+ finally{panelBusy=false;if(document.contains(btn))btn.disabled=false;else{const current=document.querySelector('[data-panel-form] [type="submit"]');if(current)current.disabled=false;}}
+}
+document.getElementById('app').addEventListener('change',e=>{if(e.target.matches('input[name="admin-theme"]')&&e.target.checked&&document.body.classList.contains('admin-context')){if(setAdminTheme(e.target.value)){const status=document.querySelector('[data-theme-status]');if(status)status.textContent='Tema aplicado.';}}});
+document.getElementById('app').addEventListener('input',e=>{const f=e.target.closest('[data-panel-form]');if(f&&!panelBusy){delete f.dataset.requestId;if(f.dataset.panelForm==='send'&&e.target.name==='business_search')filterMessageRecipients(f);}});
+document.getElementById('app').addEventListener('submit',e=>{const f=e.target.closest('[data-panel-form]');if(f){e.preventDefault();submitPanelForm(f);}});
+document.getElementById('app').addEventListener('change',e=>{const f=e.target.closest('[data-panel-form="send"]');if(f&&e.target.name==='audience'&&f.querySelector('[data-message-business]')){const one=e.target.value==='business';f.querySelector('[data-message-business]').hidden=!one;f.elements.business.required=one;if(one)filterMessageRecipients(f);}});
+function renderSystem(){
+  const s=operatorOverview?.system;
+  if(!s)return '<h2>Sistema</h2><p class="note" role="status">No se pudo consultar el estado de la infraestructura.</p><button class="btn outline" data-refresh-master>Actualizar</button>';
+  const metric=(label,value)=>'<div class="hcard"><div class="meta">'+esc(label)+'</div><strong>'+esc(String(value))+'</strong></div>';
+  const date=new Date(s.checked_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'});
+  const mib=(Number(s.db_bytes)/1048576).toFixed(1)+' MB';
+  const provider=providerStatus;
+  const external=provider?metric('Cloudflare · consulta externa',provider.cloudflare?.ok?'Respuesta confirmada':'No se confirmó respuesta')+metric('Brevo · acceso a API',provider.brevo?.ok?'Respuesta confirmada':'No disponible')+(provider.brevo?.plans||[]).map(p=>metric('Brevo · '+p.type+' ('+(p.creditsType||'créditos')+')',p.credits)).join('')+'<p class="helper">Créditos reportados por Brevo para toda la cuenta, no solo este entorno. Consulta: '+esc(new Date(provider.checkedAt).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</p>':'<p class="note" role="status">'+(providerBusy?'Consultando proveedores…':providerError?'No se pudo consultar a los proveedores.':'Aún no se consultan proveedores.')+'</p>';
+  return '<h2>Sistema</h2><p class="helper">Última consulta: '+esc(date)+'</p><div class="md-system-metrics">'+metric('Supabase · respuesta de la base','Conexión confirmada')+metric('Tamaño de la base',mib)+metric('Incidencias pendientes (30 días)',s.incidents)+'</div>'
+    +'<a class="btn outline" href="/app/ops/">Ver incidencias y reportes</a>'
+    +'<h3>Correo de citas</h3><div class="md-system-metrics">'+metric('Cambios, cancelaciones y enlaces aceptados hoy',s.mail_sent_today)+metric('En cola',s.mail_pending)+metric('Envíos con problema',s.mail_problem)+'</div>'
+    +(s.mail_oldest_pending?'<p class="helper">Más antiguo en cola: '+esc(new Date(s.mail_oldest_pending).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</p>':'')
+    +'<p class="helper">Registro interno de correo; no representa toda la cuota de Brevo ni confirma recepción en la bandeja del cliente.</p>'
+    +'<h3>Proveedores</h3><div class="md-system-metrics">'+external+'</div>'+'<p class="helper">Comprobación puntual; no equivale a seguimiento 24/7 ni a garantía de entrega de correo.</p>'
+    +'<h3>Consolas externas</h3><p class="helper">Brevo: correo y créditos · Supabase: base de datos y autenticación · Cloudflare: alojamiento y tráfico. Se abren en otra pestaña y requieren acceso propio.</p><div class="btn-row"><a class="btn outline sm" href="https://app.brevo.com/" target="_blank" rel="noopener noreferrer">Abrir Brevo '+ic('arrow-square-out',14)+'</a><a class="btn outline sm" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer">Abrir Supabase '+ic('arrow-square-out',14)+'</a><a class="btn outline sm" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Abrir Cloudflare '+ic('arrow-square-out',14)+'</a><button class="btn outline" data-refresh-master>Actualizar</button></div>';
+}
+async function readProviders(){
+  if(providerBusy)return;providerBusy=true;providerError=false;
+  if(mode==='home'&&masterTab==='sistema')render();
+  try{providerStatus=await data.masterProviderStatus();if(!providerStatus?.ok)throw Error('Consulta no disponible');}
+  catch(_){providerStatus=null;providerError=true;}
+  finally{providerBusy=false;if(mode==='home'&&masterTab==='sistema')render();}
+}
+function renderHistory(){
+  if(historyRows===null)return '<h2>Historial de actividad</h2><p class="note">'+(historyError?'No se pudo consultar el historial.':'Cargando historial…')+'</p><button class="btn outline" data-history-reload>Actualizar</button>';
+  return '<h2>Historial de actividad</h2><p class="helper">Registro desde la activación de esta herramienta.</p>'
+    +(historyRows.length?historyRows.map(e=>'<div class="md-history-row"><strong>'+esc(auditLabels[e.action]||e.action)+'</strong><div>'+esc(e.business_name)+'</div><div class="meta">'+esc(e.actor)+(e.actor!=='Tú'&&e.actor_id?' · '+esc(e.actor_id.slice(0,8)):'')+' · '+esc(new Date(e.created_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))+'</div>'+(e.detail?'<p class="helper">'+esc(e.detail)+'</p>':'')+'</div>').join(''):'<p class="helper">No hay acciones registradas todavía.</p>')
+    +(historyMore?'<button type="button" class="btn outline" data-history-more>Ver anteriores</button>':'')+'<button type="button" class="btn outline" data-history-reload>Actualizar</button>';
+}
+async function readHistory(more=false){
+  if(cuentaBusy)return;
+  cuentaBusy=true;historyError=false;
+  try{const rows=await data.masterHistory(more?historyRows.at(-1)?.id:null);historyRows=more?[...historyRows,...rows]:rows;historyMore=rows.length===50;}
+  catch(e){historyError=true;toast(esc(e.message||'No se pudo consultar el historial.'));}
+  finally{cuentaBusy=false;if(mode==='home'&&masterTab==='ajustes')render();}
+}
+function renderBusinessCards(rows,detail=false) {
+  const cards = rows.map((b) => {
     const g = getGiro(b.giroId);
     const owner = ownerUrl(b.slug);
     const book = bookUrl(b.slug);
     const paused = b.planStatus === 'consulta';
-    return '<article class="biz" data-testid="business-card" data-id="' + esc(b.id) + '">'
-      + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + (paused ? ' · pausado' : '') + '</div></div>'
+    if(data.kind==='supabase'&&!detail)return '<article class="biz" data-testid="business-card" data-id="'+esc(b.id)+'"><header><div><h2>'+esc(b.name)+'</h2><div class="meta">'+esc(g.label)+' · '+planNameHtml(b.plan)+'</div><div class="md-business-status"><span class="'+(paused?'paused':'')+'">'+(paused?'Pausado':'Activo')+'</span>'+(operatorState(b.id)?.test?'<span class="test">Prueba</span>':'')+'</div></div><div class="mark" style="width:42px;height:42px">'+esc(initials(b.name))+'</div></header><button class="btn outline sm" data-master-detail="'+esc(b.id)+'">Ver negocio '+ic('caret-right',16)+'</button></article>';
+    return '<article class="biz" data-testid="'+(detail?'business-plan-detail':'business-card')+'" data-id="' + esc(b.id) + '">'
+      + '<header><div><h2>' + esc(b.name) + '</h2><div class="meta">' + esc(g.label) + ' · ' + planNameHtml(b.plan) + '</div>'+(data.kind==='supabase'?'<div class="md-business-status"><span class="'+(paused?'paused':'')+'">'+(paused?'Pausado':'Plan '+(b.planStatus==='activo'?'activo':esc(b.planStatus)))+'</span>'+(operatorState(b.id)?.test?'<span class="test">Prueba</span>':'')+'</div>':'')+'</div>'
       + '<div class="mark" style="width:42px;height:42px">' + esc(initials(b.name)) + '</div></header>'
-      + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select">'
-      + PLANS.map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.id === 'barberia' ? 'Team' : p.name) + '</option>').join('')
+      + (data.kind==='supabase'&&!detail?masterBusinessDates(b):'')
+      + '<div class="f" style="margin-top:12px"><label for="plan-' + esc(b.id) + '">Plan</label><div class="inp"><select id="plan-' + esc(b.id) + '" data-set-plan="' + esc(b.id) + '" data-testid="plan-select" '+(b.plan==='pro'&&data.kind==='supabase'?'disabled':'')+'>'
+      + PLANS.filter(p=>data.kind!=='supabase'||p.id!=='pro'||b.plan==='pro').map((p) => '<option value="' + p.id + '"' + (p.id === b.plan ? ' selected' : '') + '>' + esc(p.id === 'barberia' ? 'Team' : p.name) + '</option>').join('')
       + '</select></div></div>'
       + '<div class="actions">'
       + '<a class="btn primary sm" href="' + esc(owner) + '">' + ic('calendar-dots', 18) + (data.kind === 'supabase' ? 'Liga del administrador' : 'Abrir agenda') + '</a>'
       + '<a class="btn outline sm" href="' + esc(book) + '">' + ic('link', 18) + 'Página de clientes</a>'
-      + '<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
-      + (paused ? ic('check', 16) + 'Reactivar negocio' : ic('eye', 16) + 'Pausar negocio') + '</button>'
-      + '<button type="button" class="btn ghost sm" data-remove="' + esc(b.id) + '">' + ic('trash', 16)
-      + (data.kind === 'supabase' ? 'Quitar negocio' : 'Quitar de este aparato') + '</button>'
+      + (b.plan==='pro'&&data.kind==='supabase'?'':'<button type="button" class="btn outline sm" data-consulta="' + esc(b.id) + '" data-testid="modo-consulta">'
+      + (paused ? ic('check', 16) + 'Reactivar negocio' : ic('eye', 16) + 'Pausar negocio') + '</button>')
+      + (detail?'':renderTestControl(b))
       + '</div></article>';
   }).join('');
+  return cards;
+}
+function filteredMasterBusinesses(){
+  return list.filter(b=>masterBusinessMatches({...b,giroLabel:getGiro(b.giroId).label},masterFilters,operatorState(b.id)));
+}
+function masterBusinessListHtml(rows){
+  return renderBusinessCards(rows)||'<div class="md-empty md-empty-filter">'+(list.length?'No hay negocios con estos filtros.':'Todavía no das de alta ningún negocio con esta cuenta.')+'</div>';
+}
+function updateMasterBusinessFilter(){
+  const rows=filteredMasterBusinesses(),target=document.getElementById('master-business-results'),counter=document.getElementById('master-filter-count');
+  if(target)target.innerHTML=masterBusinessListHtml(rows);
+  if(counter)counter.textContent=rows.length+' de '+list.length+' registros';
+}
+function resetMasterFilters(){masterFilters={query:'',plan:'all',status:'all',focus:null};}
+function renderHome() {
   if(masterAuthorized){
-    if(masterTab==='inicio')return masterShell('inicio',masterHomeContent());
-    if(masterTab==='ajustes')return masterShell('ajustes',renderAdminAppearance()+'<section class="md-card"><h2>Cuenta</h2><p class="md-caption">Gestiona tu sesión de Temporu.</p><button class="btn ghost" type="button" data-sign-out data-testid="sign-out">Cerrar sesión</button></section>');
-    const filters='<div class="md-filter-panel"><div class="md-search">'+ic('magnifying-glass',19)+'<input id="prod-master-search" type="search" aria-label="Buscar negocio" placeholder="Buscar negocio"></div><div class="md-selects"><label>Plan<select id="prod-master-plan"><option value="all">Todos</option><option value="solo"'+(selectedPlan==='solo'?' selected':'')+'>Solo</option><option value="barberia"'+(selectedPlan==='barberia'?' selected':'')+'>Team</option></select></label></div></div>';
-    return masterShell('negocios','<div class="md-section-head"><h2>Negocios</h2></div>'+filters+'<div class="md-business-list">'+cards+'</div><p class="md-empty md-production-empty" id="prod-master-empty"'+(list.length?' hidden':'')+'>No hay negocios para mostrar.</p>');
+    const btn='<button type="button" class="btn primary sm" data-new data-testid="new-business">'+ic('plus',17)+'Nueva alta</button>';
+    let content='';
+    if(masterTab==='inicio'||masterTab==='alertas')content=renderMasterWork(masterTab==='alertas');
+    if(masterTab==='mensajes')content=renderMasterMessages();
+    if(masterTab==='ingresos')content=renderMasterIncome();
+    if(masterTab==='negocios'){
+      const rows=filteredMasterBusinesses();
+      content='<div class="md-section-head"><h2>Negocios</h2></div>'+commercialMapEntry()+masterFilterBar(masterFilters,rows.length,list.length)+'<div id="master-business-results" class="md-business-list">'+masterBusinessListHtml(rows)+'</div>';
+    }
+    if(masterTab==='leads')content='<div class="ml-live">'+masterLeadsFrame()+'</div>';
+    if(masterTab==='mapa')content=commercialMapFrame();
+    if(masterTab==='detalle'){const b=list.find(x=>x.id===masterDetailId);content=b?masterDetailCard(b):'<p class="md-empty">Negocio no disponible.</p>';}
+    if(masterTab==='sistema')content='<section class="md-card md-system-detail">'+renderSystem()+'</section>';
+    if(masterTab==='ajustes')content=renderAdminAppearance()+masterGoalSettings()+'<section class="md-card md-form-card"><h2>Configuración</h2><button type="button" class="btn outline" data-master-tab="sistema">Estado del sistema</button>'+(data.passkeysConfigured?'<a class="btn outline" href="/app/login/?security=1&amp;return=%2Falta%2F">Seguridad</a>':'')+'</section><section class="md-card md-history-detail">'+renderHistory()+'<div class="btn-row"><button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button></div></section>';
+    return '<div class="scroll"><main class="master-shell">'+masterBreadcrumb(masterTab,list.find(x=>x.id===masterDetailId)?.name,false,masterDetailOrigin)+'<header class="md-header"><div class="md-header-main"><h1>Panel maestro</h1><p class="md-account">'+(accountEmail?esc(accountEmail):'Cuenta master')+'</p></div><div class="md-header-actions"><button class="md-refresh md-bell" type="button" data-master-tab="alertas" aria-label="Alertas">'+ic('bell',21)+((workQueue?.pending?.length||0)+(workQueue?.attention?.length||0)+masterRenewals().length>0?'<span class="md-bell-dot"></span>':'')+'</button><button class="md-refresh" type="button" data-refresh-master aria-label="Actualizar dashboard" title="Actualizar">'+ic('arrows-clockwise',20)+'</button>'+((masterTab==='inicio'||masterTab==='negocios')?btn:'')+'</div></header>'+content+masterNav()+'</main></div>';
   }
-  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">' + mascotHtml(48, 'mascot-negocios', 'poses/general-maletin.webp')
-    + '<div class="copy"><div class="eyebrow">Para quien instala</div>'
-    + '<h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div>'
-    + '<p class="sub">' + (data.kind === 'supabase'
-      ? 'Entraste como master' + (accountEmail ? ' (' + esc(accountEmail) + ')' : '') + '. El negocio queda a nombre del correo del cliente, no de esta cuenta. Aquí solo ves los que diste de alta.'
-      : 'Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.')
-    + '</p>'
-    + (data.kind === 'supabase' ? '<a class="btn outline" href="/alta/?tab=leads" style="margin:12px 0">Leads</a>' : '')
-    + (cards || '<div class="empty">' + (data.kind === 'supabase' ? 'Todavía no das de alta ningún negocio con esta cuenta.' : 'Todavía no hay negocios en este aparato.') + '</div>')
-    + '<div class="btn-row"><button type="button" class="btn primary" data-new data-testid="new-business">' + ic('plus', 18) + 'Nueva alta</button>'
-    + (data.kind === 'supabase' ? '<button type="button" class="btn ghost" data-sign-out data-testid="sign-out">Cerrar sesión</button>' : '')
-    + '</div>'
-    + '</div></div>';
+  const cards=renderBusinessCards(list);
+  return '<div class="scroll"><div class="pad" style="padding-top:calc(28px + var(--sat))"><div class="hello">'+mascotHtml(48,'mascot-negocios','poses/general-maletin.webp')+'<div class="copy"><div class="eyebrow">Para quien instala</div><h1 class="h1" style="margin-top:8px">Alta de negocio</h1></div></div><p class="sub">Aquí das de alta los negocios de este aparato. El dueño no ve esta pantalla: abre directo su agenda, con todo ya configurado.</p><button type="button" class="btn primary" data-new data-testid="new-business">'+ic('plus',18)+'Nueva alta</button>'+(cards||'<div class="empty">Todavía no hay negocios en este aparato.</div>')+'</div></div>';
 }
 
 
 function render() {
+  if(unmountMasterLeads){unmountMasterLeads();unmountMasterLeads=null;}
+  if(unmountCommercialMap){unmountCommercialMap();unmountCommercialMap=null;}
   destroyMap();
-  activateMasterChrome(masterAuthorized&&mode==='home');
   const app = document.getElementById('app');
+  document.body.classList.toggle('master-dashboard',masterAuthorized&&mode==='home');
+  document.body.classList.toggle('admin-context',masterAuthorized&&mode==='home');
   if (mode === 'cliente') {
     applyTheme(GIROS[0], null);
     const previousOtp = document.getElementById('otp-code');
@@ -415,13 +622,20 @@ function render() {
   } else {
     applyTheme(GIROS[0], null);
     app.innerHTML = renderHome();
-    if(masterAuthorized&&masterTab==='negocios')filterMasterCards();
+    if(data.kind==='supabase'&&masterTab==='leads')unmountMasterLeads=mountMasterLeads(app.querySelector('#master-leads'),{data});
+    if(data.kind==='supabase'&&masterTab==='mapa')unmountCommercialMap=mountCommercialMap(app.querySelector('#commercial-map'),{data,businesses:list,overview:operatorOverview?.businesses});
   }
-  document.title = masterAuthorized&&mode==='home'?'Temporu Admin · Panel maestro':'Temporu · Alta';
+  document.title = mode==='home'&&data.kind==='supabase'?'Temporu Admin · Panel maestro':'Temporu · Alta';
 }
 
 async function refresh() {
   list = await data.list();
+  if(data.kind==='supabase') {
+    const [queue,overview,ledger]=await Promise.allSettled([data.masterWorkQueue(),data.masterOperatorOverview(),data.masterPanelAction(masterTab==='detalle'?'detail':'list',masterTab==='detalle'?{business:masterDetailId}:{})]);
+    workQueue=queue.status==='fulfilled'?queue.value:null;workQueueError=!workQueue;
+    operatorOverview=overview.status==='fulfilled'?overview.value:null;
+    panelLedger=ledger.status==='fulfilled'?ledger.value:null;panelError=!panelLedger;
+  }
   render();
 }
 
@@ -572,6 +786,7 @@ function back() {
   if (!alta || alta.step <= 0 || alta.step === 6) {
     for(const d of Object.values(alta?.mediaDrafts||{})) URL.revokeObjectURL(d.preview);
     mode = 'home';
+    masterTab='inicio';
     alta = null;
     refresh();
     return;
@@ -584,6 +799,7 @@ async function setConsulta(id) {
   const current = list.find((b) => b.id === id);
   if (!current) return;
   const status = current.planStatus === 'consulta' ? 'activo' : 'consulta';
+  if(data.kind==='supabase'&&masterTab==='detalle'&&!confirm((status==='consulta'?'¿Poner en modo consulta ':'¿Reactivar ')+current.name+'?'))return;
   try {
     await data.setBusinessPlan(id, current.plan, status);
   } catch (err) {
@@ -670,9 +886,20 @@ function askRemove(id) {
 document.getElementById('app').addEventListener('click', (e) => {
   const t = e.target.closest('button, a');
   if (!t || !document.getElementById('app').contains(t)) return;
-  if(masterAuthorized&&mode==='home'&&t.hasAttribute('data-refresh-master')){t.disabled=true;refresh().catch(()=>{toast('No se pudo actualizar.');t.disabled=false;});return;}
-  if(masterAuthorized&&mode==='home'&&t.dataset.masterFilterPlan){location.assign('/alta/?tab=negocios&plan='+encodeURIComponent(t.dataset.masterFilterPlan));return;}
-  if(masterAuthorized&&mode==='home'&&t.dataset.masterTab==='negocios'){location.assign('/alta/?tab=negocios');return;}
+  if(t.dataset.masterDetail){if(panelBusy||cuentaBusy)return;masterDetailOrigin=masterTab==='mapa'?'mapa':'negocios';masterDetailId=t.dataset.masterDetail;masterTab='detalle';render();loadPanelLedger();return;}
+  if(t.hasAttribute('data-master-detail-back')){if(panelBusy||cuentaBusy)return;masterTab=masterDetailOrigin;masterDetailId=null;render();return;}
+  if(t.dataset.cancelMessage){if(panelBusy||!confirm('¿Cancelar el comunicado programado?'))return;panelBusy=true;t.disabled=true;data.masterPanelAction('cancel_message',{message:t.dataset.cancelMessage,...(masterTab==='detalle'?{business:masterDetailId}:{})}).then(v=>{panelLedger=v;toast('Comunicado cancelado.');}).catch(e=>toast(esc(e.message))).finally(()=>{panelBusy=false;render();});return;}
+  if(t.dataset.masterRecovery){if(panelLedger?.detail?.id!==masterDetailId)return;const u=panelLedger?.detail?.users?.find(x=>x.user_id===t.dataset.masterRecovery);if(!u||panelBusy||!confirm('¿Solicitar enlace de recuperación para '+u.email+'?'))return;panelBusy=true;t.disabled=true;Promise.all([import('./password-recovery.js?v=456a9f7d32'),import('./data/config.js?v=aca6cf2e39')]).then(async([mod,config])=>{const recovery=await mod.createRecovery(config.supabaseConfig,location.origin);await recovery.request(u.email);toast('Solicitud de recuperación realizada.');}).catch(e=>toast(esc(e.message))).finally(()=>{panelBusy=false;t.disabled=false;});return;}
+  if(t.dataset.masterFilterPlan){resetMasterFilters();masterFilters.plan=t.dataset.masterFilterPlan;masterTab='negocios';render();return;}
+  if(t.dataset.masterFocus){resetMasterFilters();const b=list.find(x=>x.id===t.dataset.masterFocus);if(!b)return;masterFilters.focus=b.id;masterFilters.query=b.name;masterTab='negocios';render();return;}
+  if(t.hasAttribute('data-master-clear-filters')){resetMasterFilters();render();return;}
+  if(t.hasAttribute('data-panel-reload')){loadPanelLedger();return;}
+  if(t.dataset.masterTab||t.dataset.masterCrumb){if(cuentaBusy||panelBusy)return;const next=t.dataset.masterTab||t.dataset.masterCrumb;if(next==='negocios'&&masterTab!=='negocios'&&masterTab!=='detalle')resetMasterFilters();masterTab=next;masterDetailId=null;render();if(masterTab==='ajustes')readHistory();if(masterTab==='sistema')readProviders();if(['ingresos','mensajes'].includes(masterTab))loadPanelLedger();return;}
+  if(t.dataset.testAction){changeTest(t.dataset.testId,t.dataset.testAction);return;}
+  if(t.hasAttribute('data-history-reload')||t.hasAttribute('data-history-more')){readHistory(t.hasAttribute('data-history-more'));return;}
+  if (t.hasAttribute('data-refresh-master')) { if(!cuentaBusy){cuentaBusy=true;t.disabled=true;t.setAttribute('aria-busy','true');refresh().catch(err=>toast(esc(err.message||'No se pudo actualizar.'))).finally(()=>{cuentaBusy=false;t.disabled=false;t.setAttribute('aria-busy','false');if(masterTab==='sistema')readProviders();});} return; }
+  if (t.hasAttribute('data-master-resume')) { resumeMasterAccount(Number(t.dataset.masterResume)); return; }
+  if (t.hasAttribute('data-master-resend')) { resumeMasterAccount(Number(t.dataset.masterResend),true); return; }
   if (t.dataset.reveal) {
     const input = document.getElementById(t.dataset.reveal);
     if (!input) return;
@@ -746,6 +973,7 @@ document.getElementById('app').addEventListener('click', (e) => {
   if (t.hasAttribute('data-back')) { back(); return; }
   if (t.hasAttribute('data-new')) { startAlta(); return; }
   if (t.hasAttribute('data-home')) {
+    if(cuentaBusy)return;
     stopWait();
     mode = 'home';
     alta = null;
@@ -797,6 +1025,7 @@ document.getElementById('app').addEventListener('click', (e) => {
 });
 
 document.getElementById('app').addEventListener('input', (e) => {
+  if(e.target.id==='master-search'){masterFilters.query=e.target.value;masterFilters.focus=null;updateMasterBusinessFilter();return;}
   if (!alta) return;
   if (e.target.id === 'biz-name' && !alta.slugTouched) {
     const slug = document.getElementById('biz-slug');
@@ -826,10 +1055,8 @@ document.getElementById('app').addEventListener('submit', (e) => {
 });
 
 let logoSelection=0;
-document.getElementById('app').addEventListener('input',e=>{if(masterAuthorized&&e.target.id==='prod-master-search')filterMasterCards();});
 document.getElementById('app').addEventListener('change', async (e) => {
-  if(masterAuthorized&&e.target.id==='prod-master-plan'){filterMasterCards();return;}
-  if(masterAuthorized&&e.target.name==='admin-theme'){if(setAdminTheme(e.target.value)){const status=document.querySelector('[data-theme-status]');if(status)status.textContent='Apariencia guardada.';}return;}
+  if(e.target.id==='master-filter-plan'||e.target.id==='master-filter-status'){masterFilters[e.target.id==='master-filter-plan'?'plan':'status']=e.target.value;masterFilters.focus=null;updateMasterBusinessFilter();return;}
   if(e.target.hasAttribute('data-specialty-select')){const wrap=e.target.closest('[data-specialty]');wrap.querySelector('[data-specialty-custom]').hidden=e.target.value!=='__other';return;}
   if (e.target.id === 'team-owner-attends' && alta && alta.step===4) { capture(); if(!alta.onboarding.ownerAttends) alta.onboarding.ownerName=''; render(); return; }
   if (e.target.id === 'sa-on' || e.target.id === 'su-on') toggleDay(e.target);
@@ -1065,7 +1292,7 @@ async function sendLink() {
       return;
     }
     beginWait();
-    toast('Listo. Que te dicte el código de 6 dígitos.');
+    toast('Código solicitado. Puedes volver a negocios y retomar el alta después.');
   } catch (err) {
     showErr(err.message || 'No se pudo mandar el correo.');
   } finally {
@@ -1142,6 +1369,7 @@ async function resendLink() {
   }
 }
 
+
 async function boot() {
   const vista = localPreview();
   if (vista) { showPreview(vista); return; }
@@ -1159,18 +1387,30 @@ async function boot() {
       const master = await data.isMaster();
       if (!master.ok) {
         const scopes=await data.commercialLeadScopes().catch(()=>[]);
-        if(Array.isArray(scopes)&&scopes.length){renderLeadOnly(scopes,false);return;}
+        if(Array.isArray(scopes)&&scopes.length){
+          applyAdminTheme();document.body.classList.add('admin-context','master-dashboard');
+          const app=document.getElementById('app');
+          app.innerHTML='<div class="scroll"><main class="master-shell"><header class="md-header"><h1>Temporu · Leads</h1><button type="button" class="btn outline" id="lead-scope-logout">Cerrar sesión</button></header>'+'<div class="ml-live">'+masterLeadsFrame()+'</div></main></div>';
+          document.getElementById('lead-scope-logout').addEventListener('click',async()=>{await data.signOut();location.reload();});
+          unmountMasterLeads=mountMasterLeads(app.querySelector('#master-leads'),{data,scopes});
+          return;
+        }
         document.getElementById('app').innerHTML = renderNoMaster(accountEmail, master.pending);
         return;
       }
-      masterAuthorized=true;
-      if(masterTab==='leads'){renderLeadOnly(null,true);return;}
+      masterAuthorized=true;applyAdminTheme();
+      document.body.classList.add('admin-context');
     } catch (err) {
       showBlocked(err.message || 'No se pudo entrar.');
       return;
     }
   }
-  refresh();
+  await refresh();
+  if(masterTab==='sistema')readProviders();
+  if(masterTab==='ajustes')readHistory();
 }
 
 boot();
+
+
+

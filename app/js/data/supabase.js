@@ -455,6 +455,20 @@ export function createSupabaseAdapter(config) {
     commercialLeadSave:(division,payload)=>leadRpc('commercial_lead_save',{p_division:division,p_payload:payload}),
     commercialLeadNotes:(division,id)=>leadRpc('commercial_lead_notes_list',{p_division:division,p_id:id}),
     commercialLeadDelete:(division,id)=>leadRpc('commercial_lead_delete',{p_division:division,p_id:id}),
+    masterPanelAction:(action,payload={})=>leadRpc('master_panel_action',{p_action:action,p_payload:payload}),
+    async masterMarketDensity(body){const client=await ensure();const result=await client.functions.invoke('commercial-market-density',{body});const parsed=await readFunction(result.data,result.error);if(result.error||!parsed?.ok)throw Error(parsed?.message||'Análisis de mercado no disponible.');return parsed;},
+    masterCommercialMap:()=>leadRpc('master_commercial_map'),
+    masterCommercialProspect:(id,stage,note)=>leadRpc('master_commercial_prospect',{p_place_id:id,p_stage:stage,p_note:note}),
+    masterWorkQueue:()=>leadRpc('installer_work_queue'),
+    masterOperatorOverview:()=>leadRpc('installer_operator_overview'),
+    async masterProviderStatus(){
+      const client=await ensure();const r=await client.functions.invoke('operator-system',{body:{}});
+      const parsed=await readFunction(r.data,r.error);
+      if(r.error||!parsed?.ok)throw Error('No se pudieron consultar proveedores.');
+      return parsed;
+    },
+    masterHistory:(before=null)=>leadRpc('installer_operator_history',{p_before:before}),
+    masterTestAction:(id,action,confirm)=>leadRpc('installer_test_action',{p_bid:id,p_action:action,p_confirm:confirm}),
     masterAppearanceConfigured: true,
     masterAppearanceIssue, masterAppearanceCheck, masterAppearanceForget, verifiedUser,
     kind: 'supabase',
