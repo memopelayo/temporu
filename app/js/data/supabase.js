@@ -75,6 +75,32 @@ export function createSupabaseAdapter(config) {
     return { user: userOf(data.session), message: '' };
   }
 
+  async function verifiedUser() {
+    const client=await ensure();
+    const {data,error}=await client.auth.getUser();
+    if(error)throw fail(error);
+    return data?.user?{id:data.user.id,email:data.user.email||''}:null;
+  }
+
+  // Opaque, cosmetic-only device relay. No role or access decision is made here.
+  async function masterAppearanceIssue(previous) {
+    const client=await ensure();
+    const {data,error}=await client.rpc('temporary_master_appearance_issue',{p_previous:previous||null});
+    if(error||!(/^[0-9a-f]{64}$/.test(data))) throw new Error('No se pudo reconocer este navegador.');
+    return data;
+  }
+  async function masterAppearanceCheck(token,email) {
+    if(!/^[0-9a-f]{64}$/.test(token)||!email) return false;
+    const client=await ensure();
+    const {data,error}=await client.rpc('temporary_master_appearance_check',{p_token:token,p_email:email});
+    return !error&&data===true;
+  }
+  async function masterAppearanceForget(token) {
+    if(!/^[0-9a-f]{64}$/.test(token))return;
+    const client=await ensure();
+    const {error}=await client.rpc('temporary_master_appearance_forget',{p_token:token});
+    if(error)throw new Error('No se pudo revocar el reconocimiento.');
+  }
   async function signUp() {
     return {
       user: null,
@@ -429,6 +455,8 @@ export function createSupabaseAdapter(config) {
     commercialLeadSave:(division,payload)=>leadRpc('commercial_lead_save',{p_division:division,p_payload:payload}),
     commercialLeadNotes:(division,id)=>leadRpc('commercial_lead_notes_list',{p_division:division,p_id:id}),
     commercialLeadDelete:(division,id)=>leadRpc('commercial_lead_delete',{p_division:division,p_id:id}),
+    masterAppearanceConfigured: true,
+    masterAppearanceIssue, masterAppearanceCheck, masterAppearanceForget, verifiedUser,
     kind: 'supabase',
     connected: true,
     team: createTeamAccess(ensure,url),

@@ -1,4 +1,4 @@
-import { createData } from '../../js/data/index.js?v=20261231resetoff';
+import { createData } from '../../js/data/index.js?v=20270101appearance';
 import {passwordRules, passwordRuleMessage} from '../../js/auth.js?v=20270101login';
 
 const params = new URLSearchParams(location.search);
@@ -25,7 +25,7 @@ const password = document.getElementById('login-pass');
 const button = document.getElementById('btn-submit');
 const passError = document.getElementById('pass-err-text');
 const emailError = document.getElementById('email-err-text');
-let busy = false;
+let busy = false, navigating = false;
 let data;
 const el = id => document.getElementById(id);
 let securityMode = params.get('security') === '1';
@@ -48,7 +48,7 @@ function scheduleAppearance(){
   const revision=++appearanceRevision;clearTimeout(appearanceTimer);
   const value=email.value.trim().toLowerCase();
   if(appearanceMatch && appearanceMatch!==value){appearanceMatch='';ui.revertIdentity({instant:true});}
-  if(!data?.passkeysConfigured||busy||!deviceToken()||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)))return;
+  if(appearanceMatch===value||!data?.masterAppearanceConfigured||busy||!deviceToken()||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)))return;
   appearanceTimer=setTimeout(async()=>{try{
     const recognized=await data.masterAppearanceCheck(deviceToken(),value);
     if(revision!==appearanceRevision||busy||email.value.trim().toLowerCase()!==value)return;
@@ -92,14 +92,17 @@ async function verifyMaster() {
   catch { return false; }
 }
 function success(authorizedMaster) {
+  if(navigating)return;
   if (authorizedMaster) ui.transformTo('master', {at:'post-password', pose:'exito', instant:true});
   view('success');
   document.getElementById('banner-success').classList.add('is-visible');
   password.value = '';
   mascot?.celebrate();
-  // Real navigation is not gated by animation duration. The admin boot independently verifies its RPC.
+  // Master-only bounded welcome; authorization is already complete and the dashboard still verifies independently.
   if (authorizedMaster && (isGeneric || brand === 'salud' || isMasterEntry)) {
-    location.replace(isMasterEntry ? destination : '/alta/');
+    navigating=true;setBusy(true);view('success');
+    const delay=window.matchMedia('(prefers-reduced-motion: reduce)').matches?350:1700;
+    window.setTimeout(()=>location.replace(isMasterEntry ? destination : '/alta/'),delay);
     return;
   }
   if (brand === 'salud' && !isMasterEntry) {
@@ -112,11 +115,12 @@ function success(authorizedMaster) {
     button.disabled = true;
     return;
   }
+  if(authorizedMaster){navigating=true;setBusy(true);view('success');window.setTimeout(()=>location.replace(destination),window.matchMedia('(prefers-reduced-motion: reduce)').matches?350:1700);return;}
   location.replace(destination);
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy || !data || data.kind !== 'supabase') return;
+  if (busy || navigating || !data || data.kind !== 'supabase') return;
   clearErrors();
   const userEmail = email.value.trim();
   const secret = password.value;
@@ -146,6 +150,8 @@ try {
   data = createData({passkeys:true});
   if (data.kind !== 'supabase') throw new Error('No hay conexión de autenticación.');
   button.disabled = false;
+  el('forget-master-browser').hidden=!deviceToken()||!data.masterAppearanceConfigured;
+  scheduleAppearance();
   // Production uses the established password adapter. A query string cannot enable QA features.
   securityMode = securityMode && data.passkeysConfigured === true;
   if (data.passkeysConfigured) {
@@ -183,10 +189,10 @@ async function authenticated(user, byPassword) {
   if(securityMode){await showSettings();return;}
   const offerPasskey=byPassword&&data.passkeysAvailable&&(el('optin-bio').checked||!getFlag(offerFlag));
   let knownMasterDevice=false;
-  if(authorizedMaster&&data.passkeysConfigured&&deviceToken()){
+  if(authorizedMaster&&data.masterAppearanceConfigured&&deviceToken()){
     try{knownMasterDevice=await data.masterAppearanceCheck(deviceToken(),user.email);}catch{}
   }
-  const offerMaster=authorizedMaster&&data.passkeysConfigured&&!knownMasterDevice;
+  const offerMaster=authorizedMaster&&data.masterAppearanceConfigured&&!knownMasterDevice;
   if(offerPasskey||offerMaster){
     if(offerPasskey)flag(offerFlag,true);
     const offer=document.querySelector('.view-offer');
@@ -195,6 +201,7 @@ async function authenticated(user, byPassword) {
     el('btn-enroll').hidden=!offerPasskey;
     el('master-remember').hidden=!offerMaster;
     el('master-remember-check').checked=false;
+    if(!offerPasskey){el('btn-skip').querySelector('.lbl').textContent='Continuar al centro de control';el('btn-skip').classList.replace('btn-line','btn-solid');}
     setBusy(false);view('offer');
     (offerPasskey?el('btn-enroll'):el('master-remember-check')).focus();
     return;
@@ -206,11 +213,11 @@ async function maybeRemember(){
   if(!el('master-remember').hidden&&el('master-remember-check').checked){await rememberDevice();el('master-remember-check').checked=false;}
 }
 el('btn-skip').addEventListener('click',async()=>{
-  if(busy)return;
+  if(busy||navigating)return;
   busy=true;el('btn-skip').disabled=true;el('btn-enroll').disabled=true;
   try{await maybeRemember();success(authorizedMaster);}
   catch{feedback('offer-status','No pudimos reconocer este navegador. Desmarca la opción para continuar.');}
-  finally{busy=false;el('btn-skip').disabled=false;el('btn-enroll').disabled=false;}
+  finally{if(!navigating){busy=false;el('btn-skip').disabled=false;el('btn-enroll').disabled=false;}}
 });
 el('btn-enroll').addEventListener('click',async()=>{
   if(busy)return;
@@ -297,6 +304,13 @@ el('btn-add-passkey').addEventListener('click',()=>changeKey(async()=>{await dat
 
 email.addEventListener('input',scheduleAppearance);
 email.addEventListener('change',scheduleAppearance);
+el('forget-master-browser').addEventListener('click',async e=>{
+ e.preventDefault();if(busy||navigating)return;
+ const token=deviceToken();if(!token)return;
+ ++appearanceRevision;clearTimeout(appearanceTimer);storeDevice('');appearanceMatch='';
+ el('forget-master-browser').hidden=true;if(ui.getIdentity().brand==='master')ui.revertIdentity({instant:true});
+ try{await data.masterAppearanceForget(token);}catch{} // local recognition remains disabled even if offline
+});
 el('master-device-toggle').addEventListener('click',async()=>{
  if(busy||!authorizedMaster)return;
  busy=true;el('master-device-toggle').disabled=true;
